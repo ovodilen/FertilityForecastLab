@@ -8,12 +8,12 @@
 - ABM v0.2 uses integer representative-agent counts and per-agent expansion weights. Birth and survival events are sampled at representative-agent level; state compression preserves the unit expansion weight.
 - ABM fertility age schedules are harmonized to observed empirical TFR through each forecast origin; historical backtests exclude future observed TFR values.
 - NeuralTFR and BayesTFR recorded forecast importers, common-cohort evaluation, pooled and origin-specific scores, country-level errors and country-paired bootstrap/Holm comparisons.
-- Long-run 2023–2100 scenario runner and reporting workflow are in place.
-- **24 Python tests passed** in GitHub Actions. Latest CI: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52402622066
+- Full-country report generator and workflow are implemented; WPP frames are now partitioned once by ISO3 to avoid repeated scans of the 3.6-million-row panel.
+- **24 Python tests passed** on the optimized code: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52403568270
 
-## Historical ABM v0.2 backtest — complete
+## Historical ABM v0.2 pilot — complete
 
-Completed run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52401164179
+Run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52402605980
 
 The data artifact contains WPP/empirical inputs, model forecasts, run hashes and the generated report. The evaluation uses 225 identical country-origin-year observations over five countries (CHN, IND, NGA, RUS, USA), 15-year forecast horizon, origins 1995/2000/2006.
 
@@ -27,11 +27,17 @@ NeuralTFR leads the point metrics. ABM is close to BayesTFR by MAE but worse by 
 
 The v0.1 aggregate-population ABM results are superseded and retained only as an audit baseline in reports/pilot/first-five-country-results.md.
 
+## Full-country historical backtest — in progress
+
+Current workflow: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52403568404
+
+The run has checked out pinned NeuralTFR inputs and built the official WPP2024 single-age panel and empirical TFR input. It has imported the recorded NeuralTFR/BayesTFR forecasts and is running ABM v0.2 for all WPP territories with sufficient observed history. The ABM runner now partitions the WPP and observed panels by ISO3 once instead of repeatedly scanning the full 3.6-million-row table. No global performance scores are available yet.
+
 ## Long-run 2023–2100 experiment — in progress
 
 Current workflow: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52402614000
 
-The workflow has checked out pinned NeuralTFR and WPP2024 R package sources. In its latest run it has completed the checkouts, WPP download and is rebuilding the single-age panel. Earlier run 52401164010 reached the BayesTFR MCMC step, but no completed posterior diagnostics or 2100 forecasts have been published. The newest run remains the authoritative attempt.
+The long-run workflow has successfully prepared WPP single-age inputs, the empirical TFR panel and the BayesTFR annual input through 2023. It checked out the pinned WPP2024 R data package and installed the R/BayesTFR dependencies. The active step is the full BayesTFR posterior to 2100. **No completed posterior diagnostics or final 2100 scenario quantiles have been published yet.**
 
 Planned outputs are a full BayesTFR posterior through 2100 with Phase II/III diagnostics, a 20-replicate ABM run with WPP2024 Medium future mortality, and the recorded NeuralTFR direct forecast ending in 2038. The direct three-way comparison is limited to 2038; later years compare ABM and BayesTFR scenarios only.
 
@@ -39,7 +45,7 @@ Planned outputs are a full BayesTFR posterior through 2100 with Phase II/III dia
 
 - No result proves the ABM matches or outperforms NeuralTFR or BayesTFR.
 - The five-country diagnostic cohort is too small for global or strong inferential conclusions.
-- Full-world backtests and 2100 scenario comparison have not yet been completed.
+- Full-country backtest and 2100 scenario comparison have not yet completed.
 - The ABM's education, income, housing and reproductive-behaviour attributes still use latent priors rather than harmonized global microdata estimates.
 - Partner formation, family/kinship networks, endogenous migration and the complete socio-economic country-agent system in the paper are not implemented.
 - ABM intervals still omit behavioural-parameter, data-vintage, migration and model-structure uncertainty.
