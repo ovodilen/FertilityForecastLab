@@ -1,0 +1,4 @@
+# Optional external dependency; keep it separate to preserve its Apache-2.0 licence and data terms.
+[submodule "external/NeuralTFR"]
+	path = external/NeuralTFR
+	url = https://github.com/FaMori/NeuralTFR.git
