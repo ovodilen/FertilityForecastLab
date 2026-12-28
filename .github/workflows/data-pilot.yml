@@ -5,15 +5,24 @@ on:
     paths:
       - '.github/workflows/data-pilot.yml'
       - 'src/fertility_lab/**'
-      - 'scripts/**'
       - 'configs/**'
       - 'pyproject.toml'
-      - 'docs/**'
+      - 'scripts/download_wpp.py'
+      - 'scripts/prepare_wpp.py'
+      - 'scripts/prepare_empirical_tfr.py'
+      - 'scripts/import_neuraltfr.py'
+      - 'scripts/import_bayestfr.py'
+      - 'scripts/run_abm_backtest.py'
+      - 'scripts/combine_forecasts.py'
+      - 'scripts/evaluate.py'
+      - 'scripts/compare_paired.py'
+      - 'scripts/summarize_pilot.py'
+      - 'scripts/write_run_manifest.py'
   workflow_dispatch:
 
-permissions:
-  contents: read
-
+concurrency:
+  group: fertility-data-pilot-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   prepare-and-backtest:
     runs-on: ubuntu-latest
