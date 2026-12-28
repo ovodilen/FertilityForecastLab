@@ -11,7 +11,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-AGENT_COLUMNS = ["age", "parity", "desired", "education", "income", "housing", "urban", "behavior", "weight"]
+AGENT_COLUMNS = ["age", "parity", "desired", "education", "income", "housing", "urban", "behavior", "agent_count", "unit_weight", "weight"]
 
 
 @dataclass(frozen=True)
@@ -50,15 +50,6 @@ def _sigmoid(x):
 def _logit(rate):
     rate = float(np.clip(rate, 1e-8, 1.0 - 1e-8))
     return float(np.log(rate / (1.0 - rate)))
-
-
-def _weighted_binomial(rng: np.random.Generator, weights: np.ndarray, probabilities: np.ndarray):
-    """Binomial draws for integer people plus an expected fractional remainder."""
-    whole = np.floor(weights).astype(np.int64)
-    frac = weights - whole
-    draws = rng.binomial(whole, np.clip(probabilities, 0.0, 1.0)).astype(float)
-    draws += (rng.random(len(weights)) < probabilities) * frac
-    return np.minimum(draws, weights)
 
 
 def _cohort_parity(age: int, origin: int, fertility_rates: dict[tuple[int, int], float]) -> float:
@@ -128,7 +119,8 @@ def make_initial_agents(
         rows.append(pd.DataFrame({
             "age": age, "parity": parity, "desired": desired, "education": education,
             "income": income, "housing": housing, "urban": urban,
-            "behavior": behavior, "weight": weights,
+            "behavior": behavior, "agent_count": np.ones(n, dtype=np.int64),
+            "unit_weight": weights, "weight": weights,
         }))
     if not rows:
         raise ValueError("no positive female population exposures at origin")
@@ -136,10 +128,12 @@ def make_initial_agents(
 
 
 def _compress(agents: pd.DataFrame) -> pd.DataFrame:
-    agents = agents[agents["weight"] > 1e-9]
+    agents = agents[agents["agent_count"] > 0].copy()
     if agents.empty:
         return pd.DataFrame(columns=AGENT_COLUMNS)
-    result = agents.groupby(AGENT_COLUMNS[:-1], as_index=False, observed=True)["weight"].sum()
+    keys = [column for column in AGENT_COLUMNS if column not in {"agent_count", "weight"}]
+    result = agents.groupby(keys, as_index=False, observed=True)["agent_count"].sum()
+    result["weight"] = result["agent_count"] * result["unit_weight"]
     return result[AGENT_COLUMNS]
 
 
@@ -255,8 +249,18 @@ def _trend_by_age(history: pd.DataFrame, origin: int, config: ABMConfig) -> tupl
     return rates, slopes
 
 
-def _weighted_births(rng: np.random.Generator, weights: np.ndarray, probabilities: np.ndarray) -> np.ndarray:
-    return _weighted_binomial(rng, weights, probabilities)
+def _representative_births(
+    rng: np.random.Generator, agent_counts: np.ndarray, unit_weights: np.ndarray,
+    probabilities: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Draw births per representative agent and return event counts and people weights.
+
+    Each representative agent carries an expansion weight. Sampling a Bernoulli
+    event per representative (rather than a binomial draw over the expanded
+    population weight) preserves stochastic variation at the agent level.
+    """
+    counts = rng.binomial(agent_counts.astype(np.int64), np.clip(probabilities, 0.0, 1.0))
+    return counts, counts * unit_weights
 
 
 def simulate_replicate(
@@ -297,53 +301,81 @@ def simulate_replicate(
             qx = np.array([float(np.clip(year_qx.get(age, year_qx.get(100, origin_qx[age])),
                                          0.0, 1.0)) for age in range(101)])
         ages = agents["age"].to_numpy(dtype=int)
-        weights = agents["weight"].to_numpy(dtype=float)
+        agent_counts = agents["agent_count"].to_numpy(dtype=np.int64)
+        unit_weights = agents["unit_weight"].to_numpy(dtype=float)
+        weights = agent_counts * unit_weights
         at_risk = (ages >= 15) & (ages <= 49)
         exposure = np.bincount(ages[at_risk], weights=weights[at_risk], minlength=101)
         eta = _linear_predictor(agents, config)
         probability = np.zeros(len(agents), dtype=float)
+        damped_years = config.trend_half_life_years * (
+            1.0 - np.exp(-step / config.trend_half_life_years)
+        )
         for age in range(15, 50):
             age_mask = ages == age
             base = base_rates.get(age, 0.0)
             if not age_mask.any() or base <= 0.0:
                 continue
-            damped_years = config.trend_half_life_years * (
-                1.0 - np.exp(-step / config.trend_half_life_years)
-            )
             future_rate = base * np.exp(slopes.get(age, 0.0) * damped_years)
             future_rate = float(np.clip(future_rate, 0.0, 0.95))
             alpha = intercepts.get(age, -30.0) + _logit(future_rate) - _logit(base)
             probability[age_mask] = _sigmoid(alpha + eta[age_mask])
 
+        birth_agent_counts = np.zeros(len(agents), dtype=np.int64)
         births = np.zeros(len(agents), dtype=float)
         if at_risk.any():
-            births[at_risk] = _weighted_births(rng, weights[at_risk], probability[at_risk])
+            birth_agent_counts[at_risk], births[at_risk] = _representative_births(
+                rng, agent_counts[at_risk], unit_weights[at_risk], probability[at_risk]
+            )
         births_by_age = np.bincount(ages[at_risk], weights=births[at_risk], minlength=101)
         age_asfr = np.divide(births_by_age, exposure, out=np.zeros(101), where=exposure > 0)
         tfr = float(age_asfr[15:50].sum())
 
-        mothers_mask = births > 1e-9
-        surviving_mothers = agents.copy()
-        surviving_mothers["weight"] = weights - births
-        surviving_mothers = surviving_mothers[surviving_mothers["weight"] > 1e-9]
+        # Split each state group into agents with and without a birth.
+        # The expansion weight of each representative is retained exactly.
+        no_birth_counts = agent_counts - birth_agent_counts
+        no_births = agents.loc[no_birth_counts > 0].copy()
+        no_births["agent_count"] = no_birth_counts[no_birth_counts > 0]
+        no_births["weight"] = no_births["agent_count"] * no_births["unit_weight"]
 
-        mothers_who_gave_birth = agents.loc[mothers_mask].copy()
-        mothers_who_gave_birth["weight"] = births[mothers_mask]
+        birth_mask = birth_agent_counts > 0
+        mothers_who_gave_birth = agents.loc[birth_mask].copy()
+        mothers_who_gave_birth["agent_count"] = birth_agent_counts[birth_mask]
+        mothers_who_gave_birth["weight"] = (
+            mothers_who_gave_birth["agent_count"] * mothers_who_gave_birth["unit_weight"]
+        )
         mothers_who_gave_birth["parity"] = np.minimum(
             mothers_who_gave_birth["parity"].to_numpy(int) + 1, config.max_parity
         )
-        newborns = mothers_who_gave_birth.copy()
+
+        # A sampled subset of birth events becomes female newborn agents.
+        newborn_counts = rng.binomial(
+            mothers_who_gave_birth["agent_count"].to_numpy(dtype=np.int64),
+            config.female_birth_share,
+        )
+        newborns = mothers_who_gave_birth.loc[newborn_counts > 0].copy()
+        newborns["agent_count"] = newborn_counts[newborn_counts > 0]
+        newborns["weight"] = newborns["agent_count"] * newborns["unit_weight"]
         newborns["age"] = 0
         newborns["parity"] = 0
-        newborns["weight"] *= config.female_birth_share
 
-        # Existing women face their full annual qx; newborns are exposed
-        # for approximately half a year before the next annual census.
-        agents = pd.concat([surviving_mothers, mothers_who_gave_birth], ignore_index=True)
+        # Apply mortality as agent-level survival events to existing and newborn
+        # representatives, then age survivors into the next annual census.
+        agents = pd.concat([no_births, mothers_who_gave_birth], ignore_index=True)
         ages_now = agents["age"].to_numpy(dtype=int)
-        agents["weight"] *= (1.0 - qx[ages_now])
+        survival = 1.0 - qx[ages_now]
+        agents["agent_count"] = rng.binomial(
+            agents["agent_count"].to_numpy(dtype=np.int64), survival
+        )
+        agents = agents[agents["agent_count"] > 0].copy()
+        agents["weight"] = agents["agent_count"] * agents["unit_weight"]
         agents["age"] = np.minimum(agents["age"].astype(int) + 1, 100)
-        newborns["weight"] *= np.sqrt(1.0 - qx[0])
+
+        newborns["agent_count"] = rng.binomial(
+            newborns["agent_count"].to_numpy(dtype=np.int64), np.sqrt(1.0 - qx[0])
+        )
+        newborns = newborns[newborns["agent_count"] > 0].copy()
+        newborns["weight"] = newborns["agent_count"] * newborns["unit_weight"]
         newborns["age"] = 1
         agents = pd.concat([agents, newborns], ignore_index=True)
         agents = _compress(agents)
