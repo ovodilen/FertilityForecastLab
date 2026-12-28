@@ -187,6 +187,42 @@ def _calibrate_intercepts(agents: pd.DataFrame, base_rates: dict[int, float], co
     return intercepts
 
 
+
+def scale_asfr_to_observed_tfr(
+    fertility_history: pd.DataFrame, observed_tfr: pd.DataFrame, origin: int
+) -> pd.DataFrame:
+    """Scale WPP age schedules to empirical TFR observed on or before origin.
+
+    The WPP age shape is retained. The annual sum of age-specific rates is
+    aligned to the median observed TFR when available, with interpolation
+    only between observed years and a flat carry-forward to the origin.
+    """
+    required_fertility = {"year", "age", "asfr_per_woman_year"}
+    required_observed = {"year", "tfr"}
+    if required_fertility - set(fertility_history.columns):
+        raise ValueError(f"fertility_history needs {sorted(required_fertility)}")
+    if required_observed - set(observed_tfr.columns):
+        raise ValueError(f"observed_tfr needs {sorted(required_observed)}")
+
+    fertility = fertility_history[fertility_history["year"] <= origin].copy()
+    observed = observed_tfr[observed_tfr["year"] <= origin].copy()
+    observed = observed.dropna(subset=["tfr"]).groupby("year")["tfr"].median()
+    observed = observed[observed > 0]
+    wpp_tfr = fertility.groupby("year")["asfr_per_woman_year"].sum(min_count=1)
+    wpp_tfr = wpp_tfr[wpp_tfr > 0]
+    common = observed.index.intersection(wpp_tfr.index)
+    if common.empty:
+        raise ValueError("no positive observed TFR values overlap the WPP age schedule")
+
+    years = pd.Index(sorted(fertility["year"].unique()), name="year")
+    target = observed.reindex(years).interpolate(method="linear", limit_area="inside")
+    last_observed = int(observed.index.max())
+    target.loc[target.index > last_observed] = float(observed.loc[last_observed])
+    wpp_tfr = wpp_tfr.reindex(years)
+    scale = (target / wpp_tfr).where(wpp_tfr > 0).fillna(1.0)
+    fertility["asfr_per_woman_year"] *= fertility["year"].map(scale).fillna(1.0)
+    return fertility
+
 def _trend_by_age(history: pd.DataFrame, origin: int, config: ABMConfig) -> tuple[dict[int, float], dict[int, float]]:
     rates, slopes = {}, {}
     lower = origin - config.trend_window_years + 1
@@ -222,19 +258,35 @@ def simulate_replicate(
     horizon: int,
     config: ABMConfig,
     seed: int,
+    mortality_projection: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
+    """Simulate one path; future qx is optional and used only in scenario runs."""
     rng = np.random.default_rng(seed)
     agents = make_initial_agents(population_at_origin, fertility_history, origin, config, rng)
     base_rates, slopes = _trend_by_age(fertility_history, origin, config)
     intercepts = _calibrate_intercepts(agents, base_rates, config)
 
     mortality = mortality_at_origin.set_index("age")["female_qx"].to_dict()
-    qx = np.array([float(np.clip(mortality.get(age, mortality.get(100, 0.0)), 0.0, 1.0))
-                   for age in range(101)])
+    origin_qx = np.array([float(np.clip(mortality.get(age, mortality.get(100, 0.0)), 0.0, 1.0))
+                         for age in range(101)])
+    projected_qx = None
+    if mortality_projection is not None:
+        required = {"year", "age", "female_qx"}
+        if required - set(mortality_projection.columns):
+            raise ValueError(f"mortality_projection needs {sorted(required)}")
+        projected_qx = {
+            int(year): group.set_index("age")["female_qx"].to_dict()
+            for year, group in mortality_projection.groupby("year")
+        }
     results = []
 
     for step in range(1, horizon + 1):
         year = origin + step
+        qx = origin_qx.copy()
+        if projected_qx is not None and year in projected_qx:
+            year_qx = projected_qx[year]
+            qx = np.array([float(np.clip(year_qx.get(age, year_qx.get(100, origin_qx[age])),
+                                         0.0, 1.0)) for age in range(101)])
         ages = agents["age"].to_numpy(dtype=int)
         weights = agents["weight"].to_numpy(dtype=float)
         at_risk = (ages >= 15) & (ages <= 49)
@@ -276,10 +328,15 @@ def simulate_replicate(
         newborns["parity"] = 0
         newborns["weight"] *= config.female_birth_share
 
-        agents = pd.concat([surviving_mothers, mothers_who_gave_birth, newborns], ignore_index=True)
+        # Existing women face their full annual qx; newborns are exposed
+        # for approximately half a year before the next annual census.
+        agents = pd.concat([surviving_mothers, mothers_who_gave_birth], ignore_index=True)
         ages_now = agents["age"].to_numpy(dtype=int)
         agents["weight"] *= (1.0 - qx[ages_now])
         agents["age"] = np.minimum(agents["age"].astype(int) + 1, 100)
+        newborns["weight"] *= np.sqrt(1.0 - qx[0])
+        newborns["age"] = 1
+        agents = pd.concat([agents, newborns], ignore_index=True)
         agents = _compress(agents)
         results.append({"year": year, "tfr": tfr, "births": float(births_by_age.sum()),
                         "female_exposure_15_49": float(exposure[15:50].sum())})
@@ -296,6 +353,7 @@ def forecast_country(
     config: ABMConfig | None = None,
     iso3: str = "UNK",
     loc_id: int | None = None,
+    mortality_projection: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Run an ensemble of weighted agent-based fertility projections."""
     config = config or ABMConfig()
@@ -303,7 +361,7 @@ def forecast_country(
     for rep in range(replicates):
         seed = config.seed + rep
         one = simulate_replicate(fertility_history, population_at_origin, mortality_at_origin,
-                                 origin, horizon, config, seed)
+                                 origin, horizon, config, seed, mortality_projection)
         one["replicate"] = rep
         runs.append(one)
     draws = pd.concat(runs, ignore_index=True)
