@@ -61,19 +61,17 @@ def _weighted_binomial(rng: np.random.Generator, weights: np.ndarray, probabilit
     return np.minimum(draws, weights)
 
 
-def _cohort_parity(age: int, origin: int, fertility: pd.DataFrame) -> float:
+def _cohort_parity(age: int, origin: int, fertility_rates: dict[tuple[int, int], float]) -> float:
     if age < 15:
         return 0.0
-    cohort_rows = []
-    for maternal_age in range(15, min(age, 50)):
-        year = origin - age + maternal_age
-        match = fertility[(fertility["year"] == year) & (fertility["age"] == maternal_age)]
-        if not match.empty:
-            rate = pd.to_numeric(match.iloc[-1]["asfr_per_woman_year"], errors="coerce")
-            cohort_rows.append(0.0 if pd.isna(rate) else float(rate))
-    if not cohort_rows:
+    cohort_rates = [
+        fertility_rates[(origin - age + maternal_age, maternal_age)]
+        for maternal_age in range(15, min(age, 50))
+        if (origin - age + maternal_age, maternal_age) in fertility_rates
+    ]
+    if not cohort_rates:
         return min(max((age - 15) * 0.03, 0.0), 4.0)
-    return float(np.clip(sum(cohort_rows), 0.0, 5.5))
+    return float(np.clip(sum(cohort_rates), 0.0, 5.5))
 
 
 def make_initial_agents(
@@ -96,6 +94,14 @@ def make_initial_agents(
     if not {"year", "age", "asfr_per_woman_year"}.issubset(fertility_history.columns):
         raise ValueError("fertility_history must contain year, age, asfr_per_woman_year")
 
+    # Build one lookup once. Re-filtering the full history for every
+    # (synthetic age, maternal age) pair dominates the repeated ABM starts.
+    fertility_rates = {}
+    ordered_history = fertility_history.sort_values(["year", "age"])
+    for item in ordered_history.itertuples(index=False):
+        value = pd.to_numeric(item.asfr_per_woman_year, errors="coerce")
+        fertility_rates[(int(item.year), int(item.age))] = 0.0 if pd.isna(value) else float(value)
+
     desired_values = np.arange(len(config.desired_children_probabilities))
     desired_probs = np.asarray(config.desired_children_probabilities, dtype=float)
     education_probs = np.asarray(config.education_probabilities, dtype=float)
@@ -109,7 +115,7 @@ def make_initial_agents(
             continue
         n = config.agents_per_age
         weights = np.full(n, women / n, dtype=float)
-        lam = _cohort_parity(age, origin, fertility_history)
+        lam = _cohort_parity(age, origin, fertility_rates)
         parity = np.minimum(rng.poisson(lam, size=n), config.max_parity).astype(int)
         if age < 15:
             parity[:] = 0
@@ -148,14 +154,17 @@ def _linear_predictor(agents: pd.DataFrame, config: ABMConfig) -> np.ndarray:
         + config.beta_urban * (agents["urban"].to_numpy() - 0.5)
         + behavior_effects[behavior]
     )
-    weighted = agents.assign(weighted_parity=agents["parity"] * agents["weight"])
-    groups = weighted.groupby(["urban", "education"], observed=True).agg(
-        group_weight=("weight", "sum"), group_parity=("weighted_parity", "sum")
-    )
-    group_means = groups["group_parity"] / groups["group_weight"]
-    overall = float(agents["parity"].dot(agents["weight"]) / agents["weight"].sum())
-    group_key = list(zip(agents["urban"], agents["education"]))
-    peer = np.array([group_means.get(key, overall) for key in group_key], dtype=float)
+    urban = agents["urban"].to_numpy(dtype=int)
+    education = agents["education"].to_numpy(dtype=int)
+    group_code = urban * 3 + education
+    weights = agents["weight"].to_numpy(dtype=float)
+    parity = agents["parity"].to_numpy(dtype=float)
+    overall = float(np.dot(parity, weights) / weights.sum())
+    group_weight = np.bincount(group_code, weights=weights, minlength=6)
+    group_parity = np.bincount(group_code, weights=parity * weights, minlength=6)
+    group_means = np.divide(group_parity, group_weight, out=np.full(6, overall),
+                            where=group_weight > 0)
+    peer = group_means[group_code]
     return eta + config.beta_peer_parity * (peer - overall)
 
 
