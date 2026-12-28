@@ -1,3 +1,7 @@
+> **Historical baseline only — ABM v0.1 (superseded).**
+>
+> The report below used aggregate-population binomial birth draws before the representative-agent correction. Its ABM point-error and interval estimates are retained for reproducibility/audit, but must not be interpreted as results for ABM v0.2. The current v0.2 rerun is tracked at https://github.com/ovodilen/FertilityForecastLab/actions/runs/52399974797.
+
 # First five-country historical pilot
 
 **Reproducible result from WPP2024 + pinned NeuralTFR/BayesTFR forecast inputs.**  
