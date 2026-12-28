@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from fertility_lab.abm import ABMConfig, forecast_country
+from fertility_lab.abm import ABMConfig, forecast_country, scale_asfr_to_observed_tfr
 
 
 def main() -> None:
@@ -16,6 +16,8 @@ def main() -> None:
     parser.add_argument("--panel", type=Path, default=Path("data/processed/wpp2024_fertility_age.csv.gz"))
     parser.add_argument("--origins", type=int, nargs="+", default=[1995, 2000, 2006])
     parser.add_argument("--countries", nargs="+", default=None, help="ISO3 codes; default is all mapped countries")
+    parser.add_argument("--observed", type=Path, default=Path("data/processed/empirical_tfr.csv"),
+                        help="empirical panel used to calibrate the WPP age schedule")
     parser.add_argument("--horizon", type=int, default=15)
     parser.add_argument("--replicates", type=int, default=20)
     parser.add_argument("--agents-per-age", type=int, default=64)
@@ -25,6 +27,7 @@ def main() -> None:
     args = parser.parse_args()
 
     panel = pd.read_csv(args.panel, low_memory=False)
+    observed = pd.read_csv(args.observed, usecols=["iso3", "year", "tfr"])
     raw_config = json.loads(args.config.read_text(encoding="utf-8"))
     raw_config["agents_per_age"] = args.agents_per_age
     raw_config["seed"] = args.seed
@@ -44,8 +47,13 @@ def main() -> None:
             population = at_origin[["age", "female_exposure_thousands"]]
             mortality = at_origin[["age", "female_qx"]].dropna()
             fertility = history[["year", "age", "asfr_per_woman_year"]]
+            country_observed = observed[observed.iso3 == code]
             if population.empty or mortality.empty or fertility["asfr_per_woman_year"].notna().sum() == 0:
                 continue
+            if country_observed[country_observed.year <= origin].empty:
+                print(f"skip {code} origin={origin}: no empirical TFR through origin")
+                continue
+            fertility = scale_asfr_to_observed_tfr(fertility, country_observed, origin)
             loc_id = int(country.loc_id.dropna().iloc[0])
             forecast = forecast_country(fertility, population, mortality, origin, args.horizon,
                                         args.replicates, config, code, loc_id)
