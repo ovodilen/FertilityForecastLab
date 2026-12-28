@@ -1,0 +1,22 @@
+{
+  "agents_per_age": 64,
+  "replicates": 20,
+  "trend_window_years": 15,
+  "trend_half_life_years": 12.0,
+  "female_birth_share": 0.4878,
+  "max_parity": 6,
+  "desired_children_probabilities": [0.05, 0.15, 0.35, 0.30, 0.12, 0.03],
+  "education_probabilities": [0.33, 0.34, 0.33],
+  "income_probabilities": [0.33, 0.34, 0.33],
+  "housing_probability": 0.70,
+  "behavior_probabilities": [0.40, 0.40, 0.20],
+  "beta_desired_minus_parity": 0.35,
+  "beta_housing": 0.12,
+  "beta_income": 0.04,
+  "beta_education": -0.08,
+  "beta_urban": -0.06,
+  "beta_peer_parity": 0.03,
+  "behavior_effects": [0.00, 0.10, -0.12],
+  "mortality_policy": "hold_origin_qx",
+  "migration_policy": "not_simulated_v0.1"
+}
