@@ -20,7 +20,7 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
-GitHub Actions runs the unit tests on pushes and pull requests.
+GitHub Actions runs the unit tests on pushes and pull requests. The current suite has **22 passing tests**.
 
 ## Data pipeline
 
@@ -31,7 +31,7 @@ python scripts/download_wpp.py --out data/raw/wpp2024
 python scripts/prepare_wpp.py --input data/raw/wpp2024
 ```
 
-The WPP ASFR age profile is scaled to the annual median observed TFR from the same empirical panel used for the comparator models. Only information available on or before a forecast origin enters an historical backtest. The WPP age shape is retained, while the aggregate observed TFR level is harmonized across sources.
+The WPP ASFR age profile is scaled to the annual median observed TFR from the same empirical panel used for the comparator models. Only information available on or before a forecast origin enters a historical backtest. The WPP age shape is retained, while the aggregate observed TFR level is harmonized across sources.
 
 NeuralTFR is kept as an external dependency, not copied or relicensed:
 
@@ -40,46 +40,40 @@ git clone https://github.com/FaMori/NeuralTFR.git external/NeuralTFR
 git -C external/NeuralTFR checkout 376fb7611a368f9e79d739a36612981cc35e77d7
 ```
 
-## First real-data pilot
+## ABM v0.2: representative-agent events
 
-The first complete WPP2024 historical pilot has finished successfully. The [GitHub Actions run and downloadable data artifact](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52396905246) contain the processed age-specific WPP panel, empirical TFR inputs, forecast files, hashes and report.
+The current ABM treats each representative woman as a weighted micro-agent. Birth and survival events are sampled by the integer count of representative agents, and the number of real women represented by each one is stored separately as its expansion weight. Identical states are compressed only when their per-agent weights also match. This corrects the former implementation, which sampled births over the expanded real-population weight and therefore suppressed simulation uncertainty.
 
-The ABM was run for Russia, China, the United States, India and Nigeria; forecast origins 1995, 2000 and 2006; a 15-year horizon; 10 stochastic replicates and 32 agents per age. NeuralTFR and BayesTFR recorded upstream forecasts were used for the comparison.
+The current implementation still uses explicit latent priors for education, income, housing and reproductive behaviour. It is not the original authors' simulator and has not yet been calibrated against harmonized individual survey microdata. Its intervals cover stochastic agent events conditional on fixed priors and model structure, not the full uncertainty of a demographic projection.
 
-### Initial common-cohort results
+## Historical backtest
 
-All three methods were scored on the same 225 country-origin-year cells from the five-country intersection. Lower is better.
+The first WPP2024 historical pilot completed on the **previous aggregate-population ABM implementation (v0.1)**. Its report is retained as a historical baseline for audit, but its ABM metrics and intervals are superseded by the representative-agent v0.2 rerun now in progress. Do not use the v0.1 ABM scores as the current model result.
 
-| Model | MAE | RMSE | sMAPE |
-|---|---:|---:|---:|
-| NeuralTFR | 0.2092 | 0.3227 | 8.06% |
-| ABM reconstruction | 0.2707 | 0.3506 | 13.31% |
-| BayesTFR | 0.2828 | 0.5010 | 8.71% |
+- Previous v0.1 run and artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52398495364
+- Current v0.2 rerun: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52399974797
 
-These are exploratory results, not a global ranking. There are only five independent country clusters. NeuralTFR is best by point error in this small pilot. The ABM's current predictive intervals are under-dispersed and have poor coverage; the model is not yet at NeuralTFR parity.
+The design remains a 15-year backtest at origins 1995, 2000 and 2006. The ABM diagnostic cohort is CHN, IND, NGA, RUS and USA; NeuralTFR and BayesTFR recorded upstream outputs are used as comparators. Scores are computed on the identical intersection of country-origin-year cells, with country-level bootstrap and Holm adjustment.
 
-The detailed methodology, results by forecast origin, country-level errors, paired tests and limitations are in [the pilot report](reports/pilot/first-five-country-results.md), with CSV score tables alongside it.
+The old baseline report is marked as superseded in [the pilot report](reports/pilot/first-five-country-results.md). A new report will replace its ABM conclusions when the v0.2 rerun completes.
 
-## Evaluation design
+## Long-run scenario 2023–2100
 
-The primary comparison uses a common 15-year rolling-origin backtest at origins **1995, 2000 and 2006**. Each model is trained only on data values available on or before its forecast origin; only reported observations are scored; and each paired comparison uses identical country-origin-year cells across methods.
+The [longrun-scenario GitHub Actions workflow](https://github.com/ovodilen/FertilityForecastLab/actions/workflows/longrun-scenario.yml) runs:
 
-Metrics include MAE, RMSE, sMAPE, pinball loss, 80%/95% interval coverage and Winkler interval score. Pairwise model losses are compared with country-level bootstrap intervals and Holm adjustment.
+- full BayesTFR MCMC and posterior trajectories through 2100, using the official R package, WPP2024 data and convergence diagnostics;
+- the representative-agent ABM through 2100 with WPP2024 Medium future female mortality;
+- the published ten-seed NeuralTFR direct forecast from 2023 to 2038 only.
+
+Direct comparison of all three methods stops at 2038. From 2039 to 2100 only ABM and BayesTFR scenario paths are shown; NeuralTFR is not silently extrapolated. See [the long-run scenario protocol](docs/long_run_scenario.md).
+
+## Evaluation limits
 
 Historical inputs use the current WPP2024 and current empirical-TFR data vintages. This excludes future-year observations but does not reproduce the precise statistical revisions available to forecasters in 1995, 2000 or 2006. It is not yet a strict real-time vintage backtest.
 
-The separate long-run analysis considers scenarios through 2100. The published NeuralTFR predicts 15 years ahead, so its direct 2023 forecast ends in 2038. Any extension beyond 2038 is a recursive extrapolation or a separately trained model, not the published NeuralTFR forecast.
+The ABM does not yet include male/couple matching, detailed kinship networks, migration or endogenous socio-economic transitions. NeuralTFR and BayesTFR are imported as recorded upstream forecasts in the historical pilot; the long-run scenario runs BayesTFR anew.
 
-## Current scientific limits
-
-- The ABM is a fertility-focused reconstruction, not the original authors' 193-country digital twin.
-- The ABM's education, income, housing and reproductive-behaviour attributes still use explicit latent priors; they are not estimated from harmonized individual survey microdata.
-- The current ABM does not include male/couple matching, detailed kinship networks or international migration.
-- Its intervals capture stochastic simulation only. They do not yet include behavioural-parameter, data-vintage, migration or model-structure uncertainty.
-- NeuralTFR and BayesTFR are imported as recorded upstream forecasts in the pilot; no fresh training or MCMC was executed in the workflow.
-- Full-world backtests and the 2100 scenario comparison remain to be done.
-
-See [STATUS.md](STATUS.md), [docs/model_specification.md](docs/model_specification.md) and [docs/evaluation_protocol.md](docs/evaluation_protocol.md).
+See [STATUS.md](STATUS.md), [docs/model_specification.md](docs/model_specification.md), [docs/evaluation_protocol.md](docs/evaluation_protocol.md) and [docs/long_run_scenario.md](docs/long_run_scenario.md).
 
 ## Sources
 
