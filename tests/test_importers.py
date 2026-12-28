@@ -82,3 +82,21 @@ def test_bayestfr_input_interpolates_only_internal_gaps_and_keeps_country_last_y
     assert wide.loc["China", "last.observed"] == 1952
     assert pd.isna(wide.loc["China", 1953])
     assert pd.isna(wide.loc["China", 1955])
+
+
+def test_prepare_empirical_tfr_excludes_projections_and_keeps_unmapped_source_rows():
+    module = load_script("prepare_empirical_tfr")
+    frame = pd.DataFrame({
+        "name": ["Russia", "Russia", "Unmapped area"],
+        "id": [643, 643, 999],
+        "year": [2000, 2001, 2001],
+        "TFR": [1.4, 1.3, 2.0],
+        "is_projection": [False, True, False],
+    })
+    lookup = pd.DataFrame({"loc_id": [643], "iso3": ["RUS"]})
+    raw, annual = module.prepare_panel(frame, lookup)
+    assert len(raw) == 2
+    assert raw.iso3.isna().sum() == 1
+    assert set(raw.year) == {2000, 2001}
+    assert len(annual) == 1
+    assert annual.iloc[0].tfr == 1.4
