@@ -10,16 +10,9 @@ This repository contains a research implementation of:
 
 ## Source bundle
 
-The first source release is packaged in [FertilityForecastLab-0.1.0.tar.gz](https://github.com/ovodilen/FertilityForecastLab/raw/main/releases/FertilityForecastLab-0.1.0.tar.gz). It contains the complete Python/R source tree, documentation, tests, configuration, CI workflow and SHA-256 manifest.
+The first source release is packaged in [FertilityForecastLab-0.1.0.tar.zst](https://github.com/ovodilen/FertilityForecastLab/raw/main/releases/FertilityForecastLab-0.1.0.tar.zst). It contains the complete Python/R source tree, documentation, tests, configuration, CI workflow and SHA-256 manifest.
 
-Extract it with:
-
-```bash
-tar -xzf FertilityForecastLab-0.1.0.tar.gz
-cd FertilityForecastLab
-pip install -e ".[dev]"
-python -m pytest
-```
+Extract with GNU tar and zstd: `tar --zstd -xf FertilityForecastLab-0.1.0.tar.zst`. The resulting folder is `FertilityForecastLab/`.
 
 ## Current verification
 
