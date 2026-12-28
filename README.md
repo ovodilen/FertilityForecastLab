@@ -20,16 +20,18 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
-The CI workflow runs the Python unit tests on pushes and pull requests.
+GitHub Actions runs the unit tests on pushes and pull requests.
 
 ## Data pipeline
 
-The WPP2024 single-age panel supplies ASFR, female population exposure and female mortality schedules:
+The WPP2024 single-age panel supplies ASFR, female population exposure and female mortality schedules. The downloader resolves file paths from the UN catalogue, verifies HTTP byte counts and records SHA-256 hashes. It also retrieves the **19 January 2026 Togo interim update** and applies the revised population-exposure rows. The UN release note says fertility and mortality rates were unchanged in that update. See the [official WPP release note](https://population.un.org/wpp/assets/Files/WPP2024_Release-Note-rev1.pdf).
 
 ```bash
 python scripts/download_wpp.py --out data/raw/wpp2024
 python scripts/prepare_wpp.py --input data/raw/wpp2024
 ```
+
+The WPP ASFR age profile is scaled to the annual median observed TFR from the same empirical panel used for the comparator models. Only information available on or before a forecast origin enters an historical backtest. The WPP age shape is retained, while the aggregate observed TFR level is harmonized across sources.
 
 NeuralTFR is kept as an external dependency, not copied or relicensed:
 
@@ -39,6 +41,12 @@ git -C external/NeuralTFR checkout 376fb7611a368f9e79d739a36612981cc35e77d7
 ```
 
 Then prepare the empirical observed-TFR panel and origin-specific BayesTFR inputs using the scripts and instructions in docs/, R/README.md and STATUS.md.
+
+## Reproducible pilot
+
+The [data-pilot GitHub Actions workflow](https://github.com/ovodilen/FertilityForecastLab/actions/workflows/data-pilot.yml) downloads WPP, builds the single-age panel, imports the pinned NeuralTFR and recorded BayesTFR forecasts, runs the ABM pilot, evaluates the common outcomes and uploads the processed data and reports as a workflow artifact.
+
+The first pilot uses Russia, China, the United States, India and Nigeria; forecast origins 1995, 2000 and 2006; a 15-year horizon; 10 ABM replicates and 32 agents per age. This is diagnostic only, not a global ranking. NeuralTFR and BayesTFR are imported as recorded upstream forecasts; they are not retrained in this workflow.
 
 ## Evaluation design
 
@@ -50,14 +58,14 @@ The separate long-run analysis considers scenarios through 2100. The published N
 
 ## Current status and scientific limits
 
-- The weighted female-agent fertility reconstruction and common forecast/evaluation schema are implemented.
-- WPP2024 download and panel-building scripts are present.
-- NeuralTFR and BayesTFR importers and the BayesTFR R runner are present.
-- **16 Python unit tests and 12 CLI smoke tests pass locally.**
-- Full WPP download, full-world ABM runs, BayesTFR MCMC and the complete three-model backtest have not yet been executed in this environment.
-- There is no evidence yet that the ABM matches or outperforms NeuralTFR. Such a conclusion requires the complete historical backtests and independent calibration.
+- Weighted female-agent fertility reconstruction and common forecast/evaluation schema are implemented.
+- WPP2024 streaming download and single-age panel preparation are implemented, including the Togo population-exposure correction.
+- Empirical TFR preparation preserves source rows, excludes projection records where flagged, and retains unmapped rows in the raw audit file.
+- NeuralTFR and BayesTFR forecast importers and the BayesTFR R runner are present.
+- **19 Python unit tests pass locally and in GitHub Actions.**
+- The current data-pilot workflow is the route to full real-data validation; do not infer model superiority before the historical experiment completes.
 
-The ABM v0.1 uses explicit latent priors where worldwide microdata are unavailable. It does not yet include male/couple matching, detailed kinship networks or international migration. See STATUS.md, docs/model_specification.md and docs/evaluation_protocol.md.
+The ABM v0.1 uses explicit latent priors where worldwide microdata are unavailable. It does not yet include male/couple matching, detailed kinship networks or international migration. Its behavioural coefficients are not yet estimated from harmonized individual survey microdata. See STATUS.md, docs/model_specification.md and docs/evaluation_protocol.md.
 
 ## Sources
 
