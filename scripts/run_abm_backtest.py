@@ -37,17 +37,23 @@ def main() -> None:
         raw_config[key] = tuple(raw_config[key])
     allowed = ABMConfig.__dataclass_fields__
     config = ABMConfig(**{key: value for key, value in raw_config.items() if key in allowed})
-    codes = args.countries or sorted(panel["iso3"].dropna().unique())
+    # Partition once. Re-filtering the full 3.6M-row WPP panel for every
+    # (origin, country) pair dominates the full-world backtest runtime.
+    country_groups = {code: group for code, group in panel.groupby("iso3", sort=True)}
+    observed_groups = {code: group for code, group in observed.groupby("iso3", sort=True)}
+    codes = args.countries or sorted(country_groups)
     frames = []
     for origin in args.origins:
         for code in codes:
-            country = panel[panel.iso3 == code]
+            country = country_groups.get(code)
+            if country is None:
+                continue
             history = country[country.year <= origin]
             at_origin = country[country.year == origin]
             population = at_origin[["age", "female_exposure_thousands"]]
             mortality = at_origin[["age", "female_qx"]].dropna()
             fertility = history[["year", "age", "asfr_per_woman_year"]]
-            country_observed = observed[observed.iso3 == code]
+            country_observed = observed_groups.get(code, observed.iloc[0:0])
             if population.empty or mortality.empty or fertility["asfr_per_woman_year"].notna().sum() == 0:
                 continue
             if country_observed[country_observed.year <= origin].empty:
