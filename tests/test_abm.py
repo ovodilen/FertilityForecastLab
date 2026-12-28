@@ -23,6 +23,8 @@ def test_initial_agent_weights_match_population_exposure():
     cfg = ABMConfig(agents_per_age=8)
     agents = make_initial_agents(pop, hist, 2023, cfg, np.random.default_rng(42))
     assert np.sum(agents.weight) == pytest_approx(pop.female_exposure_thousands.sum() * 1000)
+    assert int(agents.agent_count.sum()) == len(pop) * cfg.agents_per_age
+    assert np.allclose(agents.weight, agents.agent_count * agents.unit_weight)
     assert agents.age.min() == 0 and agents.age.max() == 100
 
 
@@ -62,3 +64,14 @@ def test_wpp_age_schedule_is_rescaled_to_empirical_tfr_without_future_leakage():
     assert by_year.loc[2018] == pytest_approx(1.8)
     assert by_year.loc[2019] == pytest_approx(1.7)
     assert by_year.loc[2020] == pytest_approx(1.7)
+
+
+def test_agent_level_sampling_produces_between_replicate_uncertainty():
+    hist, pop, mortality = synthetic_inputs()
+    cfg = ABMConfig(agents_per_age=8)
+    result = forecast_country(hist, pop, mortality, 2023, 5, 20, cfg, iso3="RUS", loc_id=643)
+    assert (result.q025 <= result.q10).all()
+    assert (result.q10 <= result["median"]).all()
+    assert (result["median"] <= result.q90).all()
+    assert (result.q90 <= result.q975).all()
+    assert (result.q975 - result.q025).max() > 0
