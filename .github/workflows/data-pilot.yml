@@ -1,0 +1,147 @@
+name: data-pilot
+
+on:
+  push:
+    paths:
+      - '.github/workflows/data-pilot.yml'
+      - 'src/fertility_lab/**'
+      - 'scripts/**'
+      - 'configs/**'
+      - 'pyproject.toml'
+      - 'docs/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prepare-and-backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout FertilityForecastLab
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install project
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Checkout pinned NeuralTFR data and recorded forecasts
+        uses: actions/checkout@v4
+        with:
+          repository: FaMori/NeuralTFR
+          ref: 376fb7611a368f9e79d739a36612981cc35e77d7
+          path: external/NeuralTFR
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            data/empirical_tfr.csv
+            results/neuraltfr/eval_predictions.parquet
+            results/bayestfr/summary_1995.csv
+            results/bayestfr/summary_2000.csv
+            results/bayestfr/summary_2006.csv
+          sparse-checkout-cone-mode: false
+
+      - name: Download official WPP2024 age-specific inputs and Togo update
+        run: python scripts/download_wpp.py --out data/raw/wpp2024
+
+      - name: Build WPP2024 single-age panel
+        run: >-
+          python scripts/prepare_wpp.py
+          --input data/raw/wpp2024
+          --out data/processed/wpp2024_fertility_age.csv.gz
+
+      - name: Build observed empirical TFR panel
+        run: >-
+          python scripts/prepare_empirical_tfr.py
+          --input external/NeuralTFR/data/empirical_tfr.csv
+          --wpp data/processed/wpp2024_fertility_age.csv.gz
+          --raw-out data/processed/empirical_tfr_raw.csv
+          --out data/processed/empirical_tfr.csv
+
+      - name: Import recorded NeuralTFR forecasts
+        run: >-
+          python scripts/import_neuraltfr.py
+          --predictions external/NeuralTFR/results/neuraltfr/eval_predictions.parquet
+          --wpp-panel data/processed/wpp2024_fertility_age.csv.gz
+          --out forecasts/neuraltfr_backtest.csv
+
+      - name: Import recorded BayesTFR forecasts
+        run: >-
+          python scripts/import_bayestfr.py
+          --summary-dir external/NeuralTFR/results/bayestfr
+          --origins 1995 2000 2006
+          --horizon 15
+          --wpp-panel data/processed/wpp2024_fertility_age.csv.gz
+          --out forecasts/bayestfr_backtest.csv
+
+      - name: Run ABM pilot on identical historical origins
+        run: >-
+          python scripts/run_abm_backtest.py
+          --panel data/processed/wpp2024_fertility_age.csv.gz
+          --observed data/processed/empirical_tfr.csv
+          --origins 1995 2000 2006
+          --countries RUS CHN USA IND NGA
+          --horizon 15
+          --replicates 10
+          --agents-per-age 32
+          --out forecasts/abm_backtest.csv
+
+      - name: Combine forecasts and score common outcomes
+        run: |
+          python scripts/combine_forecasts.py \
+            --abm forecasts/abm_backtest.csv \
+            --neural forecasts/neuraltfr_backtest.csv \
+            --bayes forecasts/bayestfr_backtest.csv \
+            --out forecasts/all_models.csv
+          python scripts/evaluate.py \
+            --observed data/processed/empirical_tfr.csv \
+            --forecasts forecasts/all_models.csv \
+            --out reports/pilot
+          python scripts/compare_paired.py \
+            --observed data/processed/empirical_tfr.csv \
+            --forecasts forecasts/all_models.csv \
+            --resamples 2000 \
+            --out reports/pilot/paired_comparisons.csv
+
+      - name: Record input hashes and write pilot report
+        run: |
+          python scripts/write_run_manifest.py \
+            --inputs \
+              data/processed/wpp2024_fertility_age.csv.gz \
+              data/processed/empirical_tfr.csv \
+              external/NeuralTFR/data/empirical_tfr.csv \
+              external/NeuralTFR/results/neuraltfr/eval_predictions.parquet \
+              external/NeuralTFR/results/bayestfr/summary_1995.csv \
+              external/NeuralTFR/results/bayestfr/summary_2000.csv \
+              external/NeuralTFR/results/bayestfr/summary_2006.csv \
+            --out reports/pilot/run_manifest.json
+          python scripts/summarize_pilot.py \
+            --scores reports/pilot/scores_by_model_origin.csv \
+            --paired reports/pilot/paired_comparisons.csv \
+            --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
+            --observed data/processed/empirical_tfr.csv \
+            --forecasts forecasts/all_models.csv \
+            --out reports/pilot/README.md
+          cat reports/pilot/README.md
+
+      - name: Upload pilot data and results
+        uses: actions/upload-artifact@v4
+        with:
+          name: fertilityforecastlab-data-pilot
+          path: |
+            data/processed/*.csv
+            data/processed/*.csv.gz
+            data/raw/wpp2024/wpp_manifest_retrieval.json
+            forecasts/*.csv
+            reports/pilot/**
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 30
