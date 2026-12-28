@@ -46,6 +46,15 @@ jobs:
             results/neuraltfr/forecast_predictions.parquet
           sparse-checkout-cone-mode: false
 
+      - name: Checkout pinned WPP2024 R data package
+        uses: actions/checkout@v4
+        with:
+          repository: PPgp/wpp2024
+          ref: 2da7768ae64fc74105d3f9e98f9a74d37b62f99a
+          path: external/wpp2024
+          fetch-depth: 1
+          persist-credentials: false
+
       - name: Download WPP2024 age-specific inputs and Togo update
         run: python scripts/download_wpp.py --out data/raw/wpp2024
 
@@ -80,7 +89,7 @@ jobs:
       - name: Install BayesTFR and WPP2024 R data packages
         run: |
           Rscript -e 'install.packages(c("remotes", "snowFT"), repos = "https://cloud.r-project.org")'
-          Rscript -e 'remotes::install_github("PPgp/wpp2024", upgrade = "never")'
+          Rscript -e 'remotes::install_local("external/wpp2024", upgrade = "never")'
           Rscript -e 'install.packages("bayesTFR", repos = "https://cloud.r-project.org")'
           Rscript -e 'cat("bayesTFR ", as.character(packageVersion("bayesTFR")), "\\n", sep = "")'
           Rscript -e 'stopifnot(requireNamespace("wpp2024", quietly = TRUE), requireNamespace("snowFT", quietly = TRUE))'
