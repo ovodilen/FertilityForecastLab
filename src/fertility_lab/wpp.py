@@ -1,7 +1,14 @@
-"""Download and normalize the official UN WPP2024 age-specific inputs."""
+"""Download and normalize official UN WPP2024 single-age inputs.
+
+Only the columns needed by the fertility microsimulation are read. CSV.GZ files
+are processed in chunks so the full WPP catalogue does not have to fit in RAM.
+"""
 from __future__ import annotations
 
+import hashlib
 import json
+import time
+import zipfile
 from pathlib import Path
 from urllib.parse import quote
 
@@ -18,12 +25,14 @@ WPP_FILES = {
     "female_life_past": "WPP2024_Life_Table_Complete_Medium_Female_1950-2023.csv.gz",
     "female_life_future": "WPP2024_Life_Table_Complete_Medium_Female_2024-2100.csv.gz",
 }
+UPDATE_ZIP = "WPP2024_CSV_files_update.zip"
+UPDATE_EXPOSURE = "WPP2024_PopulationExposureBySingleAgeSex_Medium_Update.csv"
+CHUNK_ROWS = 500_000
 
 
 def _walk_files(node):
     if isinstance(node, dict):
-        path = node.get("Path")
-        if path:
+        if node.get("Path"):
             yield node
         for value in node.values():
             yield from _walk_files(value)
@@ -33,119 +42,187 @@ def _walk_files(node):
 
 
 def manifest_paths(manifest: dict) -> dict[str, str]:
+    """Resolve required release files by exact filename in the official catalogue."""
+    wanted = set(WPP_FILES.values()) | {UPDATE_ZIP}
     found = {}
-    wanted = set(WPP_FILES.values())
     for item in _walk_files(manifest):
-        path = item.get("Path", "")
-        name = path.rsplit("/", 1)[-1]
+        name = Path(item["Path"]).name
         if name in wanted:
-            found[name] = path
+            found[name] = item["Path"]
     missing = wanted - found.keys()
     if missing:
         raise ValueError(f"WPP download manifest is missing expected files: {sorted(missing)}")
     return found
 
 
-def download_wpp(out_dir: Path, timeout: int = 120) -> dict[str, Path]:
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _download(url: str, destination: Path, timeout: int) -> dict:
+    tmp = destination.with_suffix(destination.suffix + ".part")
+    with requests.get(url, stream=True, timeout=timeout) as response:
+        response.raise_for_status()
+        size = 0
+        with tmp.open("wb") as handle:
+            for block in response.iter_content(chunk_size=1024 * 1024):
+                if block:
+                    handle.write(block)
+                    size += len(block)
+        last_modified = response.headers.get("Last-Modified", "")
+        stated_length = response.headers.get("Content-Length")
+    if stated_length is not None and size != int(stated_length):
+        tmp.unlink(missing_ok=True)
+        raise IOError(f"download size mismatch for {url}: got {size}, expected {stated_length}")
+    tmp.replace(destination)
+    return {"bytes": size, "sha256": _sha256(destination), "last_modified": last_modified, "url": url}
+
+
+def download_wpp(out_dir: Path, timeout: int = 180, include_update: bool = True) -> dict[str, Path]:
+    """Download five required WPP files and, by default, the 2026 Togo update."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     response = requests.get(MANIFEST_URL, timeout=timeout)
     response.raise_for_status()
+    manifest_bytes = response.content
     manifest = response.json()
     paths = manifest_paths(manifest)
-    saved = {}
-    for key, filename in WPP_FILES.items():
+    wanted = list(WPP_FILES.values()) + ([UPDATE_ZIP] if include_update else [])
+
+    saved: dict[str, Path] = {}
+    records = {}
+    for index, filename in enumerate(wanted):
+        if index:
+            time.sleep(1.1)
         destination = out_dir / filename
-        if not destination.exists():
-            url = WPP_BASE + quote(paths[filename], safe="/()")
-            with requests.get(url, stream=True, timeout=timeout) as data:
-                data.raise_for_status()
-                with destination.open("wb") as handle:
-                    for chunk in data.iter_content(chunk_size=1024 * 1024):
-                        if chunk:
-                            handle.write(chunk)
-        saved[key] = destination
+        url = WPP_BASE + quote(paths[filename], safe="/()")
+        if destination.exists():
+            records[filename] = {"bytes": destination.stat().st_size, "sha256": _sha256(destination),
+                                 "url": url, "reused": True}
+        else:
+            records[filename] = _download(url, destination, timeout)
+        saved[filename] = destination
+
+    if include_update:
+        update_dir = out_dir / "update-2026-01-19"
+        update_dir.mkdir(parents=True, exist_ok=True)
+        update_csv = update_dir / UPDATE_EXPOSURE
+        if not update_csv.exists():
+            with zipfile.ZipFile(saved[UPDATE_ZIP]) as archive:
+                matches = [name for name in archive.namelist() if Path(name).name == UPDATE_EXPOSURE]
+                if len(matches) != 1:
+                    raise ValueError(f"expected one {UPDATE_EXPOSURE} in {UPDATE_ZIP}; found {matches}")
+                with archive.open(matches[0]) as source, update_csv.open("wb") as target:
+                    while block := source.read(1024 * 1024):
+                        target.write(block)
+        saved["exposure_update"] = update_csv
+        records[UPDATE_EXPOSURE] = {"bytes": update_csv.stat().st_size, "sha256": _sha256(update_csv),
+                                    "source_archive": UPDATE_ZIP}
+
     (out_dir / "wpp_manifest_retrieval.json").write_text(
-        json.dumps({"manifest_url": MANIFEST_URL, "retrieved_utc": pd.Timestamp.utcnow().isoformat(),
-                    "files": paths}, indent=2), encoding="utf-8"
+        json.dumps({"manifest_url": MANIFEST_URL,
+                    "retrieved_utc": pd.Timestamp.now(tz="UTC").isoformat(),
+                    "catalogue_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+                    "files": records}, indent=2), encoding="utf-8"
     )
-    return saved
+    return {key: (saved[name] if name in saved else saved[UPDATE_ZIP]) for key, name in WPP_FILES.items()} | (
+        {"exposure_update": saved["exposure_update"]} if "exposure_update" in saved else {}
+    )
 
 
-def read_wpp_csv(path: Path) -> pd.DataFrame:
-    """Read a WPP CSV or CSV.GZ without unpacking it first."""
-    return pd.read_csv(path, compression="infer", low_memory=False)
-
-
-def _age_column(frame: pd.DataFrame) -> pd.Series:
-    if "AgeGrpStart" in frame.columns:
-        return pd.to_numeric(frame["AgeGrpStart"], errors="coerce")
-    if "AgeGrp" in frame.columns:
-        return pd.to_numeric(frame["AgeGrp"].astype(str).str.extract(r"^(\d+)")[0], errors="coerce")
-    raise ValueError("WPP file has neither AgeGrpStart nor AgeGrp")
-
-
-def _common(frame: pd.DataFrame) -> pd.DataFrame:
-    required = {"LocID", "Location", "Time", "ISO3_code"}
-    missing = required - set(frame.columns)
+def _measure_chunks(path: Path, measure: str, variant: str | None,
+                    age_min: int = 0, age_max: int = 100) -> tuple[pd.DataFrame, pd.DataFrame]:
+    header = pd.read_csv(path, nrows=0).columns.tolist()
+    required = ["LocID", "ISO3_code", "Location", "Time", "AgeGrpStart", measure]
+    missing = set(required) - set(header)
     if missing:
-        raise ValueError(f"missing WPP columns: {sorted(missing)}")
-    result = frame.copy()
-    result["age"] = _age_column(result)
-    result["year"] = pd.to_numeric(result["Time"], errors="coerce").astype("Int64")
-    result["loc_id"] = pd.to_numeric(result["LocID"], errors="coerce").astype("Int64")
-    result["iso3"] = result["ISO3_code"].astype("string").str.strip()
-    result["country"] = result["Location"].astype("string")
-    return result
+        raise ValueError(f"{path.name} lacks required columns {sorted(missing)}")
+    usecols = required + (["Variant"] if "Variant" in header else [])
+    frames, maps = [], []
+    for chunk in pd.read_csv(path, usecols=usecols, chunksize=CHUNK_ROWS, low_memory=False):
+        if "Variant" in chunk.columns and variant is not None:
+            chunk = chunk[chunk["Variant"].astype(str) == variant]
+        if chunk.empty:
+            continue
+        chunk["loc_id"] = pd.to_numeric(chunk["LocID"], errors="coerce")
+        chunk["year"] = pd.to_numeric(chunk["Time"], errors="coerce")
+        chunk["age"] = pd.to_numeric(chunk["AgeGrpStart"], errors="coerce")
+        value = pd.to_numeric(chunk[measure], errors="coerce")
+        keep = (chunk["loc_id"].notna() & chunk["year"].notna() & chunk["age"].between(age_min, age_max))
+        if not keep.any():
+            continue
+        selected = chunk.loc[keep, ["loc_id", "year", "age"]].copy()
+        selected[measure] = value.loc[keep].astype("float32")
+        selected = selected.astype({"loc_id": "int16", "year": "int16", "age": "int8"})
+        frames.append(selected)
+        maps.append(chunk.loc[keep, ["loc_id", "ISO3_code", "Location"]].copy())
+    if not frames:
+        raise ValueError(f"no rows remained in {path.name} for {measure}")
+    data = pd.concat(frames, ignore_index=True)
+    mapping = pd.concat(maps, ignore_index=True).rename(columns={"ISO3_code": "iso3", "Location": "country"})
+    mapping["loc_id"] = pd.to_numeric(mapping["loc_id"], errors="coerce").astype("int16")
+    mapping["iso3"] = mapping["iso3"].astype("string").str.strip()
+    mapping = mapping.drop_duplicates()
+    conflict = mapping.groupby("loc_id")["iso3"].nunique(dropna=True)
+    if (conflict > 1).any():
+        raise ValueError(f"ISO3 mapping changes within {path.name}: {conflict[conflict > 1].index.tolist()}")
+    mapping = mapping.drop_duplicates("loc_id").reset_index(drop=True)
+    return data, mapping
 
 
 def prepare_wpp_panel(raw_dir: Path, out_file: Path, variant: str = "Medium") -> pd.DataFrame:
+    """Join female exposure, qx and ASFR to one country/year/single-age panel."""
     raw_dir, out_file = Path(raw_dir), Path(out_file)
-    fertility = _common(read_wpp_csv(raw_dir / WPP_FILES["fertility"]))
-    exposure_parts = [
-        _common(read_wpp_csv(raw_dir / WPP_FILES["exposure_past"])),
-        _common(read_wpp_csv(raw_dir / WPP_FILES["exposure_future"])),
-    ]
-    life_parts = [
-        _common(read_wpp_csv(raw_dir / WPP_FILES["female_life_past"])),
-        _common(read_wpp_csv(raw_dir / WPP_FILES["female_life_future"])),
-    ]
+    fertility, fert_map = _measure_chunks(raw_dir / WPP_FILES["fertility"], "ASFR", variant, 15, 49)
+    exposure_parts, exposure_maps = [], []
+    for key in ("exposure_past", "exposure_future"):
+        data, mapping = _measure_chunks(raw_dir / WPP_FILES[key], "PopFemale", variant)
+        exposure_parts.append(data)
+        exposure_maps.append(mapping)
     exposure = pd.concat(exposure_parts, ignore_index=True)
+    exposure_map = pd.concat(exposure_maps, ignore_index=True).drop_duplicates("loc_id")
+
+    life_parts, life_maps = [], []
+    for key in ("female_life_past", "female_life_future"):
+        data, mapping = _measure_chunks(raw_dir / WPP_FILES[key], "qx", variant)
+        life_parts.append(data)
+        life_maps.append(mapping)
     life = pd.concat(life_parts, ignore_index=True)
 
-    for name, frame, column in (
-        ("fertility", fertility, "ASFR"),
-        ("exposure", exposure, "PopFemale"),
-        ("female life table", life, "qx"),
-    ):
-        if column not in frame.columns:
-            raise ValueError(f"{name} WPP file lacks expected column {column!r}; found {list(frame.columns)}")
+    update_path = raw_dir / "update-2026-01-19" / UPDATE_EXPOSURE
+    if not update_path.exists():
+        update_path = raw_dir / UPDATE_EXPOSURE
+    if update_path.exists():
+        update, update_map = _measure_chunks(update_path, "PopFemale", variant)
+        keys = ["loc_id", "year", "age"]
+        update_index = pd.MultiIndex.from_frame(update[keys])
+        exposure_index = pd.MultiIndex.from_frame(exposure[keys])
+        exposure = pd.concat([exposure.loc[~exposure_index.isin(update_index)], update], ignore_index=True)
+        exposure_map = pd.concat([exposure_map, update_map]).drop_duplicates("loc_id")
 
-    for frame_name, frame in (("fertility", fertility), ("exposure", exposure), ("life", life)):
-        if "Variant" in frame.columns:
-            available = set(frame["Variant"].dropna().astype(str))
-            if variant not in available:
-                raise ValueError(f"{frame_name}: requested WPP variant {variant!r} not in {sorted(available)}")
-            frame.drop(frame.index[frame["Variant"].astype(str) != variant], inplace=True)
+    keys = ["loc_id", "year", "age"]
+    for name, frame in (("exposure", exposure), ("female life table", life), ("fertility", fertility)):
+        if frame.duplicated(keys).any():
+            duplicates = frame.loc[frame.duplicated(keys, keep=False), keys].head(5)
+            raise ValueError(f"{name} contains duplicate location/year/age keys:\n{duplicates}")
 
-    keys = ["loc_id", "iso3", "country", "year", "age"]
-    fert = fertility[keys + ["ASFR"]].rename(columns={"ASFR": "asfr_per_1000"})
-    exp = exposure[keys + ["PopFemale"]].rename(columns={"PopFemale": "female_exposure_thousands"})
-    qx = life[keys + ["qx"]].rename(columns={"qx": "female_qx"})
-    for name, frame in (("fertility", fert), ("exposure", exp), ("life", qx)):
-        if frame.duplicated(["loc_id", "year", "age"]).any():
-            raise ValueError(f"{name} input is not unique by country/year/age after variant filtering")
-
-    # Start from the full female exposure table so ages outside the reproductive
-    # schedule (children and older women) remain available for the agent cohorts.
-    panel = exp.merge(qx, on=keys, how="left", validate="one_to_one")
-    panel = panel.merge(fert, on=keys, how="left", validate="one_to_one")
-    panel["asfr_per_woman_year"] = pd.to_numeric(panel["asfr_per_1000"], errors="coerce") / 1000.0
-    panel["female_exposure_thousands"] = pd.to_numeric(panel["female_exposure_thousands"], errors="coerce")
-    panel["female_qx"] = pd.to_numeric(panel["female_qx"], errors="coerce")
-    panel = panel[panel["age"].between(0, 100) & panel["iso3"].notna()].copy()
-    panel["age"] = panel["age"].astype(int)
-    panel["year"] = panel["year"].astype(int)
+    panel = exposure.merge(life, on=keys, how="left", validate="one_to_one")
+    panel = panel.merge(fertility, on=keys, how="left", validate="one_to_one")
+    mapping = pd.concat([exposure_map, *life_maps, fert_map], ignore_index=True).drop_duplicates()
+    conflict = mapping.groupby("loc_id")["iso3"].nunique(dropna=True)
+    if (conflict > 1).any():
+        raise ValueError(f"Conflicting WPP location mappings: {conflict[conflict > 1].index.tolist()}")
+    mapping = mapping.drop_duplicates("loc_id")
+    panel = panel.merge(mapping, on="loc_id", how="left", validate="many_to_one")
+    panel["asfr_per_woman_year"] = (panel["ASFR"] / 1000.0).astype("float32")
+    panel = panel.rename(columns={"PopFemale": "female_exposure_thousands", "qx": "female_qx"})
+    panel = panel[panel["iso3"].notna() & panel["iso3"].ne("")].copy()
+    panel = panel[["loc_id", "iso3", "country", "year", "age", "female_exposure_thousands",
+                   "female_qx", "asfr_per_woman_year"]]
     panel = panel.sort_values(["iso3", "year", "age"]).reset_index(drop=True)
     out_file.parent.mkdir(parents=True, exist_ok=True)
     panel.to_csv(out_file, index=False, compression="gzip" if str(out_file).endswith(".gz") else None)
