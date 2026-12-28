@@ -39,3 +39,27 @@ def test_prepare_wpp_panel_preserves_all_ages_and_scales_asfr(tmp_path):
     assert origin.loc[15, "asfr_per_woman_year"] == 0.1
     assert pd.isna(origin.loc[0, "asfr_per_woman_year"])
     assert origin.loc[100, "female_qx"] == 0.01
+
+
+def test_2026_togo_update_replaces_only_the_matching_exposure_key(tmp_path):
+    base = pd.DataFrame({
+        "LocID": [768], "ISO3_code": ["TGO"], "Location": ["Togo"],
+        "Time": [2023], "AgeGrpStart": [15], "Variant": ["Medium"],
+    })
+    exposure = pd.concat([base.assign(AgeGrpStart=age, PopFemale=100.0 + age) for age in [0, 15]])
+    life = pd.concat([base.assign(AgeGrpStart=age, qx=0.01) for age in [0, 15]])
+    fertility = base.assign(AgeGrpStart=15, ASFR=100.0)
+    future = base.assign(Time=2024, AgeGrpStart=15, PopFemale=101.0)
+    future_life = base.assign(Time=2024, AgeGrpStart=15, qx=0.01)
+    write(tmp_path / WPP_FILES["fertility"], fertility)
+    write(tmp_path / WPP_FILES["exposure_past"], exposure)
+    write(tmp_path / WPP_FILES["exposure_future"], future)
+    write(tmp_path / WPP_FILES["female_life_past"], life)
+    write(tmp_path / WPP_FILES["female_life_future"], future_life)
+    update_dir = tmp_path / "update-2026-01-19"
+    update_dir.mkdir()
+    update = base.assign(AgeGrpStart=15, PopFemale=777.0)
+    update.to_csv(update_dir / "WPP2024_PopulationExposureBySingleAgeSex_Medium_Update.csv", index=False)
+    panel = prepare_wpp_panel(tmp_path, tmp_path / "panel.csv.gz")
+    row = panel[(panel.year == 2023) & (panel.age == 15)].iloc[0]
+    assert row.female_exposure_thousands == 777.0
