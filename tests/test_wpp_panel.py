@@ -1,0 +1,41 @@
+import pandas as pd
+
+from fertility_lab.wpp import WPP_FILES, prepare_wpp_panel
+
+
+def write(path, frame):
+    frame.to_csv(path, index=False, compression="gzip" if path.suffix == ".gz" else None)
+
+
+def test_prepare_wpp_panel_preserves_all_ages_and_scales_asfr(tmp_path):
+    base = pd.DataFrame({
+        "LocID": [643], "ISO3_code": ["RUS"], "Location": ["Russian Federation"],
+        "Time": [2023], "AgeGrpStart": [15], "Variant": ["Medium"],
+    })
+    exposure = pd.concat([
+        base.assign(AgeGrpStart=age, PopFemale=100.0 + age)
+        for age in [0, 15, 49, 100]
+    ], ignore_index=True)
+    life = pd.concat([
+        base.assign(AgeGrpStart=age, qx=0.01)
+        for age in [0, 15, 49, 100]
+    ], ignore_index=True)
+    fertility = pd.concat([
+        base.assign(AgeGrpStart=age, ASFR=100.0)
+        for age in [15, 49]
+    ], ignore_index=True)
+    future = base.assign(Time=2024, AgeGrpStart=15, PopFemale=101.0)
+    future_life = base.assign(Time=2024, AgeGrpStart=15, qx=0.01)
+
+    write(tmp_path / WPP_FILES["fertility"], fertility)
+    write(tmp_path / WPP_FILES["exposure_past"], exposure)
+    write(tmp_path / WPP_FILES["exposure_future"], future)
+    write(tmp_path / WPP_FILES["female_life_past"], life)
+    write(tmp_path / WPP_FILES["female_life_future"], future_life)
+
+    panel = prepare_wpp_panel(tmp_path, tmp_path / "panel.csv.gz")
+    origin = panel[panel.year == 2023].set_index("age")
+    assert set(origin.index) == {0, 15, 49, 100}
+    assert origin.loc[15, "asfr_per_woman_year"] == 0.1
+    assert pd.isna(origin.loc[0, "asfr_per_woman_year"])
+    assert origin.loc[100, "female_qx"] == 0.01
