@@ -9,7 +9,7 @@
 - ABM fertility age schedules are harmonized to observed empirical TFR through each forecast origin; historical backtests exclude future observed TFR values.
 - NeuralTFR and BayesTFR recorded forecast importers, common-cohort evaluation, pooled and origin-specific scores, country-level errors and country-paired bootstrap/Holm comparisons.
 - Long-run 2023–2100 scenario runner and reporting workflow are in place.
-- **23 Python tests passed** in GitHub Actions. Latest CI: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52401545584
+- **24 Python tests passed** in GitHub Actions. Latest CI: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52402622066
 
 ## Historical ABM v0.2 backtest — complete
 
@@ -29,9 +29,9 @@ The v0.1 aggregate-population ABM results are superseded and retained only as an
 
 ## Long-run 2023–2100 experiment — in progress
 
-Current workflow: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52401164010
+Current workflow: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52402614000
 
-The workflow has successfully checked out pinned NeuralTFR and WPP2024 R package sources, downloaded official WPP2024 files, and built the WPP single-age panel, empirical TFR panel and BayesTFR input through 2023. It is currently on the R dependency installation step. **BayesTFR MCMC has not yet started or completed.**
+The workflow has checked out pinned NeuralTFR and WPP2024 R package sources. In its latest run it has completed the checkouts, WPP download and is rebuilding the single-age panel. Earlier run 52401164010 reached the BayesTFR MCMC step, but no completed posterior diagnostics or 2100 forecasts have been published. The newest run remains the authoritative attempt.
 
 Planned outputs are a full BayesTFR posterior through 2100 with Phase II/III diagnostics, a 20-replicate ABM run with WPP2024 Medium future mortality, and the recorded NeuralTFR direct forecast ending in 2038. The direct three-way comparison is limited to 2038; later years compare ABM and BayesTFR scenarios only.
 
