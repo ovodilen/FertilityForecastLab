@@ -1,0 +1,182 @@
+name: longrun-scenario
+
+on:
+  push:
+    paths:
+      - '.github/workflows/longrun-scenario.yml'
+      - 'src/fertility_lab/**'
+      - 'scripts/**'
+      - 'R/**'
+      - 'configs/**'
+      - 'pyproject.toml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  project-to-2100:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout FertilityForecastLab
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install Python project
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Checkout pinned NeuralTFR direct 2023 forecast
+        uses: actions/checkout@v4
+        with:
+          repository: FaMori/NeuralTFR
+          ref: 376fb7611a368f9e79d739a36612981cc35e77d7
+          path: external/NeuralTFR
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            data/empirical_tfr.csv
+            results/neuraltfr/forecast_predictions.parquet
+          sparse-checkout-cone-mode: false
+
+      - name: Download WPP2024 age-specific inputs and Togo update
+        run: python scripts/download_wpp.py --out data/raw/wpp2024
+
+      - name: Build WPP2024 single-age panel
+        run: |
+          python scripts/prepare_wpp.py \
+            --input data/raw/wpp2024 \
+            --out data/processed/wpp2024_fertility_age.csv.gz
+
+      - name: Build empirical observed TFR panel
+        run: |
+          python scripts/prepare_empirical_tfr.py \
+            --input external/NeuralTFR/data/empirical_tfr.csv \
+            --wpp data/processed/wpp2024_fertility_age.csv.gz \
+            --raw-out data/processed/empirical_tfr_raw.csv \
+            --out data/processed/empirical_tfr.csv
+
+      - name: Build BayesTFR annual input through 2023
+        run: |
+          python scripts/build_bayestfr_input.py \
+            --panel data/processed/empirical_tfr.csv \
+            --origin 2023 \
+            --start-year 1950 \
+            --out data/processed/bayestfr_empirical_2023.txt
+
+      - name: Set up R
+        uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: '4.4'
+          use-public-rspm: true
+
+      - name: Install BayesTFR and WPP2024 R data packages
+        run: |
+          Rscript -e 'install.packages(c("remotes", "snowFT"), repos = "https://cloud.r-project.org")'
+          Rscript -e 'remotes::install_github("PPgp/wpp2024", upgrade = "never")'
+          Rscript -e 'install.packages("bayesTFR", repos = "https://cloud.r-project.org")'
+          Rscript -e 'cat("bayesTFR ", as.character(packageVersion("bayesTFR")), "\\n", sep = "")'
+          Rscript -e 'stopifnot(requireNamespace("wpp2024", quietly = TRUE), requireNamespace("snowFT", quietly = TRUE))'
+
+      - name: Run full BayesTFR posterior to 2100
+        env:
+          BAYESTFR_ITER2: '65000'
+          BAYESTFR_ITER3: '55000'
+          BAYESTFR_THIN2: '1'
+          BAYESTFR_THIN3: '10'
+          BAYESTFR_BURNIN2: '5000'
+          BAYESTFR_BURNIN3: '5000'
+          BAYESTFR_CHAINS: '3'
+          BAYESTFR_TRAJECTORIES: '2000'
+          BAYESTFR_SEED: '1234'
+          BAYESTFR_PARALLEL: 'true'
+        run: |
+          Rscript R/run_bayestfr.R \
+            data/processed/bayestfr_empirical_2023.txt \
+            2023 77 results/longrun/bayestfr
+
+      - name: Import BayesTFR 2024–2100 posterior quantiles
+        run: |
+          python scripts/import_bayestfr.py \
+            --summary-dir results/longrun/bayestfr \
+            --origins 2023 \
+            --horizon 77 \
+            --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
+            --out forecasts/longrun/bayestfr_2023.csv
+
+      - name: Import published NeuralTFR direct forecast (2024–2038 only)
+        run: |
+          python scripts/import_neuraltfr.py \
+            --predictions external/NeuralTFR/results/neuraltfr/forecast_predictions.parquet \
+            --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
+            --out forecasts/longrun/neuraltfr_2023.csv
+
+      - name: Run 20-replicate ABM 2023–2100 WPP Medium mortality scenario
+        run: |
+          python scripts/run_abm_scenarios.py \
+            --panel data/processed/wpp2024_fertility_age.csv.gz \
+            --observed data/processed/empirical_tfr.csv \
+            --countries RUS CHN USA IND NGA \
+            --origin 2023 \
+            --horizon 77 \
+            --replicates 20 \
+            --agents-per-age 32 \
+            --mortality-mode wpp-medium \
+            --out forecasts/longrun/abm_2023.csv
+
+      - name: Combine long-run scenario trajectories
+        run: |
+          python scripts/combine_forecasts.py \
+            --abm forecasts/longrun/abm_2023.csv \
+            --neural forecasts/longrun/neuraltfr_2023.csv \
+            --bayes forecasts/longrun/bayestfr_2023.csv \
+            --out forecasts/longrun/all_models_2023.csv
+
+      - name: Record input hashes and write scenario report
+        run: |
+          python scripts/write_run_manifest.py \
+            --inputs \
+              data/processed/wpp2024_fertility_age.csv.gz \
+              data/processed/empirical_tfr.csv \
+              data/processed/bayestfr_empirical_2023.txt \
+              external/NeuralTFR/data/empirical_tfr.csv \
+              external/NeuralTFR/results/neuraltfr/forecast_predictions.parquet \
+              forecasts/longrun/abm_2023.csv \
+              forecasts/longrun/neuraltfr_2023.csv \
+              forecasts/longrun/bayestfr_2023.csv \
+            --out reports/longrun/run_manifest.json
+          python scripts/summarize_longrun.py \
+            --forecasts forecasts/longrun/all_models_2023.csv \
+            --observed data/processed/empirical_tfr.csv \
+            --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
+            --bayes-dir results/longrun/bayestfr \
+            --abm-replicates 20 \
+            --agents-per-age 32 \
+            --out-dir reports/longrun
+          cat reports/longrun/README.md
+
+      - name: Upload long-run scenario data and diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: fertilityforecastlab-2023-2100-scenario
+          path: |
+            data/processed/*.csv
+            data/processed/*.csv.gz
+            data/processed/*.txt
+            data/raw/wpp2024/wpp_manifest_retrieval.json
+            forecasts/longrun/*.csv
+            reports/longrun/**
+            results/longrun/bayestfr/diagnostics_2023.txt
+            results/longrun/bayestfr/diagnostics_2023.rds
+            results/longrun/bayestfr/sessionInfo_2023.txt
+            results/longrun/bayestfr/bayesTFR_version_2023.txt
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 30
