@@ -1,0 +1,321 @@
+"""Weighted synthetic-agent fertility microsimulation.
+
+The model is an explicit reconstruction of the published high-level design,
+not the unpublished original simulator. It uses representative female-agent
+cohorts with parity and latent behavioural/socio-economic attributes.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+
+AGENT_COLUMNS = ["age", "parity", "desired", "education", "income", "housing", "urban", "behavior", "weight"]
+
+
+@dataclass(frozen=True)
+class ABMConfig:
+    agents_per_age: int = 64
+    trend_window_years: int = 15
+    trend_half_life_years: float = 12.0
+    female_birth_share: float = 0.4878
+    max_parity: int = 6
+    beta_desired_minus_parity: float = 0.35
+    beta_housing: float = 0.12
+    beta_income: float = 0.04
+    beta_education: float = -0.08
+    beta_urban: float = -0.06
+    beta_peer_parity: float = 0.03
+    behavior_effects: tuple[float, float, float] = (0.0, 0.10, -0.12)
+    desired_children_probabilities: tuple[float, ...] = (0.05, 0.15, 0.35, 0.30, 0.12, 0.03)
+    education_probabilities: tuple[float, ...] = (0.33, 0.34, 0.33)
+    income_probabilities: tuple[float, ...] = (0.33, 0.34, 0.33)
+    behavior_probabilities: tuple[float, ...] = (0.40, 0.40, 0.20)
+    housing_probability: float = 0.70
+    urban_share: float = 0.55
+    seed: int = 1234
+
+
+def _sigmoid(x):
+    x = np.asarray(x, dtype=float)
+    out = np.empty_like(x)
+    pos = x >= 0
+    out[pos] = 1.0 / (1.0 + np.exp(-x[pos]))
+    exp_x = np.exp(x[~pos])
+    out[~pos] = exp_x / (1.0 + exp_x)
+    return out
+
+
+def _logit(rate):
+    rate = float(np.clip(rate, 1e-8, 1.0 - 1e-8))
+    return float(np.log(rate / (1.0 - rate)))
+
+
+def _weighted_binomial(rng: np.random.Generator, weights: np.ndarray, probabilities: np.ndarray):
+    """Binomial draws for integer people plus an expected fractional remainder."""
+    whole = np.floor(weights).astype(np.int64)
+    frac = weights - whole
+    draws = rng.binomial(whole, np.clip(probabilities, 0.0, 1.0)).astype(float)
+    draws += (rng.random(len(weights)) < probabilities) * frac
+    return np.minimum(draws, weights)
+
+
+def _cohort_parity(age: int, origin: int, fertility: pd.DataFrame) -> float:
+    if age < 15:
+        return 0.0
+    cohort_rows = []
+    for maternal_age in range(15, min(age, 50)):
+        year = origin - age + maternal_age
+        match = fertility[(fertility["year"] == year) & (fertility["age"] == maternal_age)]
+        if not match.empty:
+            rate = pd.to_numeric(match.iloc[-1]["asfr_per_woman_year"], errors="coerce")
+            cohort_rows.append(0.0 if pd.isna(rate) else float(rate))
+    if not cohort_rows:
+        return min(max((age - 15) * 0.03, 0.0), 4.0)
+    return float(np.clip(sum(cohort_rows), 0.0, 5.5))
+
+
+def make_initial_agents(
+    population_at_origin: pd.DataFrame,
+    fertility_history: pd.DataFrame,
+    origin: int,
+    config: ABMConfig,
+    rng: np.random.Generator,
+) -> pd.DataFrame:
+    """Build weighted representative women from WPP female person-year exposure.
+
+    `female_exposure_thousands` is measured in thousands, so each representative
+    row receives a weight in persons. Latent attributes are generated from the
+    explicit priors in ABMConfig; they are not observed microdata.
+    """
+    needed = {"age", "female_exposure_thousands"}
+    if needed - set(population_at_origin.columns):
+        raise ValueError(f"population_at_origin needs columns {sorted(needed - set(population_at_origin.columns))}")
+    fertility_history = fertility_history[fertility_history["year"] <= origin].copy()
+    if not {"year", "age", "asfr_per_woman_year"}.issubset(fertility_history.columns):
+        raise ValueError("fertility_history must contain year, age, asfr_per_woman_year")
+
+    desired_values = np.arange(len(config.desired_children_probabilities))
+    desired_probs = np.asarray(config.desired_children_probabilities, dtype=float)
+    education_probs = np.asarray(config.education_probabilities, dtype=float)
+    income_probs = np.asarray(config.income_probabilities, dtype=float)
+    behavior_probs = np.asarray(config.behavior_probabilities, dtype=float)
+    rows = []
+    for row in population_at_origin.itertuples(index=False):
+        age = int(row.age)
+        women = max(0.0, float(row.female_exposure_thousands) * 1000.0)
+        if women <= 0 or age > 100:
+            continue
+        n = config.agents_per_age
+        weights = np.full(n, women / n, dtype=float)
+        lam = _cohort_parity(age, origin, fertility_history)
+        parity = np.minimum(rng.poisson(lam, size=n), config.max_parity).astype(int)
+        if age < 15:
+            parity[:] = 0
+        desired = rng.choice(desired_values, size=n, p=desired_probs)
+        education = rng.choice(3, size=n, p=education_probs)
+        income = rng.choice(3, size=n, p=income_probs)
+        housing = rng.binomial(1, config.housing_probability, size=n)
+        urban = rng.binomial(1, config.urban_share, size=n)
+        behavior = rng.choice(3, size=n, p=behavior_probs)
+        rows.append(pd.DataFrame({
+            "age": age, "parity": parity, "desired": desired, "education": education,
+            "income": income, "housing": housing, "urban": urban,
+            "behavior": behavior, "weight": weights,
+        }))
+    if not rows:
+        raise ValueError("no positive female population exposures at origin")
+    return _compress(pd.concat(rows, ignore_index=True))
+
+
+def _compress(agents: pd.DataFrame) -> pd.DataFrame:
+    agents = agents[agents["weight"] > 1e-9]
+    if agents.empty:
+        return pd.DataFrame(columns=AGENT_COLUMNS)
+    result = agents.groupby(AGENT_COLUMNS[:-1], as_index=False, observed=True)["weight"].sum()
+    return result[AGENT_COLUMNS]
+
+
+def _linear_predictor(agents: pd.DataFrame, config: ABMConfig) -> np.ndarray:
+    behavior_effects = np.asarray(config.behavior_effects, dtype=float)
+    behavior = agents["behavior"].to_numpy(dtype=int)
+    eta = (
+        config.beta_desired_minus_parity * (agents["desired"].to_numpy() - agents["parity"].to_numpy())
+        + config.beta_housing * (agents["housing"].to_numpy() - 0.5)
+        + config.beta_income * (agents["income"].to_numpy() - 1.0)
+        + config.beta_education * (agents["education"].to_numpy() - 1.0)
+        + config.beta_urban * (agents["urban"].to_numpy() - 0.5)
+        + behavior_effects[behavior]
+    )
+    weighted = agents.assign(weighted_parity=agents["parity"] * agents["weight"])
+    groups = weighted.groupby(["urban", "education"], observed=True).agg(
+        group_weight=("weight", "sum"), group_parity=("weighted_parity", "sum")
+    )
+    group_means = groups["group_parity"] / groups["group_weight"]
+    overall = float(agents["parity"].dot(agents["weight"]) / agents["weight"].sum())
+    group_key = list(zip(agents["urban"], agents["education"]))
+    peer = np.array([group_means.get(key, overall) for key in group_key], dtype=float)
+    return eta + config.beta_peer_parity * (peer - overall)
+
+
+def _calibrate_intercepts(agents: pd.DataFrame, base_rates: dict[int, float], config: ABMConfig) -> dict[int, float]:
+    eta_all = _linear_predictor(agents, config)
+    weights_all = agents["weight"].to_numpy(dtype=float)
+    ages = agents["age"].to_numpy(dtype=int)
+    intercepts = {}
+    for age in range(15, 50):
+        mask = ages == age
+        target = float(base_rates.get(age, 0.0))
+        if not mask.any() or target <= 0.0:
+            intercepts[age] = -30.0
+            continue
+        if target >= 1.0:
+            intercepts[age] = 30.0
+            continue
+        eta = eta_all[mask]
+        w = weights_all[mask]
+        lo, hi = -30.0, 30.0
+        for _ in range(70):
+            mid = (lo + hi) / 2.0
+            mean = np.average(_sigmoid(mid + eta), weights=w)
+            if mean < target:
+                lo = mid
+            else:
+                hi = mid
+        intercepts[age] = (lo + hi) / 2.0
+    return intercepts
+
+
+def _trend_by_age(history: pd.DataFrame, origin: int, config: ABMConfig) -> tuple[dict[int, float], dict[int, float]]:
+    rates, slopes = {}, {}
+    lower = origin - config.trend_window_years + 1
+    for age in range(15, 50):
+        part = history[(history["age"] == age) & (history["year"].between(lower, origin))]
+        part = part.dropna(subset=["asfr_per_woman_year"]).sort_values("year")
+        part = part[part["asfr_per_woman_year"] > 0]
+        exact = history[(history["age"] == age) & (history["year"] == origin)]
+        if exact.empty:
+            rates[age] = 0.0
+            slopes[age] = 0.0
+            continue
+        base = float(exact.iloc[-1]["asfr_per_woman_year"])
+        rates[age] = float(np.clip(base, 0.0, 0.95))
+        if len(part) >= 5:
+            slope = float(np.polyfit(part["year"].to_numpy(float),
+                                     np.log(part["asfr_per_woman_year"].to_numpy(float)), 1)[0])
+            slopes[age] = float(np.clip(slope, -0.08, 0.08))
+        else:
+            slopes[age] = 0.0
+    return rates, slopes
+
+
+def _weighted_births(rng: np.random.Generator, weights: np.ndarray, probabilities: np.ndarray) -> np.ndarray:
+    return _weighted_binomial(rng, weights, probabilities)
+
+
+def simulate_replicate(
+    fertility_history: pd.DataFrame,
+    population_at_origin: pd.DataFrame,
+    mortality_at_origin: pd.DataFrame,
+    origin: int,
+    horizon: int,
+    config: ABMConfig,
+    seed: int,
+) -> pd.DataFrame:
+    rng = np.random.default_rng(seed)
+    agents = make_initial_agents(population_at_origin, fertility_history, origin, config, rng)
+    base_rates, slopes = _trend_by_age(fertility_history, origin, config)
+    intercepts = _calibrate_intercepts(agents, base_rates, config)
+
+    mortality = mortality_at_origin.set_index("age")["female_qx"].to_dict()
+    qx = np.array([float(np.clip(mortality.get(age, mortality.get(100, 0.0)), 0.0, 1.0))
+                   for age in range(101)])
+    results = []
+
+    for step in range(1, horizon + 1):
+        year = origin + step
+        ages = agents["age"].to_numpy(dtype=int)
+        weights = agents["weight"].to_numpy(dtype=float)
+        at_risk = (ages >= 15) & (ages <= 49)
+        exposure = np.bincount(ages[at_risk], weights=weights[at_risk], minlength=101)
+        eta = _linear_predictor(agents, config)
+        probability = np.zeros(len(agents), dtype=float)
+        for age in range(15, 50):
+            age_mask = ages == age
+            base = base_rates.get(age, 0.0)
+            if not age_mask.any() or base <= 0.0:
+                continue
+            damped_years = config.trend_half_life_years * (
+                1.0 - np.exp(-step / config.trend_half_life_years)
+            )
+            future_rate = base * np.exp(slopes.get(age, 0.0) * damped_years)
+            future_rate = float(np.clip(future_rate, 0.0, 0.95))
+            alpha = intercepts.get(age, -30.0) + _logit(future_rate) - _logit(base)
+            probability[age_mask] = _sigmoid(alpha + eta[age_mask])
+
+        births = np.zeros(len(agents), dtype=float)
+        if at_risk.any():
+            births[at_risk] = _weighted_births(rng, weights[at_risk], probability[at_risk])
+        births_by_age = np.bincount(ages[at_risk], weights=births[at_risk], minlength=101)
+        age_asfr = np.divide(births_by_age, exposure, out=np.zeros(101), where=exposure > 0)
+        tfr = float(age_asfr[15:50].sum())
+
+        mothers_mask = births > 1e-9
+        surviving_mothers = agents.copy()
+        surviving_mothers["weight"] = weights - births
+        surviving_mothers = surviving_mothers[surviving_mothers["weight"] > 1e-9]
+
+        mothers_who_gave_birth = agents.loc[mothers_mask].copy()
+        mothers_who_gave_birth["weight"] = births[mothers_mask]
+        mothers_who_gave_birth["parity"] = np.minimum(
+            mothers_who_gave_birth["parity"].to_numpy(int) + 1, config.max_parity
+        )
+        newborns = mothers_who_gave_birth.copy()
+        newborns["age"] = 0
+        newborns["parity"] = 0
+        newborns["weight"] *= config.female_birth_share
+
+        agents = pd.concat([surviving_mothers, mothers_who_gave_birth, newborns], ignore_index=True)
+        ages_now = agents["age"].to_numpy(dtype=int)
+        agents["weight"] *= (1.0 - qx[ages_now])
+        agents["age"] = np.minimum(agents["age"].astype(int) + 1, 100)
+        agents = _compress(agents)
+        results.append({"year": year, "tfr": tfr, "births": float(births_by_age.sum()),
+                        "female_exposure_15_49": float(exposure[15:50].sum())})
+    return pd.DataFrame(results)
+
+
+def forecast_country(
+    fertility_history: pd.DataFrame,
+    population_at_origin: pd.DataFrame,
+    mortality_at_origin: pd.DataFrame,
+    origin: int,
+    horizon: int = 77,
+    replicates: int = 20,
+    config: ABMConfig | None = None,
+    iso3: str = "UNK",
+    loc_id: int | None = None,
+) -> pd.DataFrame:
+    """Run an ensemble of weighted agent-based fertility projections."""
+    config = config or ABMConfig()
+    runs = []
+    for rep in range(replicates):
+        seed = config.seed + rep
+        one = simulate_replicate(fertility_history, population_at_origin, mortality_at_origin,
+                                 origin, horizon, config, seed)
+        one["replicate"] = rep
+        runs.append(one)
+    draws = pd.concat(runs, ignore_index=True)
+    summary = draws.groupby("year")["tfr"].agg(
+        median="median", mean="mean", q025=lambda x: x.quantile(0.025),
+        q10=lambda x: x.quantile(0.10), q90=lambda x: x.quantile(0.90),
+        q975=lambda x: x.quantile(0.975),
+    ).reset_index()
+    summary["model"] = "ABM-reconstruction"
+    summary["iso3"] = iso3
+    summary["loc_id"] = loc_id
+    summary["origin"] = origin
+    summary["replicates"] = replicates
+    return summary[["model", "iso3", "loc_id", "origin", "year", "q025", "q10", "median",
+                   "q90", "q975", "mean", "replicates"]]
