@@ -1,0 +1,150 @@
+name: global-historical-backtest
+
+on:
+  push:
+    paths:
+      - '.github/workflows/global-historical-backtest.yml'
+      - 'src/fertility_lab/**'
+      - 'scripts/**'
+      - 'configs/**'
+      - 'pyproject.toml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full-country-backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout FertilityForecastLab
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install project
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Checkout pinned NeuralTFR data and forecast outputs
+        uses: actions/checkout@v4
+        with:
+          repository: FaMori/NeuralTFR
+          ref: 376fb7611a368f9e79d739a36612981cc35e77d7
+          path: external/NeuralTFR
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            data/empirical_tfr.csv
+            results/neuraltfr/eval_predictions.parquet
+            results/bayestfr/summary_1995.csv
+            results/bayestfr/summary_2000.csv
+            results/bayestfr/summary_2006.csv
+          sparse-checkout-cone-mode: false
+
+      - name: Download official WPP2024 age-specific inputs and Togo update
+        run: python scripts/download_wpp.py --out data/raw/wpp2024
+
+      - name: Build WPP2024 single-age panel
+        run: |
+          python scripts/prepare_wpp.py \
+            --input data/raw/wpp2024 \
+            --out data/processed/wpp2024_fertility_age.csv.gz
+
+      - name: Build empirical observed TFR panel
+        run: |
+          python scripts/prepare_empirical_tfr.py \
+            --input external/NeuralTFR/data/empirical_tfr.csv \
+            --wpp data/processed/wpp2024_fertility_age.csv.gz \
+            --raw-out data/processed/empirical_tfr_raw.csv \
+            --out data/processed/empirical_tfr.csv
+
+      - name: Import recorded NeuralTFR historical forecasts
+        run: |
+          python scripts/import_neuraltfr.py \
+            --predictions external/NeuralTFR/results/neuraltfr/eval_predictions.parquet \
+            --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
+            --out forecasts/neuraltfr_global.csv
+
+      - name: Import recorded BayesTFR historical re-estimations
+        run: |
+          python scripts/import_bayestfr.py \
+            --summary-dir external/NeuralTFR/results/bayestfr \
+            --origins 1995 2000 2006 \
+            --horizon 15 \
+            --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
+            --out forecasts/bayestfr_global.csv
+
+      - name: Run ABM v0.2 for all WPP territories with empirical history
+        run: |
+          python scripts/run_abm_backtest.py \
+            --panel data/processed/wpp2024_fertility_age.csv.gz \
+            --observed data/processed/empirical_tfr.csv \
+            --origins 1995 2000 2006 \
+            --horizon 15 \
+            --replicates 10 \
+            --agents-per-age 32 \
+            --out forecasts/abm_global.csv
+
+      - name: Combine forecasts and score common cells
+        run: |
+          python scripts/combine_forecasts.py \
+            --abm forecasts/abm_global.csv \
+            --neural forecasts/neuraltfr_global.csv \
+            --bayes forecasts/bayestfr_global.csv \
+            --out forecasts/all_models_global.csv
+          python scripts/evaluate.py \
+            --observed data/processed/empirical_tfr.csv \
+            --forecasts forecasts/all_models_global.csv \
+            --out reports/global-backtest
+          python scripts/compare_paired.py \
+            --observed data/processed/empirical_tfr.csv \
+            --forecasts forecasts/all_models_global.csv \
+            --resamples 5000 \
+            --out reports/global-backtest/paired_comparisons.csv
+
+      - name: Record input hashes and summarize global backtest
+        run: |
+          python scripts/write_run_manifest.py \
+            --inputs \
+              data/processed/wpp2024_fertility_age.csv.gz \
+              data/processed/empirical_tfr.csv \
+              external/NeuralTFR/data/empirical_tfr.csv \
+              external/NeuralTFR/results/neuraltfr/eval_predictions.parquet \
+              external/NeuralTFR/results/bayestfr/summary_1995.csv \
+              external/NeuralTFR/results/bayestfr/summary_2000.csv \
+              external/NeuralTFR/results/bayestfr/summary_2006.csv \
+              forecasts/abm_global.csv \
+            --out reports/global-backtest/run_manifest.json
+          python scripts/summarize_global.py \
+            --observed data/processed/empirical_tfr.csv \
+            --forecasts forecasts/all_models_global.csv \
+            --scores-by-origin reports/global-backtest/scores_by_model_origin.csv \
+            --scores-available reports/global-backtest/scores_all_available_by_model_origin.csv \
+            --paired reports/global-backtest/paired_comparisons.csv \
+            --abm forecasts/abm_global.csv \
+            --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
+            --replicates 10 \
+            --agents-per-age 32 \
+            --out-dir reports/global-backtest
+          cat reports/global-backtest/README.md
+
+      - name: Upload full-country data and benchmark outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: fertilityforecastlab-global-historical-backtest
+          path: |
+            data/processed/*.csv
+            data/processed/*.csv.gz
+            data/raw/wpp2024/wpp_manifest_retrieval.json
+            forecasts/*_global.csv
+            reports/global-backtest/**
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 30
