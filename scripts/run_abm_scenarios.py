@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Run the 2023–2100 ABM medium-mortality scenario for selected countries."""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+import pandas as pd
+
+from fertility_lab.abm import ABMConfig, forecast_country, scale_asfr_to_observed_tfr
+
+
+def load_config(path: Path, agents_per_age: int, seed: int) -> ABMConfig:
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw["agents_per_age"] = agents_per_age
+    raw["seed"] = seed
+    tuple_fields = {
+        "desired_children_probabilities", "education_probabilities",
+        "income_probabilities", "behavior_probabilities", "behavior_effects",
+    }
+    for key in tuple_fields & raw.keys():
+        raw[key] = tuple(raw[key])
+    allowed = ABMConfig.__dataclass_fields__
+    return ABMConfig(**{key: value for key, value in raw.items() if key in allowed})
+
+
+def run_scenarios(
+    panel: pd.DataFrame,
+    observed: pd.DataFrame,
+    countries: list[str],
+    origin: int,
+    horizon: int,
+    replicates: int,
+    agents_per_age: int,
+    seed: int,
+    config_path: Path,
+) -> pd.DataFrame:
+    config = load_config(config_path, agents_per_age, seed)
+    outputs = []
+    for code in countries:
+        country = panel[panel.iso3 == code].copy()
+        historical = country[country.year <= origin]
+        population = country[country.year == origin][["age", "female_exposure_thousands"]]
+        mortality = country[country.year == origin][["age", "female_qx"]].dropna()
+        future_mortality = country[country.year > origin][["year", "age", "female_qx"]].dropna()
+        fertility = historical[["year", "age", "asfr_per_woman_year"]]
+        observed_country = observed[observed.iso3 == code]
+        if population.empty or mortality.empty or future_mortality.empty:
+            raise ValueError(f"{code}: WPP exposure/mortality data are incomplete at origin {origin}")
+        if observed_country[observed_country.year <= origin].empty:
+            raise ValueError(f"{code}: no empirical TFR observations through {origin}")
+        fertility = scale_asfr_to_observed_tfr(fertility, observed_country, origin)
+        loc_id = int(country.loc_id.dropna().iloc[0])
+        result = forecast_country(
+            fertility_history=fertility,
+            population_at_origin=population,
+            mortality_at_origin=mortality,
+            origin=origin,
+            horizon=horizon,
+            replicates=replicates,
+            config=config,
+            iso3=code,
+            loc_id=loc_id,
+            mortality_projection=future_mortality,
+        )
+        outputs.append(result)
+        print(f"{code}: {len(result)} years, {replicates} replicates, {agents_per_age} agents per age")
+    if not outputs:
+        raise ValueError("No country scenarios were run")
+    return pd.concat(outputs, ignore_index=True)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--panel", type=Path, default=Path("data/processed/wpp2024_fertility_age.csv.gz"))
+    parser.add_argument("--observed", type=Path, default=Path("data/processed/empirical_tfr.csv"))
+    parser.add_argument("--countries", nargs="+", default=["RUS", "CHN", "USA", "IND", "NGA"])
+    parser.add_argument("--origin", type=int, default=2023)
+    parser.add_argument("--horizon", type=int, default=77)
+    parser.add_argument("--replicates", type=int, default=20)
+    parser.add_argument("--agents-per-age", type=int, default=32)
+    parser.add_argument("--seed", type=int, default=20261229)
+    parser.add_argument("--config", type=Path, default=Path("configs/abm_priors.json"))
+    parser.add_argument("--out", type=Path, default=Path("forecasts/longrun/abm_2023.csv"))
+    args = parser.parse_args()
+
+    panel = pd.read_csv(args.panel, low_memory=False)
+    observed = pd.read_csv(args.observed, usecols=["iso3", "year", "tfr"])
+    result = run_scenarios(
+        panel, observed, args.countries, args.origin, args.horizon,
+        args.replicates, args.agents_per_age, args.seed, args.config,
+    )
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    result.to_csv(args.out, index=False)
+    print(f"Wrote {len(result):,} country-year scenarios to {args.out}")
+
+
+if __name__ == "__main__":
+    main()
