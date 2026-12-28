@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use this project, cite the project and the original methods/data sources."
+title: "Fertility Forecast Lab"
+version: 0.1.0
+date-released: 2026-12-29
+type: software
+abstract: >-
+  Reproducible research framework comparing an agent-based fertility
+  microsimulation reconstructed from Makarov et al. (2023), NeuralTFR, and
+  BayesTFR under common rolling-origin evaluation and 2100 scenario analysis.
