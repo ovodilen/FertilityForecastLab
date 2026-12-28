@@ -20,7 +20,7 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
-GitHub Actions currently passes **24 Python tests**. Latest successful CI: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52402622066
+GitHub Actions currently passes **24 Python tests**: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52403568270
 
 ## Real data and reproducibility
 
@@ -58,25 +58,29 @@ The v0.2 historical pilot uses WPP2024 and the recorded upstream NeuralTFR/Bayes
 
 NeuralTFR has the lowest point errors in this diagnostic sample. ABM's pooled MAE is only 0.0039 above BayesTFR and its RMSE is lower, but its sMAPE and interval scores are worse. ABM predictive intervals remain under-dispersed. No pairwise point-error advantage is statistically significant after Holm correction; there are only five independent country clusters.
 
-Completed workflow and artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52401164179
+Completed WPP pilot and artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52402605980
 
 Detailed results, scores by origin, country MAE and paired tests: [v0.2 representative-agent report](reports/pilot/v0.2-representative-agent-results.md). The earlier ABM v0.1 report is retained as a superseded audit baseline.
 
+## Full-country historical backtest
+
+A separate benchmark now runs ABM v0.2 for all WPP territories with sufficient empirical history, at the same three 15-year forecast origins. NeuralTFR and BayesTFR use their pinned upstream recorded forecasts. Scores and statistical comparisons will use the identical common country-origin-year intersection.
+
+Current global run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52403568404. It is in the WPP input download stage; global forecast scores are not yet available.
+
 ## Long-run scenario 2023–2100
 
-The [longrun-scenario workflow](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52402614000) is preparing its data and then will run:
+The long-run workflow is running full BayesTFR posterior MCMC through 2100, the representative-agent ABM through 2100 using WPP2024 Medium future female mortality, and the published NeuralTFR direct forecast only through 2038.
 
-- full BayesTFR R-package MCMC and posterior trajectories through 2100, including phase diagnostics;
-- the representative-agent ABM through 2100 with WPP2024 Medium future female mortality;
-- published NeuralTFR 2023 direct forecast only through 2038.
+Current run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52402614000. Its active step is the full BayesTFR posterior calculation. No completed 2100 posterior or scenario report has been published yet.
 
-All-three-method comparison stops at 2038. From 2039 to 2100 only ABM and BayesTFR scenario paths are shown; NeuralTFR is not silently extrapolated. The current run is https://github.com/ovodilen/FertilityForecastLab/actions/runs/52402614000. Its latest observed step is WPP single-age panel construction; no completed 2100 posterior is published yet.
+All-three-method comparison stops at 2038. From 2039 to 2100 only ABM and BayesTFR scenario paths are shown; NeuralTFR is not silently extrapolated. See [the long-run scenario protocol](docs/long_run_scenario.md).
 
 ## Evaluation limits
 
 Historical inputs use current WPP2024 and current empirical-TFR data vintages. Cutting observations at an origin prevents future-year value leakage, but does not recreate exact statistical revisions available to forecasters in 1995, 2000 or 2006; this is not a strict real-time vintage backtest.
 
-Five countries are not representative of the global country distribution. A full-country common-cohort backtest has been launched at https://github.com/ovodilen/FertilityForecastLab/actions/runs/52402622035; its global scores are not available yet. Behavioural calibration against individual survey data is still needed before claiming parity with NeuralTFR or BayesTFR.
+Five countries are not representative of the global country distribution. The full-country benchmark is underway; behavioural calibration against individual survey data is still needed before claiming parity with NeuralTFR or BayesTFR.
 
 See [STATUS.md](STATUS.md), [docs/model_specification.md](docs/model_specification.md), [docs/evaluation_protocol.md](docs/evaluation_protocol.md) and [docs/long_run_scenario.md](docs/long_run_scenario.md).
 
