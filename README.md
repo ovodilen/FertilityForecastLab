@@ -20,7 +20,7 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
-GitHub Actions currently passes **23 Python tests**. Latest successful CI: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52401545584
+GitHub Actions currently passes **24 Python tests**. Latest successful CI: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52402622066
 
 ## Real data and reproducibility
 
@@ -64,19 +64,19 @@ Detailed results, scores by origin, country MAE and paired tests: [v0.2 represen
 
 ## Long-run scenario 2023–2100
 
-The [longrun-scenario workflow](https://github.com/ovodilen/FertilityForecastLab/actions/workflows/longrun-scenario.yml) is being run with:
+The [longrun-scenario workflow](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52402614000) is preparing its data and then will run:
 
 - full BayesTFR R-package MCMC and posterior trajectories through 2100, including phase diagnostics;
 - the representative-agent ABM through 2100 with WPP2024 Medium future female mortality;
 - published NeuralTFR 2023 direct forecast only through 2038.
 
-All-three-method comparison stops at 2038. From 2039 to 2100 only ABM and BayesTFR scenario paths are shown; NeuralTFR is not silently extrapolated. The current run is https://github.com/ovodilen/FertilityForecastLab/actions/runs/52401164010. MCMC has not yet been confirmed complete.
+All-three-method comparison stops at 2038. From 2039 to 2100 only ABM and BayesTFR scenario paths are shown; NeuralTFR is not silently extrapolated. The current run is https://github.com/ovodilen/FertilityForecastLab/actions/runs/52402614000. Its latest observed step is WPP single-age panel construction; no completed 2100 posterior is published yet.
 
 ## Evaluation limits
 
 Historical inputs use current WPP2024 and current empirical-TFR data vintages. Cutting observations at an origin prevents future-year value leakage, but does not recreate exact statistical revisions available to forecasters in 1995, 2000 or 2006; this is not a strict real-time vintage backtest.
 
-Five countries are not representative of the global country distribution. A full-country common-cohort backtest and behavioural calibration against individual survey data are still needed before claiming parity with NeuralTFR or BayesTFR.
+Five countries are not representative of the global country distribution. A full-country common-cohort backtest has been launched at https://github.com/ovodilen/FertilityForecastLab/actions/runs/52402622035; its global scores are not available yet. Behavioural calibration against individual survey data is still needed before claiming parity with NeuralTFR or BayesTFR.
 
 See [STATUS.md](STATUS.md), [docs/model_specification.md](docs/model_specification.md), [docs/evaluation_protocol.md](docs/evaluation_protocol.md) and [docs/long_run_scenario.md](docs/long_run_scenario.md).
 
