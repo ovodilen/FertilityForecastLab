@@ -5,15 +5,24 @@ on:
     paths:
       - '.github/workflows/longrun-scenario.yml'
       - 'src/fertility_lab/**'
-      - 'scripts/**'
       - 'R/**'
       - 'configs/**'
       - 'pyproject.toml'
+      - 'scripts/download_wpp.py'
+      - 'scripts/prepare_wpp.py'
+      - 'scripts/prepare_empirical_tfr.py'
+      - 'scripts/build_bayestfr_input.py'
+      - 'scripts/import_neuraltfr.py'
+      - 'scripts/import_bayestfr.py'
+      - 'scripts/run_abm_scenarios.py'
+      - 'scripts/combine_forecasts.py'
+      - 'scripts/summarize_longrun.py'
+      - 'scripts/write_run_manifest.py'
   workflow_dispatch:
 
-permissions:
-  contents: read
-
+concurrency:
+  group: fertility-longrun-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   project-to-2100:
     runs-on: ubuntu-latest
