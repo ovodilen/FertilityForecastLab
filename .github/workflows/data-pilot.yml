@@ -125,6 +125,7 @@ jobs:
             --out reports/pilot/run_manifest.json
           python scripts/summarize_pilot.py \
             --scores reports/pilot/scores_by_model_origin.csv \
+            --available-scores reports/pilot/scores_all_available_by_model_origin.csv \
             --paired reports/pilot/paired_comparisons.csv \
             --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
             --observed data/processed/empirical_tfr.csv \
