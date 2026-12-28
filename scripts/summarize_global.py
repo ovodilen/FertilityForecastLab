@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Summarize a full-country common-cohort rolling-origin benchmark."""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from fertility_lab.metrics import interval_coverage, interval_score, mae, pinball_loss, rmse, smape
+
+
+def pooled_metrics(group: pd.DataFrame) -> dict:
+    y = group['tfr'].to_numpy(dtype=float)
+    median = group['median'].to_numpy(dtype=float)
+    q10 = group['q10'].to_numpy(dtype=float)
+    q90 = group['q90'].to_numpy(dtype=float)
+    q025 = group['q025'].to_numpy(dtype=float)
+    q975 = group['q975'].to_numpy(dtype=float)
+    return {
+        'country_years': len(group), 'countries': group['iso3'].nunique(),
+        'MAE': mae(y, median), 'RMSE': rmse(y, median), 'sMAPE_pct': smape(y, median),
+        'coverage_80': interval_coverage(y, q10, q90),
+        'coverage_95': interval_coverage(y, q025, q975),
+        'interval_score_80': interval_score(y, q10, q90, .20),
+        'interval_score_95': interval_score(y, q025, q975, .05),
+        'pinball_10': pinball_loss(y, q10, .10),
+        'pinball_50': pinball_loss(y, median, .50),
+        'pinball_90': pinball_loss(y, q90, .90),
+    }
+
+
+def md_table(frame: pd.DataFrame) -> str:
+    if frame.empty:
+        return 'No rows.'
+    values = [[f'{v:.4f}' if isinstance(v, (float, np.floating)) else str(v)
+               for v in row] for row in frame.itertuples(index=False, name=None)]
+    columns = list(frame.columns)
+    widths = [max(len(str(column)), *(len(row[i]) for row in values))
+              for i, column in enumerate(columns)]
+    lines = [
+        '| ' + ' | '.join(str(c).ljust(widths[i]) for i, c in enumerate(columns)) + ' |',
+        '| ' + ' | '.join('-' * w for w in widths) + ' |',
+    ]
+    lines.extend('| ' + ' | '.join(v.ljust(widths[i]) for i, v in enumerate(row)) + ' |'
+                 for row in values)
+    return '\n'.join(lines)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--observed', type=Path, required=True)
+    parser.add_argument('--forecasts', type=Path, required=True)
+    parser.add_argument('--scores-by-origin', type=Path, required=True)
+    parser.add_argument('--scores-available', type=Path, required=True)
+    parser.add_argument('--paired', type=Path, required=True)
+    parser.add_argument('--abm', type=Path, required=True)
+    parser.add_argument('--wpp-panel', type=Path, required=True)
+    parser.add_argument('--replicates', type=int, default=10)
+    parser.add_argument('--agents-per-age', type=int, default=32)
+    parser.add_argument('--out-dir', type=Path, default=Path('reports/global-backtest'))
+    args = parser.parse_args()
+
+    observed = pd.read_csv(args.observed, usecols=['iso3', 'year', 'tfr'])
+    observed = (observed.dropna(subset=['tfr'])
+                .groupby(['iso3', 'year'], as_index=False)['tfr'].median())
+    forecasts = pd.read_csv(args.forecasts)
+    scores_by_origin = pd.read_csv(args.scores_by_origin)
+    scores_available = pd.read_csv(args.scores_available)
+    paired = pd.read_csv(args.paired)
+    abm = pd.read_csv(args.abm)
+    wpp = pd.read_csv(args.wpp_panel, usecols=['iso3', 'year', 'age'])
+
+    required = {'model', 'iso3', 'origin', 'year', 'median', 'q025', 'q10', 'q90', 'q975'}
+    missing = required - set(forecasts.columns)
+    if missing:
+        raise ValueError(f'forecast input lacks {sorted(missing)}')
+    merged = forecasts.merge(observed, on=['iso3', 'year'], how='inner', validate='many_to_one')
+    model_cells = {
+        model: set(map(tuple, frame[['iso3', 'origin', 'year']].itertuples(index=False, name=None)))
+        for model, frame in merged.groupby('model')
+    }
+    common = set.intersection(*model_cells.values()) if model_cells else set()
+    if not common:
+        raise ValueError('the three models have no common observed country-origin-year cells')
+    keys = ['iso3', 'origin', 'year']
+    common_index = pd.MultiIndex.from_tuples(sorted(common), names=keys)
+    common_frame = merged.set_index(keys).loc[common_index].reset_index()
+
+    pooled = pd.DataFrame([
+        {'model': model, **pooled_metrics(group)}
+        for model, group in common_frame.groupby('model')
+    ]).sort_values('MAE')
+    by_country = pd.DataFrame([
+        {'model': model, 'iso3': iso3, **pooled_metrics(group)}
+        for (model, iso3), group in common_frame.groupby(['model', 'iso3'])
+    ])
+    counts = forecasts.groupby('model').agg(
+        forecast_rows=('year', 'size'), available_countries=('iso3', 'nunique'),
+        first_year=('year', 'min'), last_year=('year', 'max')
+    ).reset_index()
+    common_countries = sorted(common_frame.iso3.unique())
+    abm_countries = sorted(abm.iso3.unique())
+    skipped = sorted(set(wpp.iso3.dropna().unique()) - set(abm_countries))
+
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    pooled.to_csv(args.out_dir / 'pooled_common_cohort.csv', index=False)
+    by_country.to_csv(args.out_dir / 'country_scores.csv', index=False)
+    counts.to_csv(args.out_dir / 'forecast_coverage.csv', index=False)
+
+    lines = [
+        '# Full-country historical fertility benchmark',
+        '',
+        'This report compares the representative-agent ABM v0.2 with recorded NeuralTFR and BayesTFR forecasts. It is an origin-cut backtest using current revised historical source vintages, not a fully archived real-time-vintage backtest.',
+        '',
+        '## Experiment',
+        '',
+        f'- Forecast origins: {", ".join(map(str, sorted(common_frame.origin.unique())))}.',
+        '- Forecast horizon: 15 years at each origin.',
+        f'- ABM runs: {len(abm_countries)} ISO3 areas with input coverage, {args.replicates} independent replicates, {args.agents_per_age} representatives per age.',
+        f'- Common observed evaluation cohort: {len(common_countries)} countries, {len(common)} country-origin-year cells.',
+        '- Only observed empirical TFR outcomes are scored; model comparisons use identical cells.',
+        '- NeuralTFR and BayesTFR are recorded upstream forecasts, not fresh re-estimations in this workflow.',
+        '',
+        '## Coverage by model',
+        '',
+        md_table(counts),
+        '',
+        '## Pooled results on the common cohort',
+        '',
+        md_table(pooled),
+        '',
+        '## Scores by forecast origin',
+        '',
+        md_table(scores_by_origin),
+        '',
+        '## Full-coverage scores (descriptive; not directly comparable)',
+        '',
+        md_table(scores_available),
+        '',
+        '## Country-level model errors',
+        '',
+        'See country_scores.csv for each model and country, with MAE/RMSE/sMAPE and interval scores.',
+        '',
+        '## Country-paired comparison',
+        '',
+        md_table(paired),
+        '',
+        '## ABM coverage and omitted uncertainty',
+        '',
+        f'- Countries with usable ABM input: {len(abm_countries)}.',
+        f'- WPP territories without usable ABM forecasts: {len(skipped)}.',
+        '- ABM intervals quantify stochastic representative-agent events conditional on fixed latent priors and model structure.',
+        '- Behavioural coefficient, data-vintage, migration and structural uncertainty are not yet integrated.',
+        '- The ABM omits male/couple matching, detailed kinship networks and international migration.',
+        '',
+        '## Interpretation',
+        '',
+        '- The ranking is based on the exact common cohort only. Full-coverage scores are descriptive and not directly comparable.',
+        '- Five-country pilot results are superseded for broad assessment by this full-country run.',
+        '- A lower point error does not alone establish statistical superiority; use the country-cluster bootstrap intervals and Holm-adjusted tests.',
+        '- The ABM is a fertility-focused reconstruction, not the original authors\' full 193-country digital twin.',
+        '',
+        '## Provenance',
+        '',
+        '- NeuralTFR pinned commit: 376fb7611a368f9e79d739a36612981cc35e77d7.',
+        '- WPP2024 and 19 January 2026 Togo exposure correction: https://population.un.org/wpp/',
+        '- NeuralTFR: https://github.com/FaMori/NeuralTFR',
+        '- BayesTFR: https://cran.r-project.org/package=bayesTFR',
+        '- Makarov et al. (2023): https://doi.org/10.31857/S0869587323010048',
+        '',
+    ]
+    (args.out_dir / 'README.md').write_text('\n'.join(lines), encoding='utf-8')
+    print(f'Common evaluation cohort: {len(common_countries)} countries, {len(common)} cells')
+    print(md_table(pooled))
+
+
+if __name__ == '__main__':
+    main()
