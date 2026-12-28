@@ -81,6 +81,8 @@ def main() -> None:
     parser.add_argument("--replicates", type=int, default=20)
     parser.add_argument("--agents-per-age", type=int, default=32)
     parser.add_argument("--seed", type=int, default=20261229)
+    parser.add_argument("--mortality-mode", choices=["wpp-medium"], default="wpp-medium",
+                        help="long-run scenario mortality schedule from WPP2024 Medium")
     parser.add_argument("--config", type=Path, default=Path("configs/abm_priors.json"))
     parser.add_argument("--out", type=Path, default=Path("forecasts/longrun/abm_2023.csv"))
     args = parser.parse_args()
