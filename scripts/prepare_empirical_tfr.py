@@ -26,36 +26,41 @@ def prepare_panel(frame: pd.DataFrame, iso_lookup: pd.DataFrame | None = None) -
     elif "iso3" not in frame.columns:
         if iso_lookup is None:
             raise ValueError("An ISO3 lookup from the WPP panel is required")
-        mapping = iso_lookup[["loc_id", "iso3"]].dropna().drop_duplicates()
+        mapping = iso_lookup[["loc_id", "iso3"]].drop_duplicates()
+        mapping["loc_id"] = pd.to_numeric(mapping["loc_id"], errors="raise").astype(int)
+        mapping["iso3"] = mapping["iso3"].astype("string").str.strip()
         mapping = mapping.drop_duplicates(subset=["loc_id"])
         frame = frame.merge(mapping, on="loc_id", how="left", validate="many_to_one")
-        if frame["iso3"].isna().any():
-            missing_ids = sorted(frame.loc[frame.iso3.isna(), "loc_id"].dropna().unique().tolist())
-            raise ValueError(f"Some empirical-panel UN IDs do not map to WPP ISO3: {missing_ids}")
 
     frame["loc_id"] = pd.to_numeric(frame["loc_id"], errors="raise").astype(int)
     frame["year"] = pd.to_numeric(frame["year"], errors="raise").astype(int)
     frame["tfr"] = pd.to_numeric(frame["tfr"], errors="coerce")
+    observed = frame["tfr"].notna()
+    if "is_projection" in frame.columns:
+        projection = frame["is_projection"]
+        if projection.dtype != bool:
+            projection = projection.astype("string").str.strip().str.lower().isin({"1", "true", "yes", "y"})
+        observed &= ~projection
     if "is_observed" in frame.columns:
-        observed = frame["is_observed"]
-        if observed.dtype != bool:
-            observed = observed.astype("string").str.strip().str.lower().isin({"1", "true", "yes", "y"})
-    else:
-        observed = frame["tfr"].notna()
+        flag = frame["is_observed"]
+        if flag.dtype != bool:
+            flag = flag.astype("string").str.strip().str.lower().isin({"1", "true", "yes", "y"})
+        observed &= flag
 
-    raw = frame[observed & frame["tfr"].notna()].copy()
+    raw = frame[observed].copy()
     raw["iso3"] = raw["iso3"].astype("string").str.strip()
-    raw = raw[raw["iso3"].notna() & raw["iso3"].ne("")]
     raw = raw.drop_duplicates(["loc_id", "year", "tfr", "source"] if "source" in raw.columns
                               else ["loc_id", "year", "tfr"])
 
-    keys = ["iso3", "loc_id", "country", "year"]
-    annual = raw.groupby(keys, as_index=False).agg(
+    keys = ["iso3", "loc_id", "year"]
+    mapped = raw[raw["iso3"].notna() & raw["iso3"].ne("")].copy()
+    annual = mapped.groupby(keys, as_index=False).agg(
+        country=("country", "first"),
         tfr=("tfr", "median"),
         n_observations=("tfr", "size"),
     )
     if "source" in raw.columns:
-        sources = (raw.assign(source=raw["source"].fillna("Unknown").astype(str))
+        sources = (mapped.assign(source=mapped["source"].fillna("Unknown").astype(str))
                    .groupby(keys)["source"].agg(lambda values: ";".join(sorted(set(values))))
                    .rename("sources").reset_index())
         annual = annual.merge(sources, on=keys, how="left", validate="one_to_one")
@@ -87,8 +92,10 @@ def main() -> None:
     args.raw_out.parent.mkdir(parents=True, exist_ok=True)
     raw.to_csv(args.raw_out, index=False)
     annual.to_csv(args.out, index=False)
-    print(f"Raw estimates: {len(raw):,}; annual country-years: {len(annual):,}; "
-          f"{annual.iso3.nunique():,} ISO3 areas; years {annual.year.min()}-{annual.year.max()}")
+    mapped_rows = int(raw["iso3"].notna().sum())
+    print(f"Raw estimates: {len(raw):,}; unmapped rows: {len(raw) - mapped_rows:,}; "
+          f"annual country-years: {len(annual):,}; {annual.iso3.nunique():,} ISO3 areas; "
+          f"years {annual.year.min()}-{annual.year.max()}")
     print(f"Wrote {args.raw_out} and {args.out}")
 
 
