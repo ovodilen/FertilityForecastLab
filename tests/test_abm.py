@@ -1,7 +1,8 @@
 import numpy as np
 import pandas as pd
 
-from fertility_lab.abm import ABMConfig, make_initial_agents, simulate_replicate, forecast_country
+from fertility_lab.abm import (ABMConfig, make_initial_agents, simulate_replicate, forecast_country,
+                               scale_asfr_to_observed_tfr)
 
 
 def synthetic_inputs():
@@ -50,3 +51,14 @@ def test_ensemble_has_quantile_ordering_and_common_schema():
     assert (result["median"] <= result["q90"]).all()
     assert (result.q90 <= result.q975).all()
     assert set(result.model) == {"ABM-reconstruction"}
+
+
+def test_wpp_age_schedule_is_rescaled_to_empirical_tfr_without_future_leakage():
+    hist, _, _ = synthetic_inputs()
+    hist = hist[hist.year <= 2020].copy()
+    observed = pd.DataFrame({"year": [2018, 2019, 2021], "tfr": [1.8, 1.7, 0.1]})
+    scaled = scale_asfr_to_observed_tfr(hist, observed, origin=2020)
+    by_year = scaled.groupby("year")["asfr_per_woman_year"].sum()
+    assert by_year.loc[2018] == pytest_approx(1.8)
+    assert by_year.loc[2019] == pytest_approx(1.7)
+    assert by_year.loc[2020] == pytest_approx(1.7)
