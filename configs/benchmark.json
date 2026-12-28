@@ -1,0 +1,12 @@
+{
+  "historical_origins": [1995, 2000, 2006],
+  "direct_horizon_years": 15,
+  "long_run_origin": 2023,
+  "long_run_end_year": 2100,
+  "common_countries_only": true,
+  "score_only_reported_outcomes": true,
+  "point_metrics": ["MAE", "RMSE", "sMAPE"],
+  "probabilistic_metrics": ["pinball", "coverage_80", "coverage_95", "interval_score_80", "interval_score_95"],
+  "multiple_testing": "Holm",
+  "bootstrap_unit": "country"
+}
