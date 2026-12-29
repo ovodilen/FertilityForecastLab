@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare Russian ABM forecasts with WPP and HSE RFD fertility schedules."""
+"""Compare Russian ABM variants using native and level-matched fertility inputs."""
 from __future__ import annotations
 
 import argparse
@@ -13,8 +13,10 @@ YEARS = list(range(2024, 2037))
 
 def read_forecast(path: Path, label: str, expected_source: str) -> pd.DataFrame:
     frame = pd.read_csv(path)
-    required = {"iso3", "origin", "year", "replicates", "tfr_calibration_source",
-                "median", "mean", "q025", "q10", "q90", "q975"}
+    required = {
+        "iso3", "origin", "year", "replicates", "tfr_calibration_source",
+        "median", "mean", "q025", "q10", "q90", "q975",
+    }
     missing = required - set(frame.columns)
     if missing:
         raise ValueError(f"{path} lacks columns: {sorted(missing)}")
@@ -37,31 +39,54 @@ def read_forecast(path: Path, label: str, expected_source: str) -> pd.DataFrame:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--wpp-forecast", type=Path, required=True)
+    parser.add_argument("--legacy-wpp-forecast", type=Path, required=True)
+    parser.add_argument("--native-wpp-forecast", type=Path, required=True)
     parser.add_argument("--hse-forecast", type=Path, required=True)
+    parser.add_argument("--hse-matched-forecast", type=Path, required=True)
     parser.add_argument("--wpp-panel", type=Path, required=True)
     parser.add_argument("--observed-tfr", type=Path, required=True)
     parser.add_argument("--hse-asfr", type=Path, required=True)
+    parser.add_argument("--hse-matched-asfr", type=Path, required=True)
     parser.add_argument("--out-dir", type=Path, default=Path("reports/russia-abm-2036"))
     args = parser.parse_args()
 
-    wpp = read_forecast(args.wpp_forecast, "wpp", "empirical_tfr")
+    legacy = read_forecast(args.legacy_wpp_forecast, "legacy_wpp", "empirical_tfr")
+    native_wpp = read_forecast(args.native_wpp_forecast, "native_wpp", "wpp_asfr_fallback")
     hse = read_forecast(args.hse_forecast, "hse", "hse_rfd_asfr_all_births")
-    comparison = wpp.join(hse, how="inner").reset_index()
-    comparison["median_delta_hse_minus_wpp"] = comparison["hse_median"] - comparison["wpp_median"]
-    comparison["median_delta_percent"] = (
-        100.0 * comparison["median_delta_hse_minus_wpp"] / comparison["wpp_median"]
+    hse_matched = read_forecast(
+        args.hse_matched_forecast, "hse_matched", "hse_rfd_asfr_all_births"
     )
-    comparison["wpp_80_interval_width"] = comparison["wpp_q90"] - comparison["wpp_q10"]
-    comparison["hse_80_interval_width"] = comparison["hse_q90"] - comparison["hse_q10"]
+    comparison = legacy.join(native_wpp, how="inner").join(hse, how="inner").join(
+        hse_matched, how="inner"
+    ).reset_index()
+
+    comparison["hse_native_minus_wpp_native"] = (
+        comparison["hse_median"] - comparison["native_wpp_median"]
+    )
+    comparison["hse_matched_minus_wpp_native"] = (
+        comparison["hse_matched_median"] - comparison["native_wpp_median"]
+    )
+    comparison["legacy_minus_wpp_native"] = (
+        comparison["legacy_wpp_median"] - comparison["native_wpp_median"]
+    )
+    comparison["hse_native_delta_percent"] = (
+        100.0 * comparison["hse_native_minus_wpp_native"] / comparison["native_wpp_median"]
+    )
+    comparison["hse_native_80_interval_width"] = comparison["hse_q90"] - comparison["hse_q10"]
+    comparison["native_wpp_80_interval_width"] = (
+        comparison["native_wpp_q90"] - comparison["native_wpp_q10"]
+    )
+    comparison["hse_matched_80_interval_width"] = (
+        comparison["hse_matched_q90"] - comparison["hse_matched_q10"]
+    )
 
     panel = pd.read_csv(args.wpp_panel, low_memory=False)
     rus_origin = panel.loc[
         (panel["iso3"] == "RUS") & (panel["year"] == 2023) & panel["age"].between(15, 49),
         "asfr_per_woman_year",
     ]
-    if rus_origin.empty or rus_origin.isna().all():
-        raise ValueError("WPP single-age ASFR for Russia in 2023 is unavailable")
+    if len(rus_origin) != 35 or rus_origin.isna().any():
+        raise ValueError("WPP single-age ASFR for Russia in 2023 must contain 35 valid ages")
     wpp_raw_tfr = float(rus_origin.sum())
 
     observed = pd.read_csv(args.observed_tfr)
@@ -69,59 +94,91 @@ def main() -> None:
         (observed["iso3"] == "RUS") & (observed["year"] == 2023), "tfr"
     ].dropna()
     if observed_rus.empty:
-        raise ValueError("Observed empirical TFR for Russia in 2023 is unavailable")
+        raise ValueError("UN empirical portal TFR for Russia in 2023 is unavailable")
     empirical_tfr = float(observed_rus.median())
+    observed_sources = observed.loc[
+        (observed["iso3"] == "RUS") & (observed["year"] == 2023), "sources"
+    ]
+    source_metadata = "; ".join(sorted(set(observed_sources.dropna().astype(str))))
 
-    hse_data = pd.read_csv(args.hse_asfr)
-    hse_row = hse_data.loc[hse_data["year"] == 2023]
-    if len(hse_row) != 1:
-        raise ValueError("HSE RFD must contain exactly one 2023 ASFR row")
-    hse_tfr = float(hse_row[[f"age_{age}" for age in AGES]].iloc[0].sum())
+    def asfr_sum(path: Path) -> float:
+        table = pd.read_csv(path)
+        row = table.loc[table["year"] == 2023]
+        if len(row) != 1:
+            raise ValueError(f"{path} must contain exactly one 2023 ASFR row")
+        return float(row[[f"age_{age}" for age in AGES]].iloc[0].sum())
+
+    hse_tfr = asfr_sum(args.hse_asfr)
+    matched_hse_tfr = asfr_sum(args.hse_matched_asfr)
+    hse_scale_factor = matched_hse_tfr / hse_tfr
+    if abs(matched_hse_tfr - wpp_raw_tfr) > 1e-6:
+        raise ValueError(
+            "Level-matched HSE 2023 ASFR does not match the native WPP 2023 TFR "
+            f"({matched_hse_tfr:.8f} vs {wpp_raw_tfr:.8f})"
+        )
 
     final = comparison.loc[comparison["year"] == 2036].iloc[0]
-    mean_abs_delta = float(comparison["median_delta_hse_minus_wpp"].abs().mean())
-    max_abs_delta = float(comparison["median_delta_hse_minus_wpp"].abs().max())
-    delta_2036 = float(final["median_delta_hse_minus_wpp"])
+    native_gap = comparison["hse_native_minus_wpp_native"]
+    matched_gap = comparison["hse_matched_minus_wpp_native"]
+    legacy_gap = comparison["legacy_minus_wpp_native"]
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    comparison.to_csv(args.out_dir / "russia_abm_wpp_vs_hse_2024_2036.csv", index=False)
+    comparison.to_csv(
+        args.out_dir / "russia_abm_four_variant_comparison_2024_2036.csv", index=False
+    )
 
-    report = f"""# Russia: ABM comparison, 2024–2036
+    report = f"""# Russia: ABM fertility-source comparison, 2024–2036
 
-## Design
+## Experimental design
 
-- Common forecast origin: **2023**; forecast years: **2024–2036**.
-- Two runs of the same ABM code, priors, configuration, seed and WPP demographic inputs.
-- **200 stochastic replicates** per run; **32 representative agents per single age**.
-- WPP baseline: WPP single-age ASFR age profile, scaled to the observed empirical Russia TFR through 2023.
-- HSE run: HSE RFD all-birth ASFR schedule through 2023, without rescaling to the external empirical TFR.
-- Both runs use identical WPP female population exposure at the 2023 origin and WPP2024 Medium female mortality, including its future schedule. Only the fertility schedule changes.
+All four runs use the same ABM implementation and priors, origin 2023, WPP2024 female exposure, WPP2024 Medium female mortality, seed 20261229, 32 representative agents per age and 200 stochastic replicates. The forecast horizon is 2024–2036.
 
-## 2023 fertility input check
+| Variant | Fertility input | Purpose |
+|---|---|---|
+| Legacy WPP + empirical | WPP age profile scaled to the pinned NeuralTFR/UN empirical TFR series | Preserve the previous project baseline for audit |
+| Native WPP | WPP2024 ASFR without external TFR rescaling | Native WPP source baseline |
+| Native HSE | HSE RFD all-birth ASFR without rescaling | Native HSE source scenario |
+| HSE level-matched | HSE RFD age schedule multiplied by one constant so its 2023 TFR equals native WPP 2023 TFR | Compare age profile/trend conditional on a common 2023 TFR level |
+
+## 2023 input reconciliation
 
 | Input | TFR / ASFR sum |
 |---|---:|
-| WPP raw ASFR sum, ages 15–49 | {wpp_raw_tfr:.6f} |
-| Empirical TFR used to scale the WPP baseline | {empirical_tfr:.6f} |
-| HSE RFD all-birth ASFR sum, ages 15–49 | {hse_tfr:.6f} |
+| Native WPP2024 ASFR, ages 15–49 | {wpp_raw_tfr:.6f} |
+| Legacy UN empirical portal value used by the prior WPP baseline | {empirical_tfr:.6f} |
+| Native HSE RFD all-birth ASFR, ages 15–49 | {hse_tfr:.6f} |
+| HSE RFD after level matching to native WPP | {matched_hse_tfr:.6f} |
 
-The youngest HSE field is the provider's **15-and-younger** group, represented in the ABM age-15 slot; ages 16–49 are single-year groups. HSE RFD describes Russia in borders before 17 March 2014, whereas WPP exposure and mortality use the WPP territorial definition. This is a hybrid-source sensitivity comparison, not a fully harmonized territorial forecast.
+The legacy baseline's 2023 UN empirical portal record is tagged {source_metadata or "not recorded"} in the pinned input. It is not labelled as a registered-birth (Register) observation. The report keeps this older calibration as an audit comparator, but does not treat it as the native WPP2024 level.
 
-## Forecast comparison
+The HSE level-matching multiplier is {hse_scale_factor:.9f}. It is applied uniformly to every HSE age rate and historical year; it preserves the HSE relative age pattern and time trend but does not remove the provider's territorial-definition difference.
 
-| Metric | Result |
+The youngest HSE field is the provider's 15-and-younger group, represented in the ABM age-15 slot; ages 16–49 are single-year groups. HSE RFD describes Russia in borders before 17 March 2014, whereas WPP2024 exposure and mortality use the WPP territorial definition. Even the level-matched comparison is therefore a source-sensitivity experiment, not a fully harmonized territorial forecast.
+
+## Median TFR in 2036
+
+| Variant | Median TFR |
 |---|---:|
-| WPP-based ABM median TFR in 2036 | {float(final['wpp_median']):.4f} |
-| HSE-based ABM median TFR in 2036 | {float(final['hse_median']):.4f} |
-| HSE minus WPP median in 2036 | {delta_2036:+.4f} |
-| Mean absolute annual median difference, 2024–2036 | {mean_abs_delta:.4f} |
-| Maximum absolute annual median difference, 2024–2036 | {max_abs_delta:.4f} |
+| Legacy WPP + empirical | {float(final['legacy_wpp_median']):.4f} |
+| Native WPP2024 | {float(final['native_wpp_median']):.4f} |
+| Native HSE RFD | {float(final['hse_median']):.4f} |
+| HSE RFD, WPP-level matched | {float(final['hse_matched_median']):.4f} |
 
-Annual medians, means, 80% and 95% simulation intervals, and the HSE-minus-WPP differences are in russia_abm_wpp_vs_hse_2024_2036.csv.
+## Source effects
+
+| Contrast | 2036 median difference | Mean absolute annual median difference, 2024–2036 | Maximum absolute annual median difference |
+|---|---:|---:|---:|
+| Native HSE minus native WPP | {float(final['hse_native_minus_wpp_native']):+.4f} | {float(native_gap.abs().mean()):.4f} | {float(native_gap.abs().max()):.4f} |
+| Level-matched HSE minus native WPP | {float(final['hse_matched_minus_wpp_native']):+.4f} | {float(matched_gap.abs().mean()):.4f} | {float(matched_gap.abs().max()):.4f} |
+| Legacy WPP+empirical minus native WPP | {float(final['legacy_minus_wpp_native']):+.4f} | {float(legacy_gap.abs().mean()):.4f} | {float(legacy_gap.abs().max()):.4f} |
+
+The level-matched contrast is the more informative test of differences in age pattern and historical trend, conditional on a common 2023 TFR. The native-source contrast combines differences in both level and age-specific schedule. The legacy contrast quantifies how much the previous external empirical TFR calibration changes the WPP baseline.
+
+Annual medians, means, 80% and 95% simulation intervals, and all pairwise differences are in russia_abm_four_variant_comparison_2024_2036.csv.
 
 ## Interpretation limits
 
-This isolates the effect of replacing the Russian fertility schedule while holding the ABM, priors, population exposure, mortality and run settings fixed. The intervals represent stochastic simulation variation conditional on fixed behavioural priors; they are not full predictive intervals and do not include parameter, data-vintage, migration or structural uncertainty. The results are scenario sensitivities, not a claim that one source is universally more accurate.
+These are controlled scenario sensitivities, not a validation of future accuracy. The intervals represent stochastic simulation variation conditional on fixed behavioural priors; they do not include parameter-estimation, data-vintage, migration or structural uncertainty. HSE territory and age-group definitions are not identical to WPP2024. The level-matched HSE series is a derived sensitivity input, not a separately published HSE series.
 """
     (args.out_dir / "README.md").write_text(report, encoding="utf-8")
     print(report)
