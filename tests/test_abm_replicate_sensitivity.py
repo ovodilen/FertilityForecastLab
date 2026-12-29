@@ -52,3 +52,31 @@ def test_replicate_prefixes_are_nested_and_keep_the_same_cell_keys():
     assert large.loc[0, "replicates"] == 8
     assert small.loc[0, "median"] == pytest.approx(1.15)
     assert large.loc[0, "median"] == pytest.approx(1.35)
+
+
+
+def test_score_predictions_uses_matched_observed_country_years():
+    predictions = pd.DataFrame({
+        "iso3": ["RUS", "USA"],
+        "origin": [2006, 2006],
+        "year": [2007, 2007],
+        "q025": [1.0, 1.5],
+        "q10": [1.2, 1.7],
+        "median": [1.4, 1.9],
+        "q90": [1.6, 2.1],
+        "q975": [1.8, 2.3],
+        "replicates": [50, 50],
+    })
+    observed = pd.DataFrame({
+        "iso3": ["RUS", "USA"],
+        "year": [2007, 2007],
+        "tfr": [1.5, 2.0],
+    })
+
+    result = sensitivity.score_predictions(predictions, observed)
+
+    assert result["n_cells"] == 2
+    assert result["n_countries"] == 2
+    assert result["MAE"] == pytest.approx(0.1)
+    assert result["coverage_80_pct"] == pytest.approx(100.0)
+    assert result["coverage_95_pct"] == pytest.approx(100.0)
