@@ -9,11 +9,11 @@ The pipeline downloads the following official CSV.GZ files from the manifest:
 
 | Input | Official WPP file | Use |
 |---|---|---|
-| ASFR by single age | `WPP2024_Fertility_by_Age1.csv.gz` | Fertility schedule by maternal single age |
-| Female exposure, 1950–2023 | `WPP2024_PopulationExposureBySingleAgeSex_Medium_1950-2023.csv.gz` | Historical female person-years |
-| Female exposure, 2024–2100 | `WPP2024_PopulationExposureBySingleAgeSex_Medium_2024-2100.csv.gz` | Medium-variant exposures for scenario/context; not used as future input in historical backtests |
-| Female life table, 1950–2023 | `WPP2024_Life_Table_Complete_Medium_Female_1950-2023.csv.gz` | Historical female `qx` |
-| Female life table, 2024–2100 | `WPP2024_Life_Table_Complete_Medium_Female_2024-2100.csv.gz` | UN medium mortality scenario; not used beyond a historical forecast origin |
+| ASFR by single age | `WPP2024_Fertility_by_Age1.csv.xz` | Fertility schedule by maternal single age |
+| Female exposure, 1950–2023 | `WPP2024_PopulationExposureBySingleAgeSex_Medium_1950-2023.csv.xz` | Historical female person-years |
+| Female exposure, 2024–2100 | `WPP2024_PopulationExposureBySingleAgeSex_Medium_2024-2100.csv.xz` | Medium-variant exposures for scenario/context; not used as future input in historical backtests |
+| Female life table, 1950–2023 | `WPP2024_Life_Table_Complete_Medium_Female_1950-2023.csv.xz` | Historical female `qx` |
+| Female life table, 2024–2100 | `WPP2024_Life_Table_Complete_Medium_Female_2024-2100.csv.xz` | UN medium mortality scenario; not used beyond a historical forecast origin |
 
 The UN catalogue describes ASFR as births to women of a particular single age divided by the number of women at that age. The published WPP file stores ASFR per 1,000 women; the preparation code divides by 1,000 to obtain births per woman-year. The age-specific fertility file also contains the percent age-specific rate and births. Population-exposure and life-table files have single-age data. WPP CSVs use UTF-8 and carry location/variant/year fields; see the catalogue's data dictionary.
 
@@ -28,9 +28,9 @@ period workbooks with `scripts/download_rfd.py` and normalizes the all-birth
 ASFR and period indicators with `scripts/import_rfd_workbooks.py`.
 
 Tracked normalized files:
-- `data/processed/russia_hse_rfd_asfr.csv.gz`: annual all-birth ASFR for ages
+- `data/processed/russia_hse_rfd_asfr.csv.xz`: annual all-birth ASFR for ages
   15-49, 1946-2023, births per woman-year.
-- `data/processed/russia_hse_rfd_period.csv.gz`: period TFR by birth order and
+- `data/processed/russia_hse_rfd_period.csv.xz`: period TFR by birth order and
   mean age at birth, 1946-2023.
 
 The RFD is licensed CC BY 4.0. Attribute the International Laboratory for
