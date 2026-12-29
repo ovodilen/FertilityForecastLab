@@ -12,6 +12,8 @@ on:
       - 'scripts/prepare_empirical_tfr.py'
       - 'scripts/import_neuraltfr.py'
       - 'scripts/run_abm_scenarios.py'
+      - 'scripts/download_rfd.py'
+      - 'scripts/import_rfd_workbooks.py'
       - 'scripts/summarize_abm_global_scenario.py'
       - 'scripts/write_run_manifest.py'
   workflow_dispatch:
@@ -55,6 +57,13 @@ jobs:
       - name: Download official WPP2024 age-specific inputs and Togo update
         run: python scripts/download_wpp.py --out data/raw/wpp2024
 
+      - name: Download and normalize HSE Russian Fertility Database
+        run: |
+          python scripts/download_rfd.py --out data/raw/russia_rfd
+          python scripts/import_rfd_workbooks.py \
+            --input-dir data/raw/russia_rfd \
+            --out-dir data/processed
+
       - name: Build WPP2024 single-age panel
         run: |
           python scripts/prepare_wpp.py \
@@ -87,6 +96,7 @@ jobs:
             --replicates 20 \
             --agents-per-age 32 \
             --mortality-mode wpp-medium \
+            --russia-rfd-asfr data/processed/russia_hse_rfd_asfr.csv \
             --out forecasts/longrun/abm_2023.csv
 
       - name: Write input manifest and full-world coverage report
@@ -95,6 +105,8 @@ jobs:
             --inputs \
               data/processed/wpp2024_fertility_age.csv.gz \
               data/processed/empirical_tfr.csv \
+              data/processed/russia_hse_rfd_asfr.csv \
+              data/processed/russia_hse_rfd_period.csv \
               external/NeuralTFR/data/empirical_tfr.csv \
               external/NeuralTFR/results/neuraltfr/forecast_predictions.parquet \
               forecasts/longrun/abm_2023.csv \
@@ -115,6 +127,9 @@ jobs:
             data/processed/*.csv
             data/processed/*.csv.gz
             data/raw/wpp2024/wpp_manifest_retrieval.json
+            data/raw/russia_rfd/*.xlsx
+            data/raw/russia_rfd/manifest.json
+            data/raw/russia_rfd/ATTRIBUTION.txt
             forecasts/longrun/*.csv
             reports/abm-global-scenario/**
           if-no-files-found: error
