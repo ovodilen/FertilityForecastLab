@@ -99,9 +99,9 @@ import adapter, but not the NES raw observations.
 
 1. Keep WPP2024 as the common source for all countries and for the international
    comparison.
-2. Add HSE RFD as a **Russia-only historical fertility override** after the
-   workbook format has been inspected and validated. Preserve the native RFD
-   values and the WPP values side by side.
+2. HSE RFD is integrated as a **Russia-only historical fertility override**
+   for ABM when `--russia-rfd-asfr` is passed. Preserve the native RFD values and
+   the WPP values side by side.
 3. For ABM, use RFD all-birth ASFR for Russian historical age schedules and
    derive/verify TFR by summing ages 15-49. Do not mix in RFD birth-order
    components for years where the provider documents imputation without an
