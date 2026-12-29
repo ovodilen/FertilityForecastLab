@@ -83,3 +83,31 @@ def test_import_gbd_rejects_bad_uncertainty_bounds(tmp_path):
 
     with pytest.raises(ValueError, match="bounds"):
         module.import_gbd(gbd, wpp, tmp_path / "forecasts.csv", min_mapped_locations=1)
+
+
+def test_import_gbd_maps_remaining_country_name_variants(tmp_path):
+    module = load_module()
+    locations = [
+        (144, "Sri Lanka", "LKA", "Sri Lanka"),
+        (275, "Palestine", "PSE", "State of Palestine"),
+        (408, "Democratic People's Republic of Korea", "PRK",
+         "Korea, Democratic People's Republic of"),
+        (729, "Sudan", "SDN", "Sudan"),
+        (834, "United Republic of Tanzania", "TZA", "Tanzania, United Republic of"),
+    ]
+    source = pd.DataFrame([{
+        "location_name": gbd_name, "year_id": 2022,
+        "measure_name": "Total Fertility Rate", "metric_name": "Rate",
+        "scenario_name": "Reference", "val": 2.0, "lower": 1.8, "upper": 2.2,
+    } for _, gbd_name, _, _ in locations])
+    gbd = tmp_path / "gbd.csv"
+    source.to_csv(gbd, index=False)
+    wpp = tmp_path / "wpp.csv"
+    pd.DataFrame([{
+        "loc_id": loc_id, "iso3": iso3, "country": wpp_name,
+    } for loc_id, _, iso3, wpp_name in locations]).to_csv(wpp, index=False)
+
+    result = module.import_gbd(gbd, wpp, tmp_path / "forecasts.csv", min_mapped_locations=5)
+
+    assert set(result.iso3) == {"LKA", "PSE", "PRK", "SDN", "TZA"}
+    assert result.loc_id.nunique() == 5
