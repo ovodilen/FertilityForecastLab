@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/russia-abm-2036-comparison.yml"
       - "scripts/summarize_russia_abm_comparison.py"
+      - "scripts/scale_hse_rfd_asfr.py"
       - "scripts/run_abm_scenarios.py"
       - "src/fertility_lab/**"
       - "configs/abm_priors.json"
@@ -21,7 +22,7 @@ concurrency:
 jobs:
   compare-russia:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - name: Checkout FertilityForecastLab
         uses: actions/checkout@v4
@@ -69,8 +70,16 @@ jobs:
             --wpp data/processed/wpp2024_fertility_age.csv.gz \
             --raw-out data/processed/empirical_tfr_raw.csv \
             --out data/processed/empirical_tfr.csv
+          python -c "import pandas as pd; p='data/processed/empirical_tfr.csv'; d=pd.read_csv(p); d[d.iso3 != 'RUS'].to_csv('data/processed/empirical_tfr_without_russia.csv', index=False)"
 
-      - name: Run WPP-based Russian ABM baseline
+      - name: Build an HSE schedule matched to native WPP 2023 TFR
+        run: |
+          python scripts/scale_hse_rfd_asfr.py \
+            --hse-asfr data/processed/russia_hse_rfd_asfr.csv.xz \
+            --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
+            --out data/processed/russia_hse_rfd_asfr_wpp2023_level.csv.xz
+
+      - name: Run legacy WPP baseline calibrated to pinned empirical TFR
         run: |
           python scripts/run_abm_scenarios.py \
             --panel data/processed/wpp2024_fertility_age.csv.gz \
@@ -82,9 +91,23 @@ jobs:
             --agents-per-age 32 \
             --seed 20261229 \
             --mortality-mode wpp-medium \
-            --out forecasts/russia/abm_wpp_2023_2036.csv
+            --out forecasts/russia/abm_wpp_legacy_empirical_2023_2036.csv
 
-      - name: Run HSE-RFD Russian ABM
+      - name: Run native WPP2024 Russian ASFR
+        run: |
+          python scripts/run_abm_scenarios.py \
+            --panel data/processed/wpp2024_fertility_age.csv.gz \
+            --observed data/processed/empirical_tfr_without_russia.csv \
+            --countries RUS \
+            --origin 2023 \
+            --horizon 13 \
+            --replicates 200 \
+            --agents-per-age 32 \
+            --seed 20261229 \
+            --mortality-mode wpp-medium \
+            --out forecasts/russia/abm_wpp_native_2023_2036.csv
+
+      - name: Run native HSE RFD Russian ASFR
         run: |
           python scripts/run_abm_scenarios.py \
             --panel data/processed/wpp2024_fertility_age.csv.gz \
@@ -97,16 +120,34 @@ jobs:
             --seed 20261229 \
             --mortality-mode wpp-medium \
             --russia-rfd-asfr data/processed/russia_hse_rfd_asfr.csv.xz \
-            --out forecasts/russia/abm_hse_rfd_2023_2036.csv
+            --out forecasts/russia/abm_hse_rfd_native_2023_2036.csv
 
-      - name: Summarize the controlled comparison
+      - name: Run HSE RFD with its 2023 TFR level matched to native WPP
+        run: |
+          python scripts/run_abm_scenarios.py \
+            --panel data/processed/wpp2024_fertility_age.csv.gz \
+            --observed data/processed/empirical_tfr.csv \
+            --countries RUS \
+            --origin 2023 \
+            --horizon 13 \
+            --replicates 200 \
+            --agents-per-age 32 \
+            --seed 20261229 \
+            --mortality-mode wpp-medium \
+            --russia-rfd-asfr data/processed/russia_hse_rfd_asfr_wpp2023_level.csv.xz \
+            --out forecasts/russia/abm_hse_rfd_wpp_level_2023_2036.csv
+
+      - name: Summarize the four controlled variants
         run: |
           python scripts/summarize_russia_abm_comparison.py \
-            --wpp-forecast forecasts/russia/abm_wpp_2023_2036.csv \
-            --hse-forecast forecasts/russia/abm_hse_rfd_2023_2036.csv \
+            --legacy-wpp-forecast forecasts/russia/abm_wpp_legacy_empirical_2023_2036.csv \
+            --native-wpp-forecast forecasts/russia/abm_wpp_native_2023_2036.csv \
+            --hse-forecast forecasts/russia/abm_hse_rfd_native_2023_2036.csv \
+            --hse-matched-forecast forecasts/russia/abm_hse_rfd_wpp_level_2023_2036.csv \
             --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
             --observed-tfr data/processed/empirical_tfr.csv \
             --hse-asfr data/processed/russia_hse_rfd_asfr.csv.xz \
+            --hse-matched-asfr data/processed/russia_hse_rfd_asfr_wpp2023_level.csv.xz \
             --out-dir reports/russia-abm-2036
 
       - name: Write reproducibility manifest
@@ -115,11 +156,15 @@ jobs:
             --inputs \
               data/processed/wpp2024_fertility_age.csv.gz \
               data/processed/empirical_tfr.csv \
+              data/processed/empirical_tfr_without_russia.csv \
               data/processed/russia_hse_rfd_asfr.csv.xz \
+              data/processed/russia_hse_rfd_asfr_wpp2023_level.csv.xz \
               data/processed/russia_hse_rfd_period.csv.xz \
-              forecasts/russia/abm_wpp_2023_2036.csv \
-              forecasts/russia/abm_hse_rfd_2023_2036.csv \
-              reports/russia-abm-2036/russia_abm_wpp_vs_hse_2024_2036.csv \
+              forecasts/russia/abm_wpp_legacy_empirical_2023_2036.csv \
+              forecasts/russia/abm_wpp_native_2023_2036.csv \
+              forecasts/russia/abm_hse_rfd_native_2023_2036.csv \
+              forecasts/russia/abm_hse_rfd_wpp_level_2023_2036.csv \
+              reports/russia-abm-2036/russia_abm_four_variant_comparison_2024_2036.csv \
             --out reports/russia-abm-2036/run_manifest.json
 
       - name: Upload Russian comparison and diagnostics
@@ -131,6 +176,7 @@ jobs:
             reports/russia-abm-2036/**
             data/processed/russia_hse_rfd_*.csv.xz
             data/processed/empirical_tfr.csv
+            data/processed/empirical_tfr_without_russia.csv
             data/raw/russia_rfd/manifest.json
             data/raw/russia_rfd/ATTRIBUTION.txt
             data/raw/wpp2024/wpp_manifest_retrieval.json
