@@ -1,0 +1,53 @@
+import importlib.util
+from pathlib import Path
+
+import pandas as pd
+
+SCRIPT = Path(__file__).parents[1] / "scripts" / "run_abm_replicate_sensitivity.py"
+spec = importlib.util.spec_from_file_location("abm_replicate_sensitivity", SCRIPT)
+sensitivity = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sensitivity)
+
+
+def test_replicate_prefix_quantiles_use_only_the_requested_nested_draws():
+    rows = []
+    for code, shift in [("RUS", 0.0), ("USA", 0.5)]:
+        for replicate in range(10):
+            rows.append({
+                "iso3": code, "origin": 2006, "replicate": replicate,
+                "year": 2007, "tfr": 1.0 + shift + replicate,
+            })
+    draws = pd.DataFrame(rows)
+
+    result = sensitivity.summarize_replicate_prefix(draws, 5)
+
+    assert len(result) == 2
+    rus = result.loc[result.iso3 == "RUS"].iloc[0]
+    assert rus.replicates == 5
+    assert rus.q025 == 1.1
+    assert rus.q10 == 1.4
+    assert rus["median"] == 3.0
+    assert rus.q90 == 4.6
+    assert rus.q975 == 4.9
+    assert rus.q025 <= rus.q10 <= rus["median"] <= rus.q90 <= rus.q975
+
+
+def test_replicate_prefixes_are_nested_and_keep_the_same_cell_keys():
+    draws = pd.DataFrame({
+        "iso3": ["RUS"] * 8,
+        "origin": [2006] * 8,
+        "replicate": list(range(8)),
+        "year": [2007] * 8,
+        "tfr": [1.0, 1.2, 1.1, 1.5, 1.3, 1.4, 1.6, 1.7],
+    })
+
+    small = sensitivity.summarize_replicate_prefix(draws, 4)
+    large = sensitivity.summarize_replicate_prefix(draws, 8)
+
+    assert small[["iso3", "origin", "year"]].equals(
+        large[["iso3", "origin", "year"]]
+    )
+    assert small.loc[0, "replicates"] == 4
+    assert large.loc[0, "replicates"] == 8
+    assert small.loc[0, "q025"] >= large.loc[0, "q025"]
+    assert small.loc[0, "q975"] <= large.loc[0, "q975"]
