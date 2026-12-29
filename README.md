@@ -87,7 +87,7 @@ The country-paired analysis also favours NeuralTFR over both alternatives. It do
 
 Detailed results and limitations: [full-country historical benchmark](docs/global-historical-results.md). Successful run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496. [Downloadable artifact](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496/artifacts/18182407464).
 
-This is an origin-cut pseudo-real-time backtest, not a fully vintage-matched evaluation: current revised WPP2024 and empirical histories are clipped at each origin; NeuralTFR and BayesTFR are recorded upstream forecasts. The ABM uses only 10 stochastic replicates, and its intervals omit behavioural-parameter and structural uncertainty. The results do not establish parity with NeuralTFR.
+This is an origin-cut pseudo-real-time backtest, not a fully vintage-matched evaluation: current revised WPP2024 and empirical histories are clipped at each origin; NeuralTFR and BayesTFR are recorded upstream forecasts. IHME GBD 2021 is excluded because its published forecast origin is 2021, so it cannot be fairly inserted into the 1995/2000/2006 backtest; it is assessed separately in the long-run multi-origin scenario. The ABM uses only 10 stochastic replicates, and its intervals omit behavioural-parameter and structural uncertainty. The results do not establish parity with NeuralTFR.
 
 ## Long-run scenario: forecast years 2022–2100 (origins 2021 and 2023)
 
