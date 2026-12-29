@@ -35,6 +35,8 @@ GBD_NAME_OVERRIDES = {
     408: "Democratic People's Republic of Korea",
     729: "Sudan",
     834: "United Republic of Tanzania",
+    583: "Micronesia (Federated States of)",
+    158: "Taiwan (Province of China)",
 }
 
 REQUIRED = {
