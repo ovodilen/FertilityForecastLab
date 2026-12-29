@@ -35,6 +35,32 @@ where `b[a]` is the OLS slope in the recent observed log-ASFR series and `tau` i
 
 The reported ABM intervals are quantiles across independent simulation replicates. They currently include only this stochastic event/initialization variation conditional on fixed priors and model structure. They do **not** yet include posterior uncertainty in behavioural coefficients, data-vintage uncertainty, migration uncertainty or structural uncertainty. Increasing the number of replicates improves Monte Carlo stability but does not fix those omitted sources of uncertainty.
 
+## 2.1 Russian fertility schedule override
+
+When the `--russia-rfd-asfr` option is supplied to an ABM runner, ISO3 `RUS`
+uses the HSE Russian Fertility Database (RFD) all-birth age-specific fertility
+schedule instead of the WPP ASFR scaled to the project's external empirical TFR.
+The source is available for 1946-2023. The selected schedule is clipped at the
+forecast origin, so historical backtests do not read future HSE observations.
+
+The imported rates are births per woman-year. The sum of the 15-49 rates
+reproduces the HSE period TFR up to source rounding (maximum absolute
+difference in the 1946-2023 check: 0.000491). The youngest HSE column
+`age_15` is the provider's 15-and-younger group; it is not a fully isolated
+single age 15. Ages 16-49 are single-year groups. This definition is preserved
+rather than silently relabelled as a pure age-15 rate.
+
+The Russian fertility schedule therefore has a different territorial/source
+definition from WPP2024: HSE RFD describes Russia in borders as of 17 March 2014.
+The ABM still takes female population exposures and mortality qx from WPP2024.
+This is a deliberate hybrid input, not a fully harmonized territorial cohort.
+The resulting source label is `hse_rfd_asfr_all_births`.
+
+HSE RFD's birth-order breakdowns are retained in a separate period-indicator
+table, but they are not used in the primary ABM schedule because the provider
+documents proportional imputation in parts of 1999-2010. The ABM uses all-birth
+ASFR for the primary schedule.
+
 ## 3. Which parameters are estimates and which are priors?
 
 The WPP ASFR levels and female exposure distributions are observed/modelled input series published by the UN. The recent trend slopes are estimated from data available on or before the forecast origin. The ABM regression coefficients and latent-agent distributions in `configs/abm_priors.json` are **explicit starting priors**, not empirically estimated effects and not values from the original article.
