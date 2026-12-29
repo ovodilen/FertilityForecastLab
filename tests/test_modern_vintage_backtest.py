@@ -66,19 +66,31 @@ def test_score_window_uses_one_common_country_year_cohort():
                 "q025": central - 0.5, "q10": central - 0.2, "central": central,
                 "q90": central + 0.2, "q975": central + 0.5,
             })
+    records.append({
+        "model": "ABM", "iso3": "CCC", "origin": 2021, "year": 2022,
+        "q025": 1.7, "q10": 1.9, "central": 2.2, "q90": 2.4, "q975": 2.7,
+    })
     predictions = pd.DataFrame(records)
     observed = pd.DataFrame({
         "iso3": ["AAA", "BBB", "CCC"], "year": [2022] * 3, "tfr": [2.0, 1.8, 2.1],
     })
     weights = pd.DataFrame({"iso3": ["AAA", "BBB"], "exposure_weight": [10.0, 20.0]})
-    scores, countries, summary = modern.score_window(
+    scores, countries, summary, coverage = modern.score_window(
         predictions, observed, weights, [2022], "year_2022"
     )
     assert set(scores.model) == {"ABM", "NeuralTFR", "BayesTFR"}
     assert scores.n_cells.nunique() == 1 and scores.n_cells.iloc[0] == 2
     assert scores.n_countries.nunique() == 1 and scores.n_countries.iloc[0] == 2
     assert len(countries) == 6
+    assert summary["n_observed_cells"] == 3
     assert summary["n_cells"] == 2
+    assert summary["n_excluded_observed_cells"] == 1
+    excluded = coverage.loc[coverage.iso3 == "CCC"].iloc[0]
+    assert bool(excluded.has_abm_forecast)
+    assert not bool(excluded.has_neuraltfr_forecast)
+    assert not bool(excluded.has_bayestfr_forecast)
+    assert excluded.missing_models == "NeuralTFR;BayesTFR"
+    assert not bool(excluded.in_common_cohort)
 
 
 def test_import_wpp2024_accepts_annual_origin_2023_forecasts(tmp_path):

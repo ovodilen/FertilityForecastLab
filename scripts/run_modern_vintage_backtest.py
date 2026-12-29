@@ -143,7 +143,10 @@ def metrics(frame: pd.DataFrame) -> dict:
 
 
 def score_window(predictions: pd.DataFrame, observed: pd.DataFrame, weights: pd.DataFrame,
-                 years: list[int], name: str) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+                 years: list[int], name: str) -> tuple[pd.DataFrame, pd.DataFrame, dict, pd.DataFrame]:
+    observed_keys = set(map(tuple, observed.loc[
+        observed.year.isin(years), ["iso3", "year"]
+    ].drop_duplicates().itertuples(index=False, name=None)))
     part = predictions.loc[predictions.year.isin(years)].merge(
         observed, on=["iso3", "year"], how="inner", validate="many_to_one")
     keys = {
@@ -153,6 +156,20 @@ def score_window(predictions: pd.DataFrame, observed: pd.DataFrame, weights: pd.
     common = set.intersection(*(keys[model] for model in MODELS))
     if not common:
         raise ValueError(f"No common country-year cohort for {name}")
+    coverage_rows = []
+    for iso3, year in sorted(observed_keys):
+        available = {model: (iso3, year) in keys[model] for model in MODELS}
+        coverage_rows.append({
+            "window": name,
+            "iso3": iso3,
+            "year": int(year),
+            "has_abm_forecast": available["ABM"],
+            "has_neuraltfr_forecast": available["NeuralTFR"],
+            "has_bayestfr_forecast": available["BayesTFR"],
+            "missing_models": ";".join(model for model in MODELS if not available[model]),
+            "in_common_cohort": (iso3, year) in common,
+        })
+    coverage = pd.DataFrame(coverage_rows)
     cohort = pd.DataFrame(sorted(common), columns=["iso3", "year"])
     part = part.merge(cohort, on=["iso3", "year"], validate="many_to_one")
     score_rows, country_rows = [], []
@@ -170,11 +187,14 @@ def score_window(predictions: pd.DataFrame, observed: pd.DataFrame, weights: pd.
     summary = {
         "window": name,
         "years": years,
+        "n_observed_cells": len(observed_keys),
         "n_cells": len(common),
+        "n_excluded_observed_cells": len(observed_keys - common),
         "n_countries": cohort.iso3.nunique(),
+        "available_cells_by_model": {model: len(keys[model]) for model in MODELS},
         "countries_by_year": cohort.groupby("year").iso3.nunique().to_dict(),
     }
-    return pd.DataFrame(score_rows), pd.DataFrame(country_rows), summary
+    return pd.DataFrame(score_rows), pd.DataFrame(country_rows), summary, coverage
 
 
 def pairwise(country: pd.DataFrame) -> pd.DataFrame:
@@ -281,23 +301,28 @@ def main() -> None:
         .rename(columns={"female_exposure_thousands": "exposure_weight"})
     )
 
-    score_frames, country_frames, summaries = [], [], []
+    score_frames, country_frames, coverage_frames, summaries = [], [], [], []
     for name, years in windows.items():
         if years:
-            scores, countries, summary = score_window(forecasts, observed, weights, years, name)
+            scores, countries, summary, coverage = score_window(
+                forecasts, observed, weights, years, name
+            )
             score_frames.append(scores)
             country_frames.append(countries)
+            coverage_frames.append(coverage)
             summaries.append(summary)
     for year in available:
-        scores, countries, summary = score_window(
+        scores, countries, summary, coverage = score_window(
             forecasts, observed, weights, [year], f"year_{year}"
         )
         score_frames.append(scores)
         country_frames.append(countries)
+        coverage_frames.append(coverage)
         summaries.append(summary)
 
     scores = pd.concat(score_frames, ignore_index=True)
     countries = pd.concat(country_frames, ignore_index=True)
+    coverage = pd.concat(coverage_frames, ignore_index=True)
     pairs = pairwise(countries)
     counts = observed.groupby("year", as_index=False).agg(
         countries=("iso3", "nunique"), rows=("tfr", "size")
@@ -306,6 +331,7 @@ def main() -> None:
     args.outdir.mkdir(parents=True, exist_ok=True)
     scores.to_csv(args.outdir / "scores_by_window.csv", index=False)
     countries.to_csv(args.outdir / "country_scores.csv", index=False)
+    coverage.to_csv(args.outdir / "coverage_by_country_year.csv", index=False)
     pairs.to_csv(args.outdir / "paired_country_bootstrap.csv", index=False)
     counts.to_csv(args.outdir / "observed_coverage.csv", index=False)
     forecasts.to_csv(args.outdir / "forecasts_all_models.csv", index=False)
@@ -353,6 +379,23 @@ def main() -> None:
         )
     lines += [
         "",
+        "## Аудит общей выборки",
+        "",
+        "| Окно | Фактических ячеек | ABM с фактом | NeuralTFR с фактом | BayesTFR с фактом | Общих ячеек | Исключено |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    for summary in summaries:
+        available_cells = summary["available_cells_by_model"]
+        lines.append(
+            f"| {summary['window']} | {summary['n_observed_cells']} | "
+            f"{available_cells['ABM']} | {available_cells['NeuralTFR']} | "
+            f"{available_cells['BayesTFR']} | {summary['n_cells']} | "
+            f"{summary['n_excluded_observed_cells']} |"
+        )
+    lines += [
+        "",
+        "coverage_by_country_year.csv records every observed country-year in each evaluation window and the availability of each model forecast. The missing_models and in_common_cohort columns explain every exclusion.",
+        "",
         "## Доступные фактические данные",
         "",
         "| Год | Стран | Строк |",
@@ -377,12 +420,16 @@ def main() -> None:
         )
     lines += [
         "",
+        "Показанные 95% bootstrap CI — точечные, без поправки на множественные сравнения. Holm p корректирует единое семейство из всех сгенерированных парных тестов (все окна, четыре метрики и три пары моделей); поэтому точечный CI, не содержащий ноль, может сочетаться с незначимым Holm p. Единица ресэмплинга — страна, а не отдельная country-year строка.",
+        "",
         "## Ограничения",
         "",
         "1. Это pseudo-real-time backtest: NeuralTFR и ABM не используют значения после origin, но исторические ряды взяты из современных баз и могли быть пересмотрены после origin. Только BayesTFR — исходный опубликованный винтаж UN.",
         "2. Основной вывод строится на primary window. Годы с малым числом фактических наблюдений вынесены в отдельное sparse window.",
-        "3. Интервалы ABM отражают случайность симуляций при фиксированных поведенческих параметрах и не включают параметрическую/структурную неопределённость. При 100 репликах хвостовые квантили 2,5% и 97,5% имеют заметную Monte Carlo погрешность; их покрытие нельзя считать эквивалентом posterior intervals BayesTFR.",
-        "4. Для строго vintage-matched теста нужно восстановить входные винтажи origin-года для ASFR, экспозиций и mortality и переобучить ABM/NeuralTFR на них.",
+        "3. Интервалы моделей имеют разную природу: ABM использует квантили 100 симуляционных реплик, NeuralTFR — покомпонентную медиану квантилей 10 seed-прогнозов, BayesTFR — опубликованное распределение WPP. Центральные прогнозы также различаются (медиана ABM, медиана seed-прогнозов NeuralTFR, средняя траектория WPP2024). Это ограничивает прямую интерпретацию сравнения интервалов.",
+        "4. Интервалы ABM отражают случайность симуляций при фиксированных поведенческих параметрах и не включают параметрическую/структурную неопределённость. При 100 репликах хвостовые квантили 2,5% и 97,5% имеют заметную Monte Carlo погрешность; их покрытие нельзя считать эквивалентом posterior intervals BayesTFR.",
+        "5. Взвешенный MAE использует female exposure ages 15–49 на год origin как веса; основной MAE остаётся невзвешенным средним по странам.",
+        "6. Для строго vintage-matched теста нужно восстановить входные винтажи origin-года для ASFR, экспозиций и mortality и переобучить ABM/NeuralTFR на них.",
         "",
         f"{args.release} source: {args.wpp_repository}@{args.wpp_commit}. NeuralTFR source: 376fb7611a368f9e79d739a36612981cc35e77d7. SHA-256 исходных файлов — в manifest.json.",
         "",

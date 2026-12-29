@@ -21,7 +21,7 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
-GitHub Actions currently passes **60 Python tests** on `main`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584509
+GitHub Actions passes **60 Python tests** on `main`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52605181233
 
 ## Real data and reproducibility
 
@@ -66,6 +66,16 @@ NeuralTFR has the lowest point errors in this diagnostic sample. ABM's pooled MA
 Completed WPP pilot and artifact (main, 29 December 2026): https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369485
 
 Detailed results, scores by origin, country MAE and paired tests: [v0.2 representative-agent report](reports/pilot/v0.2-representative-agent-results.md). The earlier ABM v0.1 report is retained as a superseded audit baseline. See [the Russian HSE/WPP fertility-source sensitivity report](docs/russia-abm-source-sensitivity.md) for a controlled four-variant ABM comparison through 2036. It is a source-sensitivity experiment, not an accuracy ranking.
+
+## WPP2024 latest-release benchmark — complete
+
+A separate modern-vintage comparison evaluates the published WPP2024 BayesTFR trajectory, NeuralTFR's 10-seed forecast ensemble and ABM v0.2 from origin 2023. The 2024 primary common cohort contains 69 countries. NeuralTFR has the lowest MAE (0.0986) and sMAPE (5.13%); ABM has a slightly lower RMSE (0.1802 vs 0.1843). The country-paired comparison does not establish a significant MAE difference between ABM and NeuralTFR after Holm correction. BayesTFR's MAE is 0.1774 on this cohort.
+
+Only 70 observed country-year records are available for 2024 and 10 for 2025; the three-model common cohort retains 69 and 9 respectively. The 2025 sample is sparse and is not the primary basis for conclusions. The report documents the distinct central-forecast and interval constructions, revised-input vintage limitation, and the exact multiple-testing procedure.
+
+Detailed methodology and results: [WPP2024 latest-release benchmark](docs/wpp2024-latest-results.md). Successful run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369534. [Workflow artifact](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369534/artifacts/18182765267).
+
+This is a three-method modern-vintage benchmark, not the four-method global historical backtest: IHME GBD 2021 has a different forecast origin and is handled in the separate long-run scenario.
 
 ## Full-country historical backtest
 

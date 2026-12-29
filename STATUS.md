@@ -8,8 +8,9 @@
 - ABM v0.2 uses integer representative-agent counts and per-agent expansion weights. Birth and survival events are sampled at representative-agent level; state compression preserves the unit expansion weight.
 - ABM fertility age schedules are harmonized to observed empirical TFR through each forecast origin; historical backtests exclude future observed TFR values.
 - NeuralTFR and BayesTFR recorded forecast importers, common-cohort evaluation, pooled and origin-specific scores, country-level errors and country-paired bootstrap/Holm comparisons.
+- The WPP2024 latest-release benchmark records every observed country-year, each model's forecast availability and the reason a cell is excluded from the three-model common cohort.
 - Full-country report generator and workflow are implemented; WPP frames are now partitioned once by ISO3 to avoid repeated scans of the 3.6-million-row panel.
-- **60 Python tests passed** on `main` commit `97380a7`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584509
+- **60 Python tests passed** on `main` commit `1784785`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52605181233
 - The global benchmark now fails closed unless all three models (ABM-reconstruction, NeuralTFR and BayesTFR), all three origins (1995, 2000, 2006), and at least one common observed country-origin-year cell per origin survive the final observed-outcome intersection.
 - Local-only NES/RusFMD importer added; it validates and normalizes locally downloaded fertility/mortality TXT files, preserves region/sex codes, and keeps observations out of Git under the provider's data-use restrictions. Real NES files have not yet been imported or validated in CI.
 
@@ -50,11 +51,25 @@ Current workflow on `main` commit `97380a7`: https://github.com/ovodilen/Fertili
 
 This latest run is rebuilding its inputs under the new fail-closed cohort validation. The preceding run on the parent revision was cancelled when the final origin-intersection check was merged. Earlier preparation completed successfully: WPP2024 panel, empirical TFR panel, and recorded NeuralTFR/BayesTFR historical forecasts. The full backtest will run ABM v0.2 for all 237 WPP territories, then require a common observed cohort across all three models and all three origins before publishing scores. No global performance scores are available yet.
 
-## Current WPP2024 release benchmark — in progress
+## WPP2024 latest-release benchmark — complete
 
 Run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369534
 
-This run applies the 2023-origin ABM to all 237 WPP territories for the 2024–2025 release-vintage comparison against the published WPP2024 BayesTFR and NeuralTFR reference forecasts. It is still in the ABM calculation step; no WPP2024 latest-release scores are available yet.
+The successful run compares ABM v0.2, the pinned 10-seed NeuralTFR forecast ensemble and the published WPP2024 BayesTFR projection from origin 2023. ABM used 100 stochastic replicates and 32 agents per single age. WPP source is pinned to `PPgp/wpp2024@2da7768ae64fc74105d3f9e98f9a74d37b62f99a`; NeuralTFR is pinned to `376fb7611a368f9e79d739a36612981cc35e77d7`.
+
+| Модель | Стран | MAE | RMSE | sMAPE | Bias | Покрытие 80% | Покрытие 95% |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| NeuralTFR | 69 | **0.0986** | 0.1843 | **5.13%** | +0.0314 | 73.9% | 91.3% |
+| ABM v0.2 | 69 | 0.1083 | **0.1802** | 5.80% | +0.0516 | 94.2% | 97.1% |
+| BayesTFR (WPP2024) | 69 | 0.1774 | 0.2934 | 9.23% | +0.1017 | 59.4% | 81.2% |
+
+The primary window is 2024. NeuralTFR has the lowest MAE, sMAPE and female-exposure-weighted MAE; ABM has a marginally lower RMSE. The Holm-adjusted country-paired MAE test does not show a significant difference between ABM and NeuralTFR (p=1.0); NeuralTFR scores better than BayesTFR (adjusted p=0.00797). On this cohort, ABM intervals over-cover, while BayesTFR intervals under-cover relative to their nominal 80%/95% levels. All three central forecasts have positive bias.
+
+Observed TFR is available for 70 countries in 2024 and 10 in 2025. The common three-model cohort retains 69 countries for 2024 and 9 countries for 2025 (78 cells in the extended 2024–2025 window). The 2025 result is a sparse diagnostic, not a basis for a global ranking. Full metrics, paired comparisons, source hashes and interpretation: [WPP2024 latest-release results](docs/wpp2024-latest-results.md). Artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369534/artifacts/18182765267.
+
+The historical backtest is pseudo-real-time rather than strict vintage-matched: ABM and NeuralTFR use current revised historical inputs clipped at origin 2023; only BayesTFR uses the published WPP2024 forecast vintage. The three models also use different central functionals and interval constructions. The result is not evidence of global ABM parity and does not include IHME GBD 2021, whose published origin is 2021.
+
+The benchmark code now also writes `coverage_by_country_year.csv`, showing which forecast is missing for every observed country-year that falls outside the common cohort. This diagnostic is covered by a regression test and will appear in the next WPP2024 workflow artifact after the change is merged.
 
 ## Long-run 2023–2100 experiment — in progress
 
