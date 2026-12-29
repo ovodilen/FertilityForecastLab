@@ -11,6 +11,7 @@ on:
       - "tests/test_neuraltfr_refresh.py"
       - ".github/workflows/neuraltfr-refresh.yml"
       - "data/sources/fertility_2026_partial.csv"
+      - "data/sources/fertility_national_2025_tfr.csv"
 
 permissions:
   contents: read
