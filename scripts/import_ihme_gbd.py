@@ -87,7 +87,7 @@ def import_gbd(
     gbd_file: Path,
     wpp_panel_file: Path,
     out_file: Path,
-    min_mapped_locations: int = 180,
+    min_mapped_locations: int = 204,
 ) -> pd.DataFrame:
     gbd = pd.read_csv(gbd_file, low_memory=False)
     missing = REQUIRED - set(gbd.columns)
@@ -185,7 +185,7 @@ def main() -> None:
         type=Path,
         default=Path("forecasts/longrun/ihme_gbd2021_2021.csv"),
     )
-    parser.add_argument("--min-mapped-locations", type=int, default=180)
+    parser.add_argument("--min-mapped-locations", type=int, default=204)
     args = parser.parse_args()
     import_gbd(args.gbd, args.wpp_panel, args.out, args.min_mapped_locations)
 
