@@ -50,7 +50,7 @@ PR [#24](https://github.com/ovodilen/FertilityForecastLab/pull/24) принят 
 - Описание источников, ограничений, фильтров и воспроизведения: [docs/neuraltfr_data_refresh.md](docs/neuraltfr_data_refresh.md).
 - Национальные годовые TFR за 2024–2025: [data/sources/fertility_national_2025_tfr.csv](data/sources/fertility_national_2025_tfr.csv).
 - Частичные оперативные индикаторы 2026 года: [data/sources/fertility_2026_partial.csv](data/sources/fertility_2026_partial.csv). Они не подменяют полный календарный TFR.
-- Текущий полный обучающий запуск с национальными дополнениями: [GitHub Actions run 52628601047](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52628601047).
+- Текущий полный обучающий запуск с национальными дополнениями: [GitHub Actions run 52633339677](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52633339677).
 
 **Где хранятся веса.** Они не кладутся в Git как исходный код. После успешного запуска загружаются в GitHub Actions artifact с именем `neuraltfr-refresh-2025-<commit SHA>` (срок хранения — 90 дней). Внутри архива:
 `external/NeuralTFR/results/neuraltfr_refresh_2025/models/forecast_2025_s1234.pt` … `forecast_2025_s1243.pt`.
