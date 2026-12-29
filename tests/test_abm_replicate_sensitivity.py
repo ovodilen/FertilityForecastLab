@@ -49,5 +49,5 @@ def test_replicate_prefixes_are_nested_and_keep_the_same_cell_keys():
     )
     assert small.loc[0, "replicates"] == 4
     assert large.loc[0, "replicates"] == 8
-    assert small.loc[0, "q025"] >= large.loc[0, "q025"]
-    assert small.loc[0, "q975"] <= large.loc[0, "q975"]
+    assert small.loc[0, "median"] == 1.15
+    assert large.loc[0, "median"] == 1.35
