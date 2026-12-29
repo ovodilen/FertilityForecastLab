@@ -32,6 +32,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             data/empirical_tfr.csv
+            data/raw/gbd2021/GBD_1950_2100_TFR.CSV
             results/neuraltfr/forecast_predictions.parquet
           sparse-checkout-cone-mode: false
 
@@ -123,6 +124,13 @@ jobs:
             --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
             --out forecasts/longrun/neuraltfr_2023.csv
 
+      - name: Import IHME GBD 2021 Reference forecast (origin 2021)
+        run: |
+          python scripts/import_ihme_gbd.py \
+            --gbd external/NeuralTFR/data/raw/gbd2021/GBD_1950_2100_TFR.CSV \
+            --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
+            --out forecasts/longrun/ihme_gbd2021_2021.csv
+
       - name: Run 20-replicate ABM 2023–2100 WPP Medium mortality scenario
         run: |
           python scripts/run_abm_scenarios.py \
@@ -143,6 +151,7 @@ jobs:
             --abm forecasts/longrun/abm_2023.csv \
             --neural forecasts/longrun/neuraltfr_2023.csv \
             --bayes forecasts/longrun/bayestfr_2023.csv \
+            --ihme forecasts/longrun/ihme_gbd2021_2021.csv \
             --out forecasts/longrun/all_models_2023.csv
 
       - name: Record input hashes and write scenario report
@@ -155,10 +164,13 @@ jobs:
               data/processed/russia_hse_rfd_asfr.csv.xz \
               data/processed/russia_hse_rfd_period.csv.xz \
               external/NeuralTFR/data/empirical_tfr.csv \
-              external/NeuralTFR/results/neuraltfr/forecast_predictions.parquet \
-              forecasts/longrun/abm_2023.csv \
-              forecasts/longrun/neuraltfr_2023.csv \
-              forecasts/longrun/bayestfr_2023.csv \
+              external/NeuralTFR/results/neuraltfr/forecast_predictions.parquet
+              external/NeuralTFR/data/raw/gbd2021/GBD_1950_2100_TFR.CSV
+              forecasts/longrun/abm_2023.csv
+              forecasts/longrun/neuraltfr_2023.csv
+              forecasts/longrun/bayestfr_2023.csv
+              forecasts/longrun/ihme_gbd2021_2021.csv
+              forecasts/longrun/all_models_2023.csv
             --out reports/longrun/run_manifest.json
           python scripts/summarize_longrun.py \
             --forecasts forecasts/longrun/all_models_2023.csv \
@@ -184,8 +196,15 @@ jobs:
             data/raw/russia_rfd/manifest.json
             data/raw/russia_rfd/ATTRIBUTION.txt
             data/processed/russia_hse_rfd_*.csv.xz
-            forecasts/longrun/*.csv
-            reports/longrun/**
+            forecasts/longrun/abm_2023.csv
+            forecasts/longrun/neuraltfr_2023.csv
+            forecasts/longrun/bayestfr_2023.csv
+            reports/longrun/README.md
+            reports/longrun/run_manifest.json
+            reports/longrun/forecast_availability.csv
+            reports/longrun/milestone_model_summary.csv
+            reports/longrun/milestone_pairwise_differences.csv
+            reports/longrun/milestone_coverage.csv
             results/longrun/bayestfr/diagnostics_2023.txt
             results/longrun/bayestfr/diagnostics_2023.rds
             results/longrun/bayestfr/sessionInfo_2023.txt
