@@ -20,8 +20,9 @@ REFERENCE_SCENARIO = "Reference"
 FORECAST_START = ORIGIN + 1
 FORECAST_END = 2100
 
-# WPP location IDs whose display names differ from the GBD file. This list is
-# also used by the pinned NeuralTFR GBD comparison in figures.py.
+# WPP location IDs whose display names differ from the GBD file. The first six
+# reproduce the pinned NeuralTFR comparison; five further aliases complete the
+# country/territory overlap with the WPP panel.
 GBD_NAME_OVERRIDES = {
     180: "Democratic Republic of the Congo",
     410: "Republic of Korea",
@@ -37,8 +38,8 @@ GBD_NAME_OVERRIDES = {
 }
 
 REQUIRED = {
-    "location_name", "year_id", "measure_name", "metric_name",
-    "scenario_name", "val", "upper", "lower",
+    "location_id", "location_name", "year_id", "measure_name", "metric_id",
+    "metric_name", "scenario_id", "scenario_name", "val", "upper", "lower",
 }
 OUTPUT_COLUMNS = [
     "model", "iso3", "loc_id", "origin", "year",
@@ -95,7 +96,9 @@ def import_gbd(
 
     gbd = gbd.loc[
         (gbd["measure_name"] == "Total Fertility Rate")
+        & (gbd["metric_id"] == 3)
         & (gbd["metric_name"] == "Rate")
+        & (gbd["scenario_id"] == 0)
         & (gbd["scenario_name"] == REFERENCE_SCENARIO)
     ].copy()
     if gbd.empty:
