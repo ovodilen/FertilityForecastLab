@@ -17,9 +17,22 @@ RATE_SCALE = 1_000_000
 
 
 def _read_table(path: Path, keys: tuple[str, ...], prefix: str, ages: tuple[int, ...]) -> pd.DataFrame:
-    frame = pd.read_csv(path, sep=r"\s+", engine="python", dtype="string", na_values=["."])
+    columns = [*keys, *(f"{prefix}{age}" for age in ages)]
+    with path.open(encoding="utf-8-sig") as stream:
+        first_fields = stream.readline().split()
+    has_header = bool(first_fields) and first_fields[0] == "Year"
+    frame = pd.read_csv(
+        path,
+        sep=r"\s+",
+        engine="python",
+        dtype="string",
+        na_values=["."],
+        header=0 if has_header else None,
+        names=None if has_header else columns,
+        encoding="utf-8-sig",
+    )
     frame.columns = [str(column).strip().lstrip("\ufeff") for column in frame.columns]
-    expected = {*keys, *(f"{prefix}{age}" for age in ages)}
+    expected = {*columns}
     missing = sorted(expected - set(frame.columns))
     if missing:
         raise ValueError(f"{path.name} lacks required columns: {missing[:12]}")
