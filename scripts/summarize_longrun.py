@@ -255,7 +255,7 @@ def main() -> None:
     availability.to_csv(args.out_dir / "forecast_availability.csv", index=False)
 
     lines = [
-        "# Long-run fertility scenario comparison: 2023–2100",
+        "# Long-run fertility scenario comparison: 2022–2100 (origins 2021 and 2023)",
         "",
         "This is a **scenario comparison**, not a 2100-validated forecast ranking. Four methods are included: ABM, NeuralTFR, BayesTFR and the IHME GBD 2021 Reference forecast.",
         "",
