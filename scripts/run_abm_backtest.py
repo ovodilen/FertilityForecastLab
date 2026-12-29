@@ -27,7 +27,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=1234)
     parser.add_argument("--config", type=Path, default=Path("configs/abm_priors.json"))
     parser.add_argument("--russia-rfd-asfr", type=Path, default=None,
-                        help="optional HSE all-birth Russian ASFR CSV/CSV.GZ schedule; used only for RUS")
+                        help="optional HSE all-birth Russian ASFR compressed CSV schedule; used only for RUS")
     parser.add_argument("--out", type=Path, default=Path("forecasts/abm_backtest.csv"))
     args = parser.parse_args()
 
