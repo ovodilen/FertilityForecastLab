@@ -41,7 +41,25 @@ NeuralTFR is kept as an external dependency, not copied or relicensed:
 ```bash
 git clone https://github.com/FaMori/NeuralTFR.git external/NeuralTFR
 git -C external/NeuralTFR checkout 376fb7611a368f9e79d739a36612981cc35e77d7
-```
+``` 
+
+## NeuralTFR: обновлённое обучение на данных до 2025 года
+
+PR [#24](https://github.com/ovodilen/FertilityForecastLab/pull/24) принят в `main`. Новая версия сохраняет архитектуру NeuralTFR, но обучает веса с нуля на исходной панели, наблюдениях HFC и национальных годовых TFR за 2024–2025 годы. Модель использует origin=2025 и строит прямой прогноз на 2026–2040 годы; используются десять независимых seed (1234–1243).
+
+- Описание источников, ограничений, фильтров и воспроизведения: [docs/neuraltfr_data_refresh.md](docs/neuraltfr_data_refresh.md).
+- Национальные годовые TFR за 2024–2025: [data/sources/fertility_national_2025_tfr.csv](data/sources/fertility_national_2025_tfr.csv).
+- Частичные оперативные индикаторы 2026 года: [data/sources/fertility_2026_partial.csv](data/sources/fertility_2026_partial.csv). Они не подменяют полный календарный TFR.
+- Текущий полный обучающий запуск с национальными дополнениями: [GitHub Actions run 52628601047](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52628601047).
+
+**Где хранятся веса.** Они не кладутся в Git как исходный код. После успешного запуска загружаются в GitHub Actions artifact с именем `neuraltfr-refresh-2025-<commit SHA>` (срок хранения — 90 дней). Внутри архива:
+`external/NeuralTFR/results/neuraltfr_refresh_2025/models/forecast_2025_s1234.pt` … `forecast_2025_s1243.pt`.
+Контрольные SHA-256 всех десяти checkpoint-файлов публикуются в `reports/neuraltfr-refresh/checkpoint_sha256.json`; прогнозы и сводные таблицы лежат в той же папке результатов. Сырые HFC-строки и объединённая обучающая панель в артефакт не включаются из-за условий перепубликации HFC.
+
+Первый контрольный запуск успешно обучил десять seed и сформировал прогнозы, но не сохранил артефакт: GitHub отклонил имя архива из-за лишнего обратного слеша в шаблоне имени. Исправление загрузчика включено в отдельный PR; поэтому считать веса опубликованными можно только после появления артефакта у актуального запуска.
+
+Важно: при origin=2025 прогнозируются только территории с подходящей наблюдаемой историей, заканчивающейся фактом за 2025 год. Это не автоматически прогноз для всех 237 территорий WPP. Покрытие будет указано по фактическому файлу прогнозов; сравнение forecast vintage с origin=2023 само по себе не доказывает улучшение точности.
+
 
 ## ABM v0.2: representative-agent events
 
