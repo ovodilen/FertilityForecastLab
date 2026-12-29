@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Normalize the pinned NeuralTFR historical forecasts to the common schema."""
+"""Normalize pinned NeuralTFR test forecasts to the common schema."""
 from __future__ import annotations
 
 import argparse
@@ -13,7 +13,7 @@ QUANTILE_MAP = {
 }
 
 
-def import_predictions(prediction_file: Path, wpp_panel_file: Path, out_file: Path) -> pd.DataFrame:
+def import_predictions(prediction_file: Path, wpp_panel_file: Path, out_file: Path,\n                       include_unbalanced: bool = False) -> pd.DataFrame:
     predictions = pd.read_parquet(prediction_file)
     required = {"id", "period", "year", "row_set", *QUANTILE_MAP}
     missing = required - set(predictions.columns)
@@ -40,10 +40,10 @@ def import_predictions(prediction_file: Path, wpp_panel_file: Path, out_file: Pa
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--predictions", type=Path, default=Path("external/NeuralTFR/results/neuraltfr/eval_predictions.parquet"))
-    parser.add_argument("--wpp-panel", type=Path, default=Path("data/processed/wpp2024_fertility_age.csv.gz"))
+    parser.add_argument("--wpp-panel", type=Path, default=Path("data/processed/wpp2024_fertility_age.csv.gz"))\n    parser.add_argument("--include-unbalanced", action="store_true",\n                        help="include all direct forecast rows; do not restrict to balanced historical outcomes")
     parser.add_argument("--out", type=Path, default=Path("forecasts/neuraltfr_backtest.csv"))
     args = parser.parse_args()
-    result = import_predictions(args.predictions, args.wpp_panel, args.out)
+    result = import_predictions(args.predictions, args.wpp_panel, args.out, args.include_unbalanced)
     print(f"Wrote {len(result):,} NeuralTFR rows for {result.iso3.nunique():,} mapped ISO3 areas")
 
 
