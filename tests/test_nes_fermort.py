@@ -16,8 +16,8 @@ def test_import_nes_fertility_scales_rates_and_preserves_open_age_groups(tmp_pat
 
     result = import_nes_fertility(path)
 
-    youngest = result.loc[result.age_code == 15].iloc[0]
-    oldest = result.loc[result.age_code == 55].iloc[0]
+    youngest = result.loc[(result.age_code == 15) & (result.year == 2014)].iloc[0]
+    oldest = result.loc[(result.age_code == 55) & (result.year == 2014)].iloc[0]
     assert youngest.age_group == "15_and_younger"
     assert oldest.age_group == "55_and_older"
     assert youngest.asfr_per_woman_year == pytest.approx(0.003)
