@@ -9,7 +9,8 @@
 - ABM fertility age schedules are harmonized to observed empirical TFR through each forecast origin; historical backtests exclude future observed TFR values.
 - NeuralTFR and BayesTFR recorded forecast importers, common-cohort evaluation, pooled and origin-specific scores, country-level errors and country-paired bootstrap/Holm comparisons.
 - Full-country report generator and workflow are implemented; WPP frames are now partitioned once by ISO3 to avoid repeated scans of the 3.6-million-row panel.
-- **51 Python tests passed** on `main` commit `891d31c`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52597692096
+- **55 Python tests passed** on `main` commit `1bea7b7`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599486750
+- Local-only NES/RusFMD importer added; it validates and normalizes locally downloaded fertility/mortality TXT files, preserves region/sex codes, and keeps observations out of Git under the provider's data-use restrictions. Real NES files have not yet been imported or validated in CI.
 
 ## Historical ABM v0.2 pilot — complete
 
@@ -27,19 +28,34 @@ NeuralTFR leads the point metrics. ABM is close to BayesTFR by MAE but worse by 
 
 The v0.1 aggregate-population ABM results are superseded and retained only as an audit baseline in reports/pilot/first-five-country-results.md.
 
+## Russia fertility-source sensitivity, 2024–2036 — complete
+
+Run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52598199418
+
+Four ABM v0.2 runs share origin 2023, WPP2024 exposure and Medium mortality, seed `20261229`, 32 agents per age and 200 replicates. The variants are the legacy WPP+empirical baseline, native WPP2024 ASFR, native HSE RFD ASFR, and HSE ASFR level-matched to WPP's 2023 TFR.
+
+| Variant | 2023 input TFR | 2036 median TFR |
+|---|---:|---:|
+| Legacy WPP + empirical | 1.494468 | 1.5091 |
+| Native WPP2024 | 1.448463 | 1.4492 |
+| Native HSE RFD | 1.394056 | 1.3906 |
+| HSE level-matched to WPP | 1.448463 | 1.4548 |
+
+The HSE level-match multiplier is 1.039027844. Over 2024–2036 the mean absolute annual median difference is 0.0465 for native HSE versus WPP, but 0.0104 for level-matched HSE versus WPP. Thus much of the raw-source gap reflects the starting TFR level; the remaining age-pattern/trend difference is smaller but non-zero. This is a scenario sensitivity analysis, not a validation against future observed births. HSE and WPP territory and youngest-age definitions are not fully harmonized. Full interpretation and attribution: [Russia source-sensitivity report](docs/russia-abm-source-sensitivity.md).
+
 ## Full-country historical backtest — in progress
 
-Current workflow on `main` commit `891d31c`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52597692239
+Current workflow: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369465
 
 The run has checked out pinned NeuralTFR inputs, built the official WPP2024 single-age panel and empirical TFR input, and imported the recorded NeuralTFR/BayesTFR forecasts. The active step is ABM v0.2 for all 237 WPP territories. The ABM runner partitions the WPP and observed panels by ISO3 once instead of repeatedly scanning the full 3.6-million-row table. No global performance scores are available yet.
 
 ## Long-run 2023–2100 experiment — in progress
 
-Current workflow on `main` commit `891d31c`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52597692183
+Current workflow: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52597692183
 
 The run has downloaded WPP2024 inputs and HSE RFD files, built the WPP single-age panel and empirical TFR panel, prepared the BayesTFR annual input through 2023, and installed the R/BayesTFR dependencies. The active step is the full BayesTFR posterior to 2100. Later steps import the published NeuralTFR direct forecast through 2038 and the IHME GBD 2021 Reference forecast through 2100, run ABM with WPP2024 Medium future mortality, and combine the trajectories. **No completed posterior diagnostics or final 2100 scenario quantiles have been published yet.**
 
-The separate all-territory ABM scenario (237 WPP areas through 2100) is running at https://github.com/ovodilen/FertilityForecastLab/actions/runs/52597692090. The four-way scenario comparison is for 2024–2038; from 2039–2100 the three directly available methods are ABM, BayesTFR and IHME GBD. NeuralTFR is not extrapolated beyond its published horizon.
+The separate all-territory ABM scenario (237 WPP areas through 2100) is running at https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369447. The four-way scenario comparison is for 2024–2038; from 2039–2100 the three directly available methods are ABM, BayesTFR and IHME GBD. NeuralTFR is not extrapolated beyond its published horizon.
 
 ## Not yet established
 

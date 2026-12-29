@@ -21,13 +21,15 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
-GitHub Actions currently passes **51 Python tests** on `main`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52597692096
+GitHub Actions currently passes **55 Python tests** on `main`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599486750
 
 ## Real data and reproducibility
 
 The project downloads official WPP2024 single-age ASFR, female population exposure and female mortality data. Its pipeline streams selected columns, records SHA-256 hashes, and applies the UN **19 January 2026 Togo population-exposure update**; the UN says fertility and mortality rates were unchanged in that update. Official note: https://population.un.org/wpp/assets/Files/WPP2024_Release-Note-rev1.pdf
 
 The tracked processed data include the WPP2024 panel (3,614,487 rows, 237 mapped territories, years 1950–2100 and ages 0–100), the empirical-TFR panel (15,907 observed country-years for 230 territories), and HSE Russian Fertility Database period series (1946–2023). Source manifests and hashes are retained alongside the normalized data.
+
+For Russia, the project also includes a **local-only NES/RusFMD importer** (`scripts/import_nes_fermort.py`). Because the NES agreement prohibits publication or transfer of the observations, raw and normalized NES files are not committed. The importer keeps region and sex codes unchanged; NES central death rates (mₓ) are not treated as WPP/ABM death probabilities (qₓ). See [the Russia data-source notes](docs/russia_data_sources.md).
 
 ```bash
 python scripts/download_wpp.py --out data/raw/wpp2024
@@ -63,7 +65,7 @@ NeuralTFR has the lowest point errors in this diagnostic sample. ABM's pooled MA
 
 Completed WPP pilot and artifact (main, 29 December 2026): https://github.com/ovodilen/FertilityForecastLab/actions/runs/52597692073
 
-Detailed results, scores by origin, country MAE and paired tests: [v0.2 representative-agent report](reports/pilot/v0.2-representative-agent-results.md). The earlier ABM v0.1 report is retained as a superseded audit baseline.
+Detailed results, scores by origin, country MAE and paired tests: [v0.2 representative-agent report](reports/pilot/v0.2-representative-agent-results.md). The earlier ABM v0.1 report is retained as a superseded audit baseline. See [the Russian HSE/WPP fertility-source sensitivity report](docs/russia-abm-source-sensitivity.md) for a controlled four-variant ABM comparison through 2036. It is a source-sensitivity experiment, not an accuracy ranking.
 
 ## Full-country historical backtest
 
