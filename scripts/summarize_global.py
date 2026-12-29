@@ -11,6 +11,54 @@ import pandas as pd
 from fertility_lab.metrics import interval_coverage, interval_score, mae, pinball_loss, rmse, smape
 
 
+EXPECTED_MODELS = {"ABM-reconstruction", "NeuralTFR", "BayesTFR"}
+EXPECTED_ORIGINS = {1995, 2000, 2006}
+
+
+def matched_forecasts(observed: pd.DataFrame, forecasts: pd.DataFrame) -> pd.DataFrame:
+    """Return observed forecast cells only when all required models/origins survive."""
+    required_observed = {"iso3", "year", "tfr"}
+    required_forecasts = {
+        "model", "iso3", "origin", "year", "median", "q025", "q10", "q90", "q975"
+    }
+    missing_observed = required_observed - set(observed.columns)
+    missing_forecasts = required_forecasts - set(forecasts.columns)
+    if missing_observed:
+        raise ValueError(f"observed panel lacks {sorted(missing_observed)}")
+    if missing_forecasts:
+        raise ValueError(f"forecast input lacks {sorted(missing_forecasts)}")
+
+    actual_models = set(forecasts["model"].dropna().unique())
+    if actual_models != EXPECTED_MODELS:
+        raise ValueError(
+            f"global backtest requires exactly {sorted(EXPECTED_MODELS)}; "
+            f"found {sorted(actual_models)}"
+        )
+    for model in sorted(EXPECTED_MODELS):
+        origins = set(forecasts.loc[forecasts["model"] == model, "origin"].astype(int))
+        if origins != EXPECTED_ORIGINS:
+            raise ValueError(
+                f"{model} must have origins {sorted(EXPECTED_ORIGINS)}; "
+                f"found {sorted(origins)}"
+            )
+
+    annual_observed = (
+        observed.dropna(subset=["tfr"])
+        .groupby(["iso3", "year"], as_index=False)["tfr"].median()
+    )
+    merged = forecasts.merge(
+        annual_observed, on=["iso3", "year"], how="inner", validate="many_to_one"
+    )
+    matched_models = set(merged["model"].unique())
+    if matched_models != EXPECTED_MODELS:
+        counts = merged.groupby("model").size().to_dict()
+        raise ValueError(
+            "observed outcomes did not match every required model; "
+            f"matched rows by model={counts}"
+        )
+    return merged
+
+
 def pooled_metrics(group: pd.DataFrame) -> dict:
     y = group['tfr'].to_numpy(dtype=float)
     median = group['median'].to_numpy(dtype=float)
@@ -63,8 +111,6 @@ def main() -> None:
     args = parser.parse_args()
 
     observed = pd.read_csv(args.observed, usecols=['iso3', 'year', 'tfr'])
-    observed = (observed.dropna(subset=['tfr'])
-                .groupby(['iso3', 'year'], as_index=False)['tfr'].median())
     forecasts = pd.read_csv(args.forecasts)
     scores_by_origin = pd.read_csv(args.scores_by_origin)
     scores_available = pd.read_csv(args.scores_available)
@@ -72,16 +118,13 @@ def main() -> None:
     abm = pd.read_csv(args.abm)
     wpp = pd.read_csv(args.wpp_panel, usecols=['iso3', 'year', 'age'])
 
-    required = {'model', 'iso3', 'origin', 'year', 'median', 'q025', 'q10', 'q90', 'q975'}
-    missing = required - set(forecasts.columns)
-    if missing:
-        raise ValueError(f'forecast input lacks {sorted(missing)}')
-    merged = forecasts.merge(observed, on=['iso3', 'year'], how='inner', validate='many_to_one')
+    merged = matched_forecasts(observed, forecasts)
     model_cells = {
-        model: set(map(tuple, frame[['iso3', 'origin', 'year']].itertuples(index=False, name=None)))
-        for model, frame in merged.groupby('model')
+        model: set(map(tuple, merged.loc[merged["model"] == model,
+                                         ["iso3", "origin", "year"]].itertuples(index=False, name=None)))
+        for model in EXPECTED_MODELS
     }
-    common = set.intersection(*model_cells.values()) if model_cells else set()
+    common = set.intersection(*(model_cells[model] for model in sorted(EXPECTED_MODELS)))
     if not common:
         raise ValueError('the three models have no common observed country-origin-year cells')
     keys = ['iso3', 'origin', 'year']
