@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: russia-rfd-source-intake-\${{ github.ref }}
+  group: russia-rfd-source-intake-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
