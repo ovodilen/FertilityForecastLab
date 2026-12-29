@@ -29,6 +29,11 @@ GBD_NAME_OVERRIDES = {
     528: "Netherlands",
     826: "United Kingdom",
     850: "United States Virgin Islands",
+    144: "Sri Lanka",
+    275: "Palestine",
+    408: "Democratic People's Republic of Korea",
+    729: "Sudan",
+    834: "United Republic of Tanzania",
 }
 
 REQUIRED = {
