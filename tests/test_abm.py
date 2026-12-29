@@ -1,8 +1,8 @@
 import numpy as np
 import pandas as pd
 
-from fertility_lab.abm import (ABMConfig, make_initial_agents, simulate_replicate, forecast_country,
-                               scale_asfr_to_observed_tfr)
+from fertility_lab.abm import (ABMConfig, calibrate_asfr_to_observed_tfr, make_initial_agents,
+                               simulate_replicate, forecast_country, scale_asfr_to_observed_tfr)
 
 
 def synthetic_inputs():
@@ -75,3 +75,12 @@ def test_agent_level_sampling_produces_between_replicate_uncertainty():
     assert (result["median"] <= result.q90).all()
     assert (result.q90 <= result.q975).all()
     assert (result.q975 - result.q025).max() > 0
+
+
+
+def test_missing_empirical_tfr_keeps_original_wpp_asfr_schedule():
+    hist, _, _ = synthetic_inputs()
+    observed = pd.DataFrame(columns=["year", "tfr"])
+    result, source = calibrate_asfr_to_observed_tfr(hist, observed, origin=2023)
+    assert source == "wpp_asfr_fallback"
+    pd.testing.assert_frame_equal(result.reset_index(drop=True), hist.reset_index(drop=True))

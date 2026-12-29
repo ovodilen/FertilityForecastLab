@@ -1,0 +1,122 @@
+name: abm-global-scenario
+
+on:
+  push:
+    paths:
+      - '.github/workflows/abm-global-scenario.yml'
+      - 'src/fertility_lab/**'
+      - 'configs/**'
+      - 'pyproject.toml'
+      - 'scripts/download_wpp.py'
+      - 'scripts/prepare_wpp.py'
+      - 'scripts/prepare_empirical_tfr.py'
+      - 'scripts/import_neuraltfr.py'
+      - 'scripts/run_abm_scenarios.py'
+      - 'scripts/summarize_abm_global_scenario.py'
+      - 'scripts/write_run_manifest.py'
+  workflow_dispatch:
+
+concurrency:
+  group: fertility-abm-global-scenario-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  all-wpp-areas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout FertilityForecastLab
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install project
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Checkout pinned NeuralTFR direct forecast and empirical data
+        uses: actions/checkout@v4
+        with:
+          repository: FaMori/NeuralTFR
+          ref: 376fb7611a368f9e79d739a36612981cc35e77d7
+          path: external/NeuralTFR
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            data/empirical_tfr.csv
+            results/neuraltfr/forecast_predictions.parquet
+          sparse-checkout-cone-mode: false
+
+      - name: Download official WPP2024 age-specific inputs and Togo update
+        run: python scripts/download_wpp.py --out data/raw/wpp2024
+
+      - name: Build WPP2024 single-age panel
+        run: |
+          python scripts/prepare_wpp.py \
+            --input data/raw/wpp2024 \
+            --out data/processed/wpp2024_fertility_age.csv.gz
+
+      - name: Build empirical observed TFR panel
+        run: |
+          python scripts/prepare_empirical_tfr.py \
+            --input external/NeuralTFR/data/empirical_tfr.csv \
+            --wpp data/processed/wpp2024_fertility_age.csv.gz \
+            --raw-out data/processed/empirical_tfr_raw.csv \
+            --out data/processed/empirical_tfr.csv
+
+      - name: Import published NeuralTFR direct forecast (2024–2038 only)
+        run: |
+          python scripts/import_neuraltfr.py \
+            --predictions external/NeuralTFR/results/neuraltfr/forecast_predictions.parquet \
+            --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
+            --out forecasts/longrun/neuraltfr_2023.csv
+
+      - name: Run ABM for all 237 WPP areas through 2100
+        run: |
+          python scripts/run_abm_scenarios.py \
+            --panel data/processed/wpp2024_fertility_age.csv.gz \
+            --observed data/processed/empirical_tfr.csv \
+            --expected-country-count 237 \
+            --origin 2023 \
+            --horizon 77 \
+            --replicates 20 \
+            --agents-per-age 32 \
+            --mortality-mode wpp-medium \
+            --out forecasts/longrun/abm_2023.csv
+
+      - name: Write input manifest and full-world coverage report
+        run: |
+          python scripts/write_run_manifest.py \
+            --inputs \
+              data/processed/wpp2024_fertility_age.csv.gz \
+              data/processed/empirical_tfr.csv \
+              external/NeuralTFR/data/empirical_tfr.csv \
+              external/NeuralTFR/results/neuraltfr/forecast_predictions.parquet \
+              forecasts/longrun/abm_2023.csv \
+              forecasts/longrun/neuraltfr_2023.csv \
+            --out reports/abm-global-scenario/run_manifest.json
+          python scripts/summarize_abm_global_scenario.py \
+            --abm forecasts/longrun/abm_2023.csv \
+            --neural forecasts/longrun/neuraltfr_2023.csv \
+            --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
+            --out-dir reports/abm-global-scenario
+          cat reports/abm-global-scenario/README.md
+
+      - name: Upload full-world ABM scenario and direct NeuralTFR reference
+        uses: actions/upload-artifact@v4
+        with:
+          name: fertilityforecastlab-abm-global-scenario
+          path: |
+            data/processed/*.csv
+            data/processed/*.csv.gz
+            data/raw/wpp2024/wpp_manifest_retrieval.json
+            forecasts/longrun/*.csv
+            reports/abm-global-scenario/**
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 30

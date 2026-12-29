@@ -103,6 +103,15 @@ def main() -> None:
     common_countries = sorted(common_frame.iso3.unique())
     abm_countries = sorted(abm.iso3.unique())
     skipped = sorted(set(wpp.iso3.dropna().unique()) - set(abm_countries))
+    if "tfr_calibration_source" not in abm.columns:
+        raise ValueError("ABM forecasts must record tfr_calibration_source")
+    sources_by_area = abm.groupby("iso3")["tfr_calibration_source"].agg(lambda values: set(values))
+    fallback_areas = sorted(
+        area for area, sources in sources_by_area.items() if "wpp_asfr_fallback" in sources
+    )
+    empirical_areas = sorted(
+        area for area, sources in sources_by_area.items() if "empirical_tfr" in sources
+    )
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     pooled.to_csv(args.out_dir / 'pooled_common_cohort.csv', index=False)
@@ -118,7 +127,7 @@ def main() -> None:
         '',
         f'- Forecast origins: {", ".join(map(str, sorted(common_frame.origin.unique())))}.',
         '- Forecast horizon: 15 years at each origin.',
-        f'- ABM runs: {len(abm_countries)} ISO3 areas with input coverage, {args.replicates} independent replicates, {args.agents_per_age} representatives per age.',
+        f'- ABM runs: {len(abm_countries)} WPP ISO3 areas, {args.replicates} independent replicates, {args.agents_per_age} representatives per age.',
         f'- Common observed evaluation cohort: {len(common_countries)} countries, {len(common)} country-origin-year cells.',
         '- Only observed empirical TFR outcomes are scored; model comparisons use identical cells.',
         '- NeuralTFR and BayesTFR are recorded upstream forecasts, not fresh re-estimations in this workflow.',
@@ -149,8 +158,9 @@ def main() -> None:
         '',
         '## ABM coverage and omitted uncertainty',
         '',
-        f'- Countries with usable ABM input: {len(abm_countries)}.',
-        f'- WPP territories without usable ABM forecasts: {len(skipped)}.',
+        f'- WPP territories with ABM forecasts: {len(abm_countries)}; omitted: {len(skipped)}.',
+        f'- Territories calibrated to observed empirical TFR: {len(empirical_areas)}.',
+        f'- Territories using uncalibrated WPP-ASFR fallback: {len(fallback_areas)} ({", ".join(fallback_areas) or "none"}).',
         '- ABM intervals quantify stochastic representative-agent events conditional on fixed latent priors and model structure.',
         '- Behavioural coefficient, data-vintage, migration and structural uncertainty are not yet integrated.',
         '- The ABM omits male/couple matching, detailed kinship networks and international migration.',

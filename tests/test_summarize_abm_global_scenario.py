@@ -1,0 +1,42 @@
+import importlib.util
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts" / "summarize_abm_global_scenario.py"
+
+
+def load_module():
+    spec = importlib.util.spec_from_file_location("summarize_abm_global_scenario", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_global_scenario_report_covers_all_wpp_areas_and_discloses_fallback():
+    module = load_module()
+    abm = pd.DataFrame({
+        "iso3": ["RUS", "RUS", "ESH", "ESH"],
+        "year": [2024, 2025, 2024, 2025],
+        "tfr_calibration_source": [
+            "empirical_tfr", "empirical_tfr", "wpp_asfr_fallback", "wpp_asfr_fallback",
+        ],
+    })
+    neural = pd.DataFrame({"iso3": ["RUS"], "year": [2024]})
+    report, coverage = module.build_report(abm, neural, {"RUS", "ESH"})
+    assert "ABM forecasts: 2 territories" in report
+    assert "WPP-ASFR fallback territories without observed empirical TFR: 1 (ESH)" in report
+    assert "ABM/NeuralTFR common territory cohort: 1" in report
+    assert coverage.territories.tolist() == [2, 1]
+
+
+def test_global_scenario_report_rejects_missing_wpp_territories():
+    module = load_module()
+    abm = pd.DataFrame({
+        "iso3": ["RUS"], "year": [2024], "tfr_calibration_source": ["empirical_tfr"],
+    })
+    neural = pd.DataFrame({"iso3": ["RUS"], "year": [2024]})
+    with pytest.raises(ValueError, match="must cover every WPP area"):
+        module.build_report(abm, neural, {"RUS", "ESH"})

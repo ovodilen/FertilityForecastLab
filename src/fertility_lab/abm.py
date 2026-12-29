@@ -226,6 +226,20 @@ def scale_asfr_to_observed_tfr(
     fertility["asfr_per_woman_year"] *= fertility["year"].map(scale).fillna(1.0)
     return fertility
 
+
+def calibrate_asfr_to_observed_tfr(
+    fertility_history: pd.DataFrame, observed_tfr: pd.DataFrame, origin: int
+) -> tuple[pd.DataFrame, str]:
+    """Use empirical TFR where present; otherwise preserve the original WPP ASFR."""
+    observed = observed_tfr[
+        (observed_tfr["year"] <= origin)
+        & (pd.to_numeric(observed_tfr["tfr"], errors="coerce") > 0)
+    ]
+    if observed.empty:
+        return fertility_history[fertility_history["year"] <= origin].copy(), "wpp_asfr_fallback"
+    return scale_asfr_to_observed_tfr(fertility_history, observed, origin), "empirical_tfr"
+
+
 def _trend_by_age(history: pd.DataFrame, origin: int, config: ABMConfig) -> tuple[dict[int, float], dict[int, float]]:
     rates, slopes = {}, {}
     lower = origin - config.trend_window_years + 1

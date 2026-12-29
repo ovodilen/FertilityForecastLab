@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the 2023–2100 ABM medium-mortality scenario for selected countries."""
+"""Run the 2023–2100 ABM medium-mortality scenario for all WPP territories."""
 from __future__ import annotations
 
 import argparse
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from fertility_lab.abm import ABMConfig, forecast_country, scale_asfr_to_observed_tfr
+from fertility_lab.abm import ABMConfig, calibrate_asfr_to_observed_tfr, forecast_country
 
 
 def load_config(path: Path, agents_per_age: int, seed: int) -> ABMConfig:
@@ -28,7 +28,7 @@ def load_config(path: Path, agents_per_age: int, seed: int) -> ABMConfig:
 def run_scenarios(
     panel: pd.DataFrame,
     observed: pd.DataFrame,
-    countries: list[str],
+    countries: list[str] | None,
     origin: int,
     horizon: int,
     replicates: int,
@@ -37,20 +37,29 @@ def run_scenarios(
     config_path: Path,
 ) -> pd.DataFrame:
     config = load_config(config_path, agents_per_age, seed)
+    country_groups = {code: group for code, group in panel.groupby("iso3", sort=True)}
+    observed_groups = {code: group for code, group in observed.groupby("iso3", sort=True)}
+    codes = countries or sorted(country_groups)
+    missing_codes = sorted(set(codes) - set(country_groups))
+    if missing_codes:
+        raise ValueError(f"WPP panel lacks requested ISO3 areas: {', '.join(missing_codes)}")
+
     outputs = []
-    for code in countries:
-        country = panel[panel.iso3 == code].copy()
+    for code in codes:
+        country = country_groups[code]
         historical = country[country.year <= origin]
         population = country[country.year == origin][["age", "female_exposure_thousands"]]
         mortality = country[country.year == origin][["age", "female_qx"]].dropna()
         future_mortality = country[country.year > origin][["year", "age", "female_qx"]].dropna()
         fertility = historical[["year", "age", "asfr_per_woman_year"]]
-        observed_country = observed[observed.iso3 == code]
         if population.empty or mortality.empty or future_mortality.empty:
             raise ValueError(f"{code}: WPP exposure/mortality data are incomplete at origin {origin}")
-        if observed_country[observed_country.year <= origin].empty:
-            raise ValueError(f"{code}: no empirical TFR observations through {origin}")
-        fertility = scale_asfr_to_observed_tfr(fertility, observed_country, origin)
+        if fertility["asfr_per_woman_year"].notna().sum() == 0:
+            raise ValueError(f"{code}: WPP ASFR history is unavailable through {origin}")
+        observed_country = observed_groups.get(code, observed.iloc[0:0])
+        fertility, calibration_source = calibrate_asfr_to_observed_tfr(
+            fertility, observed_country, origin
+        )
         loc_id = int(country.loc_id.dropna().iloc[0])
         result = forecast_country(
             fertility_history=fertility,
@@ -64,8 +73,12 @@ def run_scenarios(
             loc_id=loc_id,
             mortality_projection=future_mortality,
         )
+        result["tfr_calibration_source"] = calibration_source
         outputs.append(result)
-        print(f"{code}: {len(result)} years, {replicates} replicates, {agents_per_age} agents per age")
+        print(
+            f"{code}: {len(result)} years, {replicates} replicates, "
+            f"{agents_per_age} agents per age, calibration={calibration_source}"
+        )
     if not outputs:
         raise ValueError("No country scenarios were run")
     return pd.concat(outputs, ignore_index=True)
@@ -75,7 +88,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--panel", type=Path, default=Path("data/processed/wpp2024_fertility_age.csv.gz"))
     parser.add_argument("--observed", type=Path, default=Path("data/processed/empirical_tfr.csv"))
-    parser.add_argument("--countries", nargs="+", default=["RUS", "CHN", "USA", "IND", "NGA"])
+    parser.add_argument("--countries", nargs="+", default=None,
+                        help="ISO3 codes; default is every mapped WPP territory")
+    parser.add_argument("--expected-country-count", type=int, default=None,
+                        help="fail unless the WPP panel contains this many selected areas")
     parser.add_argument("--origin", type=int, default=2023)
     parser.add_argument("--horizon", type=int, default=77)
     parser.add_argument("--replicates", type=int, default=20)
@@ -89,13 +105,26 @@ def main() -> None:
 
     panel = pd.read_csv(args.panel, low_memory=False)
     observed = pd.read_csv(args.observed, usecols=["iso3", "year", "tfr"])
+    panel_codes = sorted(panel.iso3.dropna().unique())
+    countries = args.countries or panel_codes
+    if args.expected_country_count is not None and len(countries) != args.expected_country_count:
+        raise SystemExit(
+            f"Expected {args.expected_country_count} selected WPP areas, found {len(countries)}"
+        )
     result = run_scenarios(
-        panel, observed, args.countries, args.origin, args.horizon,
+        panel, observed, countries, args.origin, args.horizon,
         args.replicates, args.agents_per_age, args.seed, args.config,
     )
+    if set(result.iso3.unique()) != set(countries):
+        missing = sorted(set(countries) - set(result.iso3.unique()))
+        raise RuntimeError(f"ABM scenario omitted selected WPP areas: {missing}")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     result.to_csv(args.out, index=False)
-    print(f"Wrote {len(result):,} country-year scenarios to {args.out}")
+    fallback = sorted(result.loc[result.tfr_calibration_source == "wpp_asfr_fallback", "iso3"].unique())
+    print(
+        f"Wrote {len(result):,} forecast rows for {result.iso3.nunique():,} WPP areas; "
+        f"WPP-ASFR fallback areas: {len(fallback)} ({', '.join(fallback) or 'none'})"
+    )
 
 
 if __name__ == "__main__":

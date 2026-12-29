@@ -1,28 +1,8 @@
 name: longrun-scenario
 
 on:
-  push:
-    paths:
-      - '.github/workflows/longrun-scenario.yml'
-      - 'src/fertility_lab/**'
-      - 'R/**'
-      - 'configs/**'
-      - 'pyproject.toml'
-      - 'scripts/download_wpp.py'
-      - 'scripts/prepare_wpp.py'
-      - 'scripts/prepare_empirical_tfr.py'
-      - 'scripts/build_bayestfr_input.py'
-      - 'scripts/import_neuraltfr.py'
-      - 'scripts/import_bayestfr.py'
-      - 'scripts/run_abm_scenarios.py'
-      - 'scripts/combine_forecasts.py'
-      - 'scripts/summarize_longrun.py'
-      - 'scripts/write_run_manifest.py'
   workflow_dispatch:
 
-concurrency:
-  group: fertility-longrun-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   project-to-2100:
     runs-on: ubuntu-latest
@@ -141,7 +121,7 @@ jobs:
           python scripts/run_abm_scenarios.py \
             --panel data/processed/wpp2024_fertility_age.csv.gz \
             --observed data/processed/empirical_tfr.csv \
-            --countries RUS CHN USA IND NGA \
+            --expected-country-count 237 \
             --origin 2023 \
             --horizon 77 \
             --replicates 20 \
@@ -175,6 +155,7 @@ jobs:
             --observed data/processed/empirical_tfr.csv \
             --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
             --bayes-dir results/longrun/bayestfr \
+            --abm-forecast forecasts/longrun/abm_2023.csv \
             --abm-replicates 20 \
             --agents-per-age 32 \
             --out-dir reports/longrun

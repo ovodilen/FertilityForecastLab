@@ -44,12 +44,13 @@ An optional recursive NeuralTFR extension could be a separate sensitivity analys
 
 ## Agent-based model
 
-The ABM starts with weighted representative female agents at 2023. It uses:
+The ABM starts with weighted representative female agents at 2023 and runs for every one of the 237 ISO3 areas mapped in the pinned WPP2024 panel. It uses:
 
 - 20 independent stochastic replicates;
 - 32 representative agents per single age (a compute-budget setting, not a population count);
 - the 2023 WPP female exposure and mortality schedule;
-- empirical-TFR harmonization through 2023;
+- empirical-TFR harmonization through 2023 for the 230 territories with observed empirical TFR;
+- unchanged WPP age-specific ASFR as an explicit fallback for ESH, FLK, LKA, PSE, SDN, VAT and WLF, which have no observed empirical TFR in the pinned source file;
 - WPP2024 Medium female age-specific qx from 2024 onward;
 - a damped historical age-specific fertility trend;
 - agent-level birth and survival events, with each agent carrying an explicit expansion weight.
@@ -68,7 +69,7 @@ The workflow creates:
 - WPP and empirical input hashes;
 - BayesTFR phase diagnostics, version and R session details.
 
-At 2038, compare the three methods only on their common country cohort. At 2050, 2075 and 2100, compare ABM and BayesTFR scenarios only. The NeuralTFR column is intentionally absent after 2038; do not extend it silently.
+The ABM produces trajectories for all 237 WPP areas. At 2038, compare methods only on their common country cohort and available direct forecast rows. At 2050, 2075 and 2100, compare ABM and BayesTFR scenarios only. The NeuralTFR column is intentionally absent after 2038; do not extend it silently. The seven WPP-ASFR fallback trajectories must be identified separately and must not be described as empirically calibrated.
 
 ## Interpretation
 

@@ -87,11 +87,12 @@ jobs:
           python scripts/import_bayestfr.py \
             --summary-dir external/NeuralTFR/results/bayestfr \
             --origins 1995 2000 2006 \
+            --expected-country-count 237 \
             --horizon 15 \
             --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
             --out forecasts/bayestfr_global.csv
 
-      - name: Run ABM v0.2 for all WPP territories with empirical history
+      - name: Run ABM v0.2 for all 237 WPP territories
         run: |
           python scripts/run_abm_backtest.py \
             --panel data/processed/wpp2024_fertility_age.csv.gz \

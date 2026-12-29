@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from fertility_lab.abm import ABMConfig, forecast_country, scale_asfr_to_observed_tfr
+from fertility_lab.abm import ABMConfig, calibrate_asfr_to_observed_tfr, forecast_country
 
 
 def main() -> None:
@@ -16,6 +16,8 @@ def main() -> None:
     parser.add_argument("--panel", type=Path, default=Path("data/processed/wpp2024_fertility_age.csv.gz"))
     parser.add_argument("--origins", type=int, nargs="+", default=[1995, 2000, 2006])
     parser.add_argument("--countries", nargs="+", default=None, help="ISO3 codes; default is all mapped countries")
+    parser.add_argument("--expected-country-count", type=int, default=None,
+                        help="fail unless the selected WPP cohort has exactly this many areas")
     parser.add_argument("--observed", type=Path, default=Path("data/processed/empirical_tfr.csv"),
                         help="empirical panel used to calibrate the WPP age schedule")
     parser.add_argument("--horizon", type=int, default=15)
@@ -37,40 +39,57 @@ def main() -> None:
         raw_config[key] = tuple(raw_config[key])
     allowed = ABMConfig.__dataclass_fields__
     config = ABMConfig(**{key: value for key, value in raw_config.items() if key in allowed})
-    # Partition once. Re-filtering the full 3.6M-row WPP panel for every
-    # (origin, country) pair dominates the full-world backtest runtime.
+
+    # Partition once. Re-filtering the full WPP panel for every country-origin
+    # pair dominates the full-world backtest runtime.
     country_groups = {code: group for code, group in panel.groupby("iso3", sort=True)}
     observed_groups = {code: group for code, group in observed.groupby("iso3", sort=True)}
     codes = args.countries or sorted(country_groups)
+    if args.expected_country_count is not None and len(codes) != args.expected_country_count:
+        raise SystemExit(
+            f"Expected {args.expected_country_count} WPP areas, found {len(codes)}"
+        )
+    missing_codes = sorted(set(codes) - set(country_groups))
+    if missing_codes:
+        raise SystemExit(f"WPP panel is missing requested ISO3 areas: {', '.join(missing_codes)}")
+
     frames = []
     for origin in args.origins:
         for code in codes:
-            country = country_groups.get(code)
-            if country is None:
-                continue
+            country = country_groups[code]
             history = country[country.year <= origin]
             at_origin = country[country.year == origin]
             population = at_origin[["age", "female_exposure_thousands"]]
             mortality = at_origin[["age", "female_qx"]].dropna()
             fertility = history[["year", "age", "asfr_per_woman_year"]]
-            country_observed = observed_groups.get(code, observed.iloc[0:0])
             if population.empty or mortality.empty or fertility["asfr_per_woman_year"].notna().sum() == 0:
-                continue
-            if country_observed[country_observed.year <= origin].empty:
-                print(f"skip {code} origin={origin}: no empirical TFR through origin")
-                continue
-            fertility = scale_asfr_to_observed_tfr(fertility, country_observed, origin)
+                raise ValueError(f"{code} origin={origin}: incomplete WPP exposure, mortality or ASFR data")
+            country_observed = observed_groups.get(code, observed.iloc[0:0])
+            fertility, calibration_source = calibrate_asfr_to_observed_tfr(
+                fertility, country_observed, origin
+            )
             loc_id = int(country.loc_id.dropna().iloc[0])
-            forecast = forecast_country(fertility, population, mortality, origin, args.horizon,
-                                        args.replicates, config, code, loc_id)
+            forecast = forecast_country(
+                fertility, population, mortality, origin, args.horizon,
+                args.replicates, config, code, loc_id
+            )
+            forecast["tfr_calibration_source"] = calibration_source
             frames.append(forecast)
-            print(f"{code} origin={origin}: {len(forecast)} years")
-    if not frames:
-        raise SystemExit("No country-origin pairs had sufficient WPP exposure, mortality and ASFR data")
+            print(f"{code} origin={origin}: {len(forecast)} years; calibration={calibration_source}")
+
     result = pd.concat(frames, ignore_index=True)
+    for origin in args.origins:
+        produced = set(result.loc[result.origin == origin, "iso3"])
+        if produced != set(codes):
+            missing = sorted(set(codes) - produced)
+            raise RuntimeError(f"ABM omitted selected areas at origin {origin}: {missing}")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     result.to_csv(args.out, index=False)
-    print(f"Wrote {len(result):,} rows to {args.out}")
+    fallback = sorted(result.loc[result.tfr_calibration_source == "wpp_asfr_fallback", "iso3"].unique())
+    print(
+        f"Wrote {len(result):,} rows for {result.iso3.nunique():,} WPP areas; "
+        f"WPP-ASFR fallback areas: {len(fallback)} ({', '.join(fallback) or 'none'})"
+    )
 
 
 if __name__ == "__main__":
