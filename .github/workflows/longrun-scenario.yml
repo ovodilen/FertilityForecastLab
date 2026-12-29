@@ -1,6 +1,13 @@
 name: longrun-scenario
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/longrun-scenario.yml"
+      - "scripts/import_ihme_gbd.py"
+      - "scripts/combine_forecasts.py"
+      - "scripts/summarize_longrun.py"
   workflow_dispatch:
 
 jobs:
