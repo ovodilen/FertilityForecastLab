@@ -24,7 +24,8 @@
   "limitations": [
     "Single-year maternal-age values for 1956-1958 interpolated from five-year age groups using a quadratic spline.",
     "Birth-order rates for 1999-2010 proportionally imputed where registration data were incomplete.",
-    "For the ABM primary fertility schedule, use all-birth ASFR rather than birth-order splits."
+    "For the ABM primary fertility schedule, use all-birth ASFR rather than birth-order splits.",
+    "The youngest ASFR field (BraOAT15 / age_15) is the combined age group 15 and younger; ages 16-49 are single-year groups."
   ],
   "workbooks": {
     "period_asfr_by_age_1946_2023.xlsx": "https://demogr.hse.ru/mirror/pubs/share/1124955086",
@@ -32,5 +33,15 @@
     "period_mean_age_1946_2023.xlsx": "https://demogr.hse.ru/mirror/pubs/share/1124955141"
   },
   "data_paper": "https://doi.org/10.3897/popecon.8.e135073",
-  "data_paper_citation": "Churilova, E. V., Andreev, E. M., Chertenkov, K. O., Kishenin, P. A., Rodina, O. A., & Sokolova, V. V. (2024). Russian Fertility Database. Population and Economics, 8(4), 138-149."
+  "data_paper_citation": "Churilova, E. V., Andreev, E. M., Chertenkov, K. O., Kishenin, P. A., Rodina, O. A., & Sokolova, V. V. (2024). Russian Fertility Database. Population and Economics, 8(4), 138-149.",
+  "normalized_files": {
+    "data/processed/russia_hse_rfd_asfr.csv.xz": {
+      "sha256": "8717e1fb5a26b7afd0b2ff406529132813b9f39566e85b901da87d3233772de5",
+      "description": "All-birth ASFR by maternal age 15-49, births per woman-year."
+    },
+    "data/processed/russia_hse_rfd_period.csv.xz": {
+      "sha256": "b69f3b4b92bbd9516df2e0eb44ab17879b4cda7eab64303402a251cf07d2e4c6",
+      "description": "Period TFR by birth order and mean age at birth."
+    }
+  }
 }
