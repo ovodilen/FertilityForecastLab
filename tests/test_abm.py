@@ -1,8 +1,9 @@
 import numpy as np
 import pandas as pd
 
-from fertility_lab.abm import (ABMConfig, calibrate_asfr_to_observed_tfr, make_initial_agents,
-                               simulate_replicate, forecast_country, scale_asfr_to_observed_tfr)
+from fertility_lab.abm import (ABMConfig, _replicate_seed, calibrate_asfr_to_observed_tfr,
+                               make_initial_agents, simulate_replicate, forecast_country,
+                               scale_asfr_to_observed_tfr)
 
 
 def synthetic_inputs():
@@ -16,6 +17,15 @@ def synthetic_inputs():
     pop = pd.DataFrame({"age": np.arange(101), "female_exposure_thousands": np.full(101, 2.0)})
     mortality = pd.DataFrame({"age": np.arange(101), "female_qx": np.full(101, 0.005)})
     return hist, pop, mortality
+
+
+def test_replicate_seed_is_stable_and_separate_by_country_origin_and_replicate():
+    first = _replicate_seed(1234, "RUS", 2006, 0)
+    assert first == _replicate_seed(1234, "rus", 2006, 0)
+    assert first != _replicate_seed(1234, "USA", 2006, 0)
+    assert first != _replicate_seed(1234, "RUS", 2000, 0)
+    assert first != _replicate_seed(1234, "RUS", 2006, 1)
+    assert first != _replicate_seed(4321, "RUS", 2006, 0)
 
 
 def test_initial_agent_weights_match_population_exposure():
