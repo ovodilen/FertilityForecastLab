@@ -28,3 +28,65 @@ def test_pooled_metrics_supports_common_global_cohort():
     assert result['RMSE'] == pytest.approx(.1)
     assert result['coverage_80'] == 1.0
     assert result['coverage_95'] == 1.0
+
+
+def _global_forecasts():
+    rows = []
+    for model in ("ABM-reconstruction", "NeuralTFR", "BayesTFR"):
+        for origin in (1995, 2000, 2006):
+            rows.append({
+                "model": model, "iso3": "RUS", "origin": origin,
+                "year": origin + 1, "median": 1.4,
+                "q025": 1.2, "q10": 1.3, "q90": 1.5, "q975": 1.6,
+            })
+    return pd.DataFrame(rows)
+
+
+def test_global_cohort_requires_all_three_models_and_all_origins():
+    module = load_module()
+    forecasts = _global_forecasts()
+    observed = pd.DataFrame({
+        "iso3": ["RUS"] * 3, "year": [1996, 2001, 2007], "tfr": [1.4, 1.3, 1.2],
+    })
+
+    matched = module.matched_forecasts(observed, forecasts)
+
+    assert set(matched.model) == {"ABM-reconstruction", "NeuralTFR", "BayesTFR"}
+    assert set(matched.origin) == {1995, 2000, 2006}
+    assert len(matched) == 9
+
+
+def test_global_cohort_rejects_missing_model_even_if_other_models_match():
+    module = load_module()
+    forecasts = _global_forecasts()
+    forecasts = forecasts.loc[forecasts.model != "BayesTFR"]
+    observed = pd.DataFrame({
+        "iso3": ["RUS"] * 3, "year": [1996, 2001, 2007], "tfr": [1.4, 1.3, 1.2],
+    })
+
+    with pytest.raises(ValueError, match="requires exactly"):
+        module.matched_forecasts(observed, forecasts)
+
+
+def test_global_cohort_rejects_model_with_no_observed_matches():
+    module = load_module()
+    forecasts = _global_forecasts()
+    forecasts.loc[forecasts.model == "BayesTFR", "year"] += 100
+    observed = pd.DataFrame({
+        "iso3": ["RUS"] * 3, "year": [1996, 2001, 2007], "tfr": [1.4, 1.3, 1.2],
+    })
+
+    with pytest.raises(ValueError, match="did not match every required model"):
+        module.matched_forecasts(observed, forecasts)
+
+
+def test_global_cohort_requires_each_model_at_every_historical_origin():
+    module = load_module()
+    forecasts = _global_forecasts()
+    forecasts = forecasts.loc[~((forecasts.model == "NeuralTFR") & (forecasts.origin == 2006))]
+    observed = pd.DataFrame({
+        "iso3": ["RUS"] * 3, "year": [1996, 2001, 2007], "tfr": [1.4, 1.3, 1.2],
+    })
+
+    with pytest.raises(ValueError, match="must have origins"):
+        module.matched_forecasts(observed, forecasts)
