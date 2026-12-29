@@ -9,11 +9,11 @@
 - ABM fertility age schedules are harmonized to observed empirical TFR through each forecast origin; historical backtests exclude future observed TFR values.
 - NeuralTFR and BayesTFR recorded forecast importers, common-cohort evaluation, pooled and origin-specific scores, country-level errors and country-paired bootstrap/Holm comparisons.
 - Full-country report generator and workflow are implemented; WPP frames are now partitioned once by ISO3 to avoid repeated scans of the 3.6-million-row panel.
-- **24 Python tests passed** on the optimized code: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52403568270
+- **51 Python tests passed** on `main` commit `891d31c`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52597692096
 
 ## Historical ABM v0.2 pilot — complete
 
-Run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52402605980
+Run on `main` commit `891d31c`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52597692073
 
 The data artifact contains WPP/empirical inputs, model forecasts, run hashes and the generated report. The evaluation uses 225 identical country-origin-year observations over five countries (CHN, IND, NGA, RUS, USA), 15-year forecast horizon, origins 1995/2000/2006.
 
@@ -29,17 +29,17 @@ The v0.1 aggregate-population ABM results are superseded and retained only as an
 
 ## Full-country historical backtest — in progress
 
-Current workflow: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52403568404
+Current workflow on `main` commit `891d31c`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52597692239
 
-The run has checked out pinned NeuralTFR inputs and built the official WPP2024 single-age panel and empirical TFR input. It has imported the recorded NeuralTFR/BayesTFR forecasts and is running ABM v0.2 for all WPP territories with sufficient observed history. The ABM runner now partitions the WPP and observed panels by ISO3 once instead of repeatedly scanning the full 3.6-million-row table. No global performance scores are available yet.
+The run has checked out pinned NeuralTFR inputs, built the official WPP2024 single-age panel and empirical TFR input, and imported the recorded NeuralTFR/BayesTFR forecasts. The active step is ABM v0.2 for all 237 WPP territories. The ABM runner partitions the WPP and observed panels by ISO3 once instead of repeatedly scanning the full 3.6-million-row table. No global performance scores are available yet.
 
 ## Long-run 2023–2100 experiment — in progress
 
-Current workflow: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52402614000
+Current workflow on `main` commit `891d31c`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52597692183
 
-The long-run workflow has successfully prepared WPP single-age inputs, the empirical TFR panel and the BayesTFR annual input through 2023. It checked out the pinned WPP2024 R data package and installed the R/BayesTFR dependencies. The active step is the full BayesTFR posterior to 2100. **No completed posterior diagnostics or final 2100 scenario quantiles have been published yet.**
+The run has downloaded WPP2024 inputs and HSE RFD files and is building the WPP single-age panel. Later steps calculate the BayesTFR posterior through 2100, import the published NeuralTFR direct forecast through 2038 and the IHME GBD 2021 Reference forecast through 2100, run ABM with WPP2024 Medium future mortality, and combine the trajectories. **No completed posterior diagnostics or final 2100 scenario quantiles have been published yet.**
 
-Planned outputs are a full BayesTFR posterior through 2100 with Phase II/III diagnostics, a 20-replicate ABM run with WPP2024 Medium future mortality, and the recorded NeuralTFR direct forecast ending in 2038. The direct three-way comparison is limited to 2038; later years compare ABM and BayesTFR scenarios only.
+The separate all-territory ABM scenario (237 WPP areas through 2100) is running at https://github.com/ovodilen/FertilityForecastLab/actions/runs/52597692090. The four-way scenario comparison is for 2024–2038; from 2039–2100 the three directly available methods are ABM, BayesTFR and IHME GBD. NeuralTFR is not extrapolated beyond its published horizon.
 
 ## Not yet established
 

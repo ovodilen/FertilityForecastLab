@@ -21,13 +21,13 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
-GitHub Actions currently passes **24 Python tests**: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52403568270
+GitHub Actions currently passes **51 Python tests** on `main`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52597692096
 
 ## Real data and reproducibility
 
 The project downloads official WPP2024 single-age ASFR, female population exposure and female mortality data. Its pipeline streams selected columns, records SHA-256 hashes, and applies the UN **19 January 2026 Togo population-exposure update**; the UN says fertility and mortality rates were unchanged in that update. Official note: https://population.un.org/wpp/assets/Files/WPP2024_Release-Note-rev1.pdf
 
-The completed WPP panel contains 3,614,487 rows, 237 mapped territories, years 1950–2100 and ages 0–100. The observed empirical-TFR panel contains 15,907 observed country-years for 230 territories.
+The tracked processed data include the WPP2024 panel (3,614,487 rows, 237 mapped territories, years 1950–2100 and ages 0–100), the empirical-TFR panel (15,907 observed country-years for 230 territories), and HSE Russian Fertility Database period series (1946–2023). Source manifests and hashes are retained alongside the normalized data.
 
 ```bash
 python scripts/download_wpp.py --out data/raw/wpp2024
@@ -61,7 +61,7 @@ NeuralTFR has the lowest point errors in this diagnostic sample. ABM's pooled MA
 
 **IHME GBD 2021 is not included in this 1995/2000/2006 historical backtest.** Its published reference forecast has origin 2021; using its retrospective estimates for those earlier origins would introduce look-ahead bias. GBD is included separately in the long-run comparison from its published 2021 origin.
 
-Completed WPP pilot and artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52402605980
+Completed WPP pilot and artifact (main, 29 December 2026): https://github.com/ovodilen/FertilityForecastLab/actions/runs/52597692073
 
 Detailed results, scores by origin, country MAE and paired tests: [v0.2 representative-agent report](reports/pilot/v0.2-representative-agent-results.md). The earlier ABM v0.1 report is retained as a superseded audit baseline.
 
@@ -69,7 +69,7 @@ Detailed results, scores by origin, country MAE and paired tests: [v0.2 represen
 
 A separate benchmark now runs ABM v0.2 for all WPP territories with sufficient empirical history, at the same three 15-year forecast origins. NeuralTFR and BayesTFR use their pinned upstream recorded forecasts. Scores and statistical comparisons will use the identical common country-origin-year intersection.
 
-Current global run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52403568404. It is in the WPP input download stage; global forecast scores are not yet available.
+Current full-country run on `main`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52597692239. WPP inputs and the NeuralTFR/BayesTFR historical forecasts are prepared; ABM v0.2 is being run for all 237 WPP territories. Global forecast scores are not yet available.
 
 ## Long-run scenario: forecast years 2022–2100 (origins 2021 and 2023)
 
@@ -77,7 +77,7 @@ The long-run workflow compares four published/modelled paths: ABM and BayesTFR f
 
 The IHME source and country-year forecast rows remain in the pinned external checkout and ephemeral workflow files. IHME-derived public report content and artifacts are limited to aggregate comparisons under IHME's non-commercial use and attribution terms; the source file and country-year GBD forecast table are not redistributed. The same artifact may separately contain the other methods' own forecast outputs.
 
-The long-run workflow and aggregate report are reproducible from the pinned sources. See [the long-run scenario protocol](docs/long_run_scenario.md) and [the data-source/licensing notes](docs/data_sources.md).
+The current `main` long-run workflow is https://github.com/ovodilen/FertilityForecastLab/actions/runs/52597692183; the all-territory ABM scenario is tracked separately at https://github.com/ovodilen/FertilityForecastLab/actions/runs/52597692090. Both are still running, so final 2100 quantiles and the four-/three-method aggregate comparisons are not yet available. The long-run workflow and aggregate report are reproducible from the pinned sources. See [the long-run scenario protocol](docs/long_run_scenario.md) and [the data-source/licensing notes](docs/data_sources.md).
 
 ## Evaluation limits
 
