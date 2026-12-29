@@ -4,6 +4,8 @@
 **Workflow run:** [52599369534](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369534)  
 **Artifact:** [fertilityforecastlab-wpp2024-latest-backtest](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369534/artifacts/18182765267)
 
+**Benchmark code revision:** `b2aa50637ac84f5b66f063a51d1b5b0a1a239c63`.
+
 ## Scope and reproducibility
 
 This is a modern-vintage forecast evaluation with origin year 2023 and observed target years 2024–2025. It compares three directly aligned forecasts:
@@ -62,7 +64,7 @@ The 80% Winkler scores are 0.6995 (ABM), 0.6048 (NeuralTFR) and 0.8682 (BayesTFR
 
 The primary analysis is consequently a 69-country subset, not a global score over all 237 WPP territories. The 2025 extension has only nine common countries and should be treated as descriptive. It is not appropriate to combine the sparse 2025 results with the primary analysis as though both years had comparable coverage.
 
-The first successful artifact predates the new explicit cohort-audit output. The benchmark code now adds `coverage_by_country_year.csv`: one record per observed country-year, booleans for whether each model has a matched forecast, the list of missing models, and a common-cohort flag. The regression test constructs an observed country-year with an ABM forecast but no NeuralTFR or BayesTFR forecasts and verifies that the row is excluded and the cause is visible. The next WPP2024 workflow artifact after merge will contain this file.
+The first successful artifact predates the new explicit cohort-audit output. The benchmark code now adds `coverage_by_country_year.csv`: one record per observed country-year in each evaluation window, booleans for whether each model has a matched forecast, the list of missing models, and a common-cohort flag. The regression test constructs an observed country-year with an ABM forecast but no NeuralTFR or BayesTFR forecasts and verifies that the row is excluded and the cause is visible. The next WPP2024 workflow artifact after merge will contain this file.
 
 ## Interpretation and limitations
 
