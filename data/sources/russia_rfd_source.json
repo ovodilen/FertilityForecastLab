@@ -1,0 +1,36 @@
+{
+  "dataset": "Russian Fertility Database",
+  "provider": "International Laboratory for Population and Health, HSE University",
+  "url": "https://demogr.hse.ru/RFD/",
+  "license": "CC BY 4.0",
+  "attribution": "Russian Fertility Database. International Laboratory for Population and Health, HSE University (Moscow, Russia). Available at https://demogr.hse.ru/RFD (data downloaded on [date]).",
+  "authors": [
+    "Elena Churilova",
+    "Evgeny Andreev",
+    "Pavel Kishenin",
+    "Kirill Chertenkov",
+    "Olga Rodina",
+    "Vera Sokolova"
+  ],
+  "period_years": [
+    1946,
+    2023
+  ],
+  "cohort_birth_years": [
+    1932,
+    1988
+  ],
+  "territorial_definition": "Russia within borders as of 17 March 2014",
+  "limitations": [
+    "Single-year maternal-age values for 1956-1958 interpolated from five-year age groups using a quadratic spline.",
+    "Birth-order rates for 1999-2010 proportionally imputed where registration data were incomplete.",
+    "For the ABM primary fertility schedule, use all-birth ASFR rather than birth-order splits."
+  ],
+  "workbooks": {
+    "period_asfr_by_age_1946_2023.xlsx": "https://demogr.hse.ru/mirror/pubs/share/1124955086",
+    "period_tfr_1946_2023.xlsx": "https://demogr.hse.ru/mirror/pubs/share/1124955104",
+    "period_mean_age_1946_2023.xlsx": "https://demogr.hse.ru/mirror/pubs/share/1124955141"
+  },
+  "data_paper": "https://doi.org/10.3897/popecon.8.e135073",
+  "data_paper_citation": "Churilova, E. V., Andreev, E. M., Chertenkov, K. O., Kishenin, P. A., Rodina, O. A., & Sokolova, V. V. (2024). Russian Fertility Database. Population and Economics, 8(4), 138-149."
+}
