@@ -21,7 +21,7 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
-GitHub Actions passes **60 Python tests** on `main`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52610308304
+GitHub Actions passes **64 Python tests** on `main`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346505
 
 ## Real data and reproducibility
 
@@ -49,7 +49,7 @@ Each row in the ABM state table records an integer number of representative agen
 
 Agent attributes for education, income, housing and reproductive behaviour still use explicit latent priors, not harmonized microdata estimates. The current ABM does not yet include male/couple matching, detailed kinship networks, migration or endogenous macro-social transitions. Its intervals cover stochastic agent events conditional on fixed priors and model structure, not full demographic forecast uncertainty.
 
-## Historical 15-year backtest: first v0.2 results
+## Historical 15-year backtest: current independent-seed v0.2 results
 
 The v0.2 historical pilot uses WPP2024 and the recorded upstream NeuralTFR/BayesTFR forecasts at origins 1995, 2000 and 2006. The ABM is run for China, India, Nigeria, Russia and the United States, with 10 stochastic replicates and 32 representatives per single age. All three methods are scored on the same **225 observed country-origin-year cells** across these five countries.
 
@@ -57,35 +57,35 @@ The v0.2 historical pilot uses WPP2024 and the recorded upstream NeuralTFR/Bayes
 |---|---:|---:|---:|---:|---:|
 | NeuralTFR | **0.2092** | **0.3227** | **8.06%** | 84.0% | 94.7% |
 | BayesTFR | 0.2828 | 0.5010 | 8.71% | 87.6% | 99.1% |
-| ABM v0.2 | 0.2867 | 0.3677 | 14.09% | 58.2% | 68.9% |
+| ABM v0.2 | 0.2828 | 0.3549 | 13.84% | 50.7% | 63.1% |
 
-NeuralTFR has the lowest point errors in this diagnostic sample. ABM's pooled MAE is only 0.0039 above BayesTFR and its RMSE is lower, but its sMAPE and interval scores are worse. ABM predictive intervals remain under-dispersed. No pairwise point-error advantage is statistically significant after Holm correction; there are only five independent country clusters.
+NeuralTFR has the lowest point errors in this diagnostic sample. ABM's pooled MAE is effectively equal to BayesTFR (0.282842 vs 0.282837) and its RMSE is lower, but its sMAPE and interval scores are worse. Under the current independent country-origin seed scheme, ABM coverage is only 50.7% for nominal 80% intervals and 63.1% for nominal 95% intervals. No pairwise point-error advantage is statistically established after Holm correction; there are only five independent country clusters. The new seed allocation also changes the 10-replicate median materially relative to the former shared-seed baseline, so a nested 10/50/100/250/500 replicate experiment is now running to quantify Monte Carlo stability.
 
 **IHME GBD 2021 is not included in this 1995/2000/2006 historical backtest.** Its published reference forecast has origin 2021; using its retrospective estimates for those earlier origins would introduce look-ahead bias. GBD is included separately in the long-run comparison from its published 2021 origin.
 
-Completed WPP pilot and artifact (main, 29 December 2026): https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369485
+Current independent-seed WPP pilot and artifact (main, 29 December 2026): https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346421 (artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346421/artifacts/18185735741). The former shared-seed pilot at run 52599369485 is retained as a sensitivity baseline.
 
 Detailed results, scores by origin, country MAE and paired tests: [v0.2 representative-agent report](reports/pilot/v0.2-representative-agent-results.md). The earlier ABM v0.1 report is retained as a superseded audit baseline. See [the Russian HSE/WPP fertility-source sensitivity report](docs/russia-abm-source-sensitivity.md) for a controlled four-variant ABM comparison through 2036. It is a source-sensitivity experiment, not an accuracy ranking.
 
-## WPP2024 latest-release benchmark — complete
+## WPP2024 latest-release benchmark — prior shared-seed baseline; rerun in progress
 
-A separate modern-vintage comparison evaluates the published WPP2024 BayesTFR trajectory, NeuralTFR's 10-seed forecast ensemble and ABM v0.2 from origin 2023. The 2024 primary common cohort contains 69 countries. NeuralTFR has the lowest MAE (0.0986) and sMAPE (5.13%); ABM has a slightly lower RMSE (0.1802 vs 0.1843). The country-paired comparison does not establish a significant MAE difference between ABM and NeuralTFR after Holm correction. BayesTFR's MAE is 0.1774 on this cohort.
+The previously completed three-method comparison (run 52599369534) is a pre-independent-seed baseline. A fresh WPP2024 evaluation with the current country-origin-replicate seed scheme is running at [run 52615346311](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346311); until it completes, the old numerical values below should be read as historical baseline results, not current-seed performance. The comparison evaluates the published WPP2024 BayesTFR trajectory, NeuralTFR's 10-seed forecast ensemble and ABM v0.2 from origin 2023. The 2024 primary common cohort contains 69 countries. NeuralTFR has the lowest MAE (0.0986) and sMAPE (5.13%); ABM has a slightly lower RMSE (0.1802 vs 0.1843). The country-paired comparison does not establish a significant MAE difference between ABM and NeuralTFR after Holm correction. BayesTFR's MAE is 0.1774 on this cohort.
 
 Only 70 observed country-year records are available for 2024 and 10 for 2025; the three-model common cohort retains 69 and 9 respectively. The 2025 sample is sparse and is not the primary basis for conclusions. The report documents the distinct central-forecast and interval constructions, revised-input vintage limitation, and the exact multiple-testing procedure.
 
-Detailed methodology and results: [WPP2024 latest-release benchmark](docs/wpp2024-latest-results.md). Successful run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369534. [Workflow artifact](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369534/artifacts/18182765267).
+Detailed methodology and archived results: [WPP2024 latest-release benchmark](docs/wpp2024-latest-results.md). Prior shared-seed run and artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369534. Current independent-seed rerun: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346311.
 
 This is a three-method modern-vintage benchmark, not the four-method global historical backtest: IHME GBD 2021 has a different forecast origin and is handled in the separate long-run scenario.
 
-## Full-country historical backtest — complete
+## Full-country historical backtest — prior shared-seed baseline; rerun in progress
 
-The global ABM v0.2 backtest completed successfully for all 237 WPP areas. The strict three-model intersection contains **210 ISO3 areas and 8,100 observed country-origin-year cells** across origins 1995, 2000 and 2006 (15-year horizons). All three methods are scored on the same cells.
+The previous global ABM v0.2 backtest (run 52604584496) completed successfully for all 237 WPP areas using the former shared-seed allocation. A rerun with independent country-origin-replicate streams is now in progress at [run 52615346422](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346422). The metrics below remain the archived pre-change baseline and will be superseded when the rerun completes. The strict three-model intersection contains **210 ISO3 areas and 8,100 observed country-origin-year cells** across origins 1995, 2000 and 2006 (15-year horizons). All three methods are scored on the same cells.
 
 On the pooled common cohort, NeuralTFR leads with MAE **0.2494**, RMSE **0.3734** and sMAPE **9.72%**. BayesTFR and ABM have nearly identical MAE (0.2847 vs 0.2849), but BayesTFR has lower sMAPE and substantially better interval coverage. ABM's 80% and 95% intervals cover only **61.3%** and **72.3%** of observed outcomes, respectively. NeuralTFR has coverage of 81.2% and 95.6%; BayesTFR 80.1% and 94.1%.
 
 The country-paired analysis also favours NeuralTFR over both alternatives. It does **not** establish a clear mean-MAE advantage of ABM over BayesTFR: the bootstrap CI for the equal-country mean difference includes zero, while the Wilcoxon signed-rank test addresses a different location parameter. The detailed report explains this distinction, the cell-weighted versus equal-country averages, and the per-origin results.
 
-Detailed results and limitations: [full-country historical benchmark](docs/global-historical-results.md). Successful run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496. [Downloadable artifact](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496/artifacts/18182407464).
+Detailed results and limitations: [archived full-country historical benchmark](docs/global-historical-results.md). Prior shared-seed run and artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496. Current independent-seed rerun: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346422.
 
 This is an origin-cut pseudo-real-time backtest, not a fully vintage-matched evaluation: current revised WPP2024 and empirical histories are clipped at each origin; NeuralTFR and BayesTFR are recorded upstream forecasts. IHME GBD 2021 is excluded because its published forecast origin is 2021, so it cannot be fairly inserted into the 1995/2000/2006 backtest; it is assessed separately in the long-run multi-origin scenario. The ABM uses only 10 stochastic replicates, and its intervals omit behavioural-parameter and structural uncertainty. The results do not establish parity with NeuralTFR.
 
@@ -95,7 +95,7 @@ The long-run workflow compares four published/modelled paths: ABM and BayesTFR f
 
 The IHME source and country-year forecast rows remain in the pinned external checkout and ephemeral workflow files. IHME-derived public report content and artifacts are limited to aggregate comparisons under IHME's non-commercial use and attribution terms; the source file and country-year GBD forecast table are not redistributed. The same artifact may separately contain the other methods' own forecast outputs.
 
-The current `main` long-run workflow is https://github.com/ovodilen/FertilityForecastLab/actions/runs/52597692183; the all-territory ABM scenario is tracked separately at https://github.com/ovodilen/FertilityForecastLab/actions/runs/52597692090. Both are still running, so final 2100 quantiles and the four-/three-method aggregate comparisons are not yet available. The long-run workflow and aggregate report are reproducible from the pinned sources. See [the long-run scenario protocol](docs/long_run_scenario.md) and [the data-source/licensing notes](docs/data_sources.md).
+The current long-run workflow on the independent-seed main revision is https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346534; the separate all-territory ABM scenario is https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346492. The former pre-change runs are retained in Actions history. Final 2100 quantiles and the four-/three-method aggregate comparisons are not yet available. The long-run workflow and aggregate report are reproducible from the pinned sources. See [the long-run scenario protocol](docs/long_run_scenario.md) and [the data-source/licensing notes](docs/data_sources.md).
 
 ## Evaluation limits
 

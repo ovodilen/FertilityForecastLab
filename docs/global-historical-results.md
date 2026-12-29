@@ -1,9 +1,10 @@
 # Full-country historical fertility benchmark
 
-**Status:** completed successfully on 29 December 2026  
+**Status:** archived pre-independent-seed baseline; a rerun with independent country-origin-replicate seeds is in progress.  
 **Workflow:** [global-historical-backtest, run 52604584496](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496)  
 **Artifact:** [fertilityforecastlab-global-historical-backtest](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496/artifacts/18182407464)  
-**Code revision used by the run:** `97380a7c3caa4820701c717dc28492f7d99444ba`.
+**Code revision used by the run:** `97380a7c3caa4820701c717dc28492f7d99444ba`.  
+**Current rerun:** [workflow 52615346422](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346422) on main commit `fb936c1da62bc18fefa5e77917b2a91f0d677340`, using independent deterministic country-origin-replicate streams. The tables below remain the archived results for the prior shared-seed implementation.
 
 ## Design and common cohort
 

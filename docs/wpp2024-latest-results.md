@@ -1,10 +1,11 @@
 # WPP2024 latest-release benchmark: ABM vs NeuralTFR vs BayesTFR
 
-**Status:** completed successfully on 29 December 2026  
+**Status:** archived pre-independent-seed baseline; a rerun with the current seed scheme is in progress.  
 **Workflow run:** [52599369534](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369534)  
 **Artifact:** [fertilityforecastlab-wpp2024-latest-backtest](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369534/artifacts/18182765267)
 
-**Benchmark code revision:** `b2aa50637ac84f5b66f063a51d1b5b0a1a239c63`.
+**Benchmark code revision:** `b2aa50637ac84f5b66f063a51d1b5b0a1a239c63`.  
+**Current rerun:** [workflow 52615346311](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346311) on main commit `fb936c1da62bc18fefa5e77917b2a91f0d677340`, using independent deterministic country-origin-replicate streams. The results below are retained for the prior seed allocation.
 
 ## Scope and reproducibility
 
