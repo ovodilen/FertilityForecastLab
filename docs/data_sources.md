@@ -80,6 +80,24 @@ Reference manual: https://cran.r-project.org/web/packages/bayesTFR/refman/bayesT
 
 At assembly time (29 December 2026), CRAN reports `bayesTFR` **7.4-5**, published 30 July 2026. It implements the two-phase Bayesian hierarchical fertility model: Phase II for the fertility transition and Phase III for post-transition fertility, with posterior trajectories and uncertainty intervals. It supports annual or five-year intervals. Record the package version and MCMC diagnostics for every run. Do not call a result a UN forecast unless the input data, model version, scenario and other UN assumptions actually match the relevant WPP release.
 
+## IHME Global Burden of Disease 2021 fertility forecasts
+
+Study: Bhattacharjee et al. / GBD 2021 Fertility and Forecasting Collaborators (2024), *Global fertility in 204 countries and territories, 1950–2021, with forecasts to 2100*, The Lancet 403, 2057–2099. DOI: <https://doi.org/10.1016/S0140-6736(24)00550-6>. Study record and full text: <https://pmc.ncbi.nlm.nih.gov/articles/PMC11122687/>. IHME GHDx source record: <https://ghdx.healthdata.org/record/ihme-data/global-burden-disease-study-2021-gbd-2021-fertility-1950-2100>.
+
+The project reads the file `data/raw/gbd2021/GBD_1950_2100_TFR.CSV` from the external NeuralTFR checkout pinned at `376fb7611a368f9e79d739a36612981cc35e77d7`. The file is not copied into FertilityForecastLab. It contains location/year TFR rows, scenario identifiers, central values (`val`) and uncertainty bounds (`lower`, `upper`). The adapter selects only `measure_name=Total Fertility Rate`, `metric_name=Rate`, and `scenario_name=Reference`, then imports forecast years 2022–2100 with forecast origin **2021**. Historical GBD estimates through 2021 are not imported as historical backtest forecasts.
+
+The main comparison uses the GBD Reference scenario only. Other GBD scenarios are not pooled with Reference and would have to be reported as separate sensitivity scenarios. GBD supplies 95% uncertainty intervals; the adapter maps `lower` and `upper` to the 2.5% and 97.5% columns and leaves the 10%/90% quantiles empty. It does not derive an 80% interval from the 95% interval.
+
+GBD and WPP territory labels are not fully identical. The adapter maps GBD names to WPP ISO3 areas by normalized location name and uses explicit location-name overrides matching the pinned upstream NeuralTFR comparison. Only successfully matched WPP areas enter the common cohort. This name reconciliation is an integration step, not a claim that IHME and WPP use identical boundary definitions.
+
+**Origin/vintage caveat:** the GBD forecast originates in 2021, while the project's ABM, BayesTFR and NeuralTFR direct scenario files originate in 2023. The four-method comparison for 2024–2038 is aligned by calendar year and common countries but is not a same-origin comparison. From 2039 onward NeuralTFR is outside its published direct horizon; only ABM, BayesTFR and GBD are compared.
+
+### IHME terms and redistribution
+
+IHME data are subject to the IHME user agreement, not a permissive open-data licence. The current non-commercial terms permit use and publication of analysis results with attribution but prohibit redistribution/hosting of the underlying data set or country-year data for third-party download. The workflow therefore reads the source in its ephemeral pinned checkout, does not commit the GBD file or country-year forecast rows, and does not upload those rows as a GitHub Actions artifact. Public reports and artifacts contain aggregate cross-country comparison results only. Do not use the data commercially or imply IHME endorsement without the appropriate separate permission.
+
+Use the required attribution: **“Source: Institute for Health Metrics and Evaluation. Used with permission. All rights reserved.”**
+
 ## Optional covariates and individual-level survey sources
 
 The article's agent attributes include education, income, housing, urban/rural residence, desired number of children and reproductive-behaviour type. National aggregates such as GDP per capita or urban share are not substitutes for individual-level covariates. v0.1 uses clearly labelled latent priors when no observed microdata are supplied. A future adapter may ingest licensed DHS/MICS/WVS microdata or published aggregates. Before doing so, document country-year coverage, survey weights, variable harmonization, access restrictions, confidentiality and representativeness.
@@ -90,7 +108,8 @@ For the primary comparison:
 
 - empirical TFR targets are observed estimates only; exclude projection rows and do not score interpolated values as observations;
 - each model's historical training inputs are cut at its forecast origin;
-- the common target cohort is the intersection of country-year observations available for all three models;
+- the common target cohort is the intersection of country-year observations available for all models being compared;
+- IHME GBD 2021 is excluded from historical origins 1995/2000/2006 because its published estimates/forecast use information through 2021; using them at those earlier origins would introduce look-ahead bias. GBD is used only as its published Reference forecast from origin 2021;
 - WPP future mortality/projection rows must not leak into historical backtests;
 - report differences in source vintage explicitly, because ABM single-age inputs come from WPP while NeuralTFR/BayesTFR use the empirical TFR panel.
 
