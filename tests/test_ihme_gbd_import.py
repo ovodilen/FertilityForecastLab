@@ -19,8 +19,9 @@ def test_import_gbd_keeps_reference_forecasts_and_95_percent_interval(tmp_path):
     module = load_module()
     source = pd.DataFrame([
         {
-            "location_name": "Russian Federation", "year_id": year,
-            "measure_name": "Total Fertility Rate", "metric_name": "Rate",
+            "location_id": 62, "location_name": "Russian Federation", "year_id": year,
+            "measure_name": "Total Fertility Rate", "metric_id": 3, "metric_name": "Rate",
+            "scenario_id": 0 if scenario == "Reference" else 1,
             "scenario_name": scenario, "val": value, "lower": value - .1, "upper": value + .1,
         }
         for year, value, scenario in [
@@ -51,9 +52,9 @@ def test_import_gbd_keeps_reference_forecasts_and_95_percent_interval(tmp_path):
 def test_import_gbd_uses_the_upstream_location_name_overrides(tmp_path):
     module = load_module()
     source = pd.DataFrame([{
-        "location_name": "Democratic Republic of the Congo", "year_id": 2022,
-        "measure_name": "Total Fertility Rate", "metric_name": "Rate",
-        "scenario_name": "Reference", "val": 5.0, "lower": 4.7, "upper": 5.3,
+        "location_id": 171, "location_name": "Democratic Republic of the Congo", "year_id": 2022,
+        "measure_name": "Total Fertility Rate", "metric_id": 3, "metric_name": "Rate",
+        "scenario_id": 0, "scenario_name": "Reference", "val": 5.0, "lower": 4.7, "upper": 5.3,
     }])
     gbd = tmp_path / "gbd.csv"
     source.to_csv(gbd, index=False)
@@ -70,9 +71,9 @@ def test_import_gbd_uses_the_upstream_location_name_overrides(tmp_path):
 def test_import_gbd_rejects_bad_uncertainty_bounds(tmp_path):
     module = load_module()
     source = pd.DataFrame([{
-        "location_name": "Russian Federation", "year_id": 2022,
-        "measure_name": "Total Fertility Rate", "metric_name": "Rate",
-        "scenario_name": "Reference", "val": 1.4, "lower": 1.5, "upper": 1.6,
+        "location_id": 62, "location_name": "Russian Federation", "year_id": 2022,
+        "measure_name": "Total Fertility Rate", "metric_id": 3, "metric_name": "Rate",
+        "scenario_id": 0, "scenario_name": "Reference", "val": 1.4, "lower": 1.5, "upper": 1.6,
     }])
     gbd = tmp_path / "gbd.csv"
     source.to_csv(gbd, index=False)
@@ -96,9 +97,9 @@ def test_import_gbd_maps_remaining_country_name_variants(tmp_path):
         (834, "United Republic of Tanzania", "TZA", "Tanzania, United Republic of"),
     ]
     source = pd.DataFrame([{
-        "location_name": gbd_name, "year_id": 2022,
-        "measure_name": "Total Fertility Rate", "metric_name": "Rate",
-        "scenario_name": "Reference", "val": 2.0, "lower": 1.8, "upper": 2.2,
+        "location_id": loc_id, "location_name": gbd_name, "year_id": 2022,
+        "measure_name": "Total Fertility Rate", "metric_id": 3, "metric_name": "Rate",
+        "scenario_id": 0, "scenario_name": "Reference", "val": 2.0, "lower": 1.8, "upper": 2.2,
     } for _, gbd_name, _, _ in locations])
     gbd = tmp_path / "gbd.csv"
     source.to_csv(gbd, index=False)
