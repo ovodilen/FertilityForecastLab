@@ -30,8 +30,7 @@ def test_import_neuraltfr_aggregates_seed_ensemble(tmp_path, monkeypatch):
     assert out.iloc[0].model == "NeuralTFR"
     assert abs(out.iloc[0]["median"] - 1.3) < 1e-12
 
-
-def test_import_bayestfr_summaries_pivots_variants(tmp_path):
+\n\ndef test_import_neuraltfr_includes_unbalanced_direct_forecast_rows(tmp_path, monkeypatch):\n    module = load_script("import_neuraltfr")\n    predictions = pd.DataFrame({\n        "id": [643, 156], "period": [2023, 2023], "year": [2024, 2024],\n        "row_set": ["test", "test"], "in_balanced": [False, False],\n        "y_hat_025": [1.0, 1.1], "y_hat_100": [1.1, 1.2], "y_hat_500": [1.2, 1.3],\n        "y_hat_900": [1.3, 1.4], "y_hat_975": [1.4, 1.5],\n    })\n    monkeypatch.setattr(pd, "read_parquet", lambda path: predictions.copy())\n    wpp_file = tmp_path / "wpp.csv"\n    pd.DataFrame({"loc_id": [643, 156], "iso3": ["RUS", "CHN"]}).to_csv(wpp_file, index=False)\n    result = module.import_predictions(\n        tmp_path / "forecast_predictions.parquet", wpp_file, tmp_path / "out.csv",\n        include_unbalanced=True,\n    )\n    assert len(result) == 2\n    assert set(result.iso3) == {"RUS", "CHN"}\n    assert set(result.origin) == {2023}\n\ndef test_import_bayestfr_summaries_pivots_variants(tmp_path):
     module = load_script("import_bayestfr")
     variants = ["lower 95", "lower 80", "median", "upper 80", "upper 95"]
     rows = []
