@@ -218,14 +218,10 @@ def main() -> None:
         for count in counts
     ]
     predictions = pd.concat(prediction_frames, ignore_index=True)
-    observed_predictions = predictions.merge(
-        observed, on=["iso3", "year"], how="inner", validate="many_to_one"
-    )
-
     score_rows = []
     country_rows = []
     for count in counts:
-        frame = observed_predictions.loc[observed_predictions.replicates == count]
+        frame = predictions.loc[predictions.replicates == count]
         for origin in [None, *args.origins]:
             subset = frame if origin is None else frame.loc[frame.origin == origin]
             if subset.empty:
@@ -331,11 +327,11 @@ def main() -> None:
     for row in stability.itertuples(index=False):
         lines.append(
             f"| {row.replicates} | {row.origin} | {row.n_cells} | "
-            f"{row.mean_abs_q025_difference_from_{max_replicates}:.5f} | "
-            f"{row.mean_abs_q10_difference_from_{max_replicates}:.5f} | "
-            f"{row.mean_abs_median_difference_from_{max_replicates}:.5f} | "
-            f"{row.mean_abs_q90_difference_from_{max_replicates}:.5f} | "
-            f"{row.mean_abs_q975_difference_from_{max_replicates}:.5f} |"
+            f"{getattr(row, f'mean_abs_q025_difference_from_{max_replicates}'):.5f} | "
+            f"{getattr(row, f'mean_abs_q10_difference_from_{max_replicates}'):.5f} | "
+            f"{getattr(row, f'mean_abs_median_difference_from_{max_replicates}'):.5f} | "
+            f"{getattr(row, f'mean_abs_q90_difference_from_{max_replicates}'):.5f} | "
+            f"{getattr(row, f'mean_abs_q975_difference_from_{max_replicates}'):.5f} |"
         )
     lines += [
         "",
