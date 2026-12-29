@@ -1,0 +1,76 @@
+name: modern-vintage-backtest
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  modern-backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout FertilityForecastLab
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install FertilityForecastLab
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Checkout pinned NeuralTFR source and data
+        uses: actions/checkout@v4
+        with:
+          repository: FaMori/NeuralTFR
+          ref: 376fb7611a368f9e79d739a36612981cc35e77d7
+          path: external/NeuralTFR
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            data/empirical_tfr.csv
+            neuraltfr
+            requirements.txt
+          sparse-checkout-cone-mode: false
+      - name: Install pinned NeuralTFR runtime
+        run: |
+          python -m pip install torch==2.14.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r external/NeuralTFR/requirements.txt
+      - name: Run ABM v0.2 for all WPP territories from origin 2021
+        run: |
+          python scripts/run_abm_backtest.py \
+            --origins 2021 \
+            --horizon 4 \
+            --replicates 100 \
+            --agents-per-age 32 \
+            --expected-country-count 237 \
+            --out forecasts/abm_modern_2021.csv
+      - name: Retrain NeuralTFR using data available through 2021
+        working-directory: external/NeuralTFR
+        run: |
+          python -m neuraltfr.runner \
+            --stage forecast \
+            --origins 2021 \
+            --seeds 1234 1235 1236 1237 1238 1239 1240 1241 1242 1243 \
+            --jobs 10 \
+            --out results/neuraltfr_modern_2021
+      - name: Compare on common observed country-years
+        run: |
+          python scripts/run_modern_vintage_backtest.py \
+            --abm forecasts/abm_modern_2021.csv \
+            --neural external/NeuralTFR/results/neuraltfr_modern_2021/forecast_predictions.parquet \
+            --abm-replicates 100
+      - name: Upload modern-vintage benchmark
+        uses: actions/upload-artifact@v4
+        with:
+          name: fertilityforecastlab-modern-vintage-backtest
+          path: |
+            reports/modern-backtest/**
+            forecasts/abm_modern_2021.csv
+            external/NeuralTFR/results/neuraltfr_modern_2021/forecast_predictions.parquet
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 90
