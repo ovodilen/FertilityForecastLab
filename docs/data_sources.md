@@ -9,11 +9,11 @@ The pipeline downloads the following official CSV.GZ files from the manifest:
 
 | Input | Official WPP file | Use |
 |---|---|---|
-| ASFR by single age | `WPP2024_Fertility_by_Age1.csv.xz` | Fertility schedule by maternal single age |
-| Female exposure, 1950–2023 | `WPP2024_PopulationExposureBySingleAgeSex_Medium_1950-2023.csv.xz` | Historical female person-years |
-| Female exposure, 2024–2100 | `WPP2024_PopulationExposureBySingleAgeSex_Medium_2024-2100.csv.xz` | Medium-variant exposures for scenario/context; not used as future input in historical backtests |
-| Female life table, 1950–2023 | `WPP2024_Life_Table_Complete_Medium_Female_1950-2023.csv.xz` | Historical female `qx` |
-| Female life table, 2024–2100 | `WPP2024_Life_Table_Complete_Medium_Female_2024-2100.csv.xz` | UN medium mortality scenario; not used beyond a historical forecast origin |
+| ASFR by single age | `WPP2024_Fertility_by_Age1.csv.gz` | Fertility schedule by maternal single age |
+| Female exposure, 1950–2023 | `WPP2024_PopulationExposureBySingleAgeSex_Medium_1950-2023.csv.gz` | Historical female person-years |
+| Female exposure, 2024–2100 | `WPP2024_PopulationExposureBySingleAgeSex_Medium_2024-2100.csv.gz` | Medium-variant exposures for scenario/context; not used as future input in historical backtests |
+| Female life table, 1950–2023 | `WPP2024_Life_Table_Complete_Medium_Female_1950-2023.csv.gz` | Historical female `qx` |
+| Female life table, 2024–2100 | `WPP2024_Life_Table_Complete_Medium_Female_2024-2100.csv.gz` | UN medium mortality scenario; not used beyond a historical forecast origin |
 
 The UN catalogue describes ASFR as births to women of a particular single age divided by the number of women at that age. The published WPP file stores ASFR per 1,000 women; the preparation code divides by 1,000 to obtain births per woman-year. The age-specific fertility file also contains the percent age-specific rate and births. Population-exposure and life-table files have single-age data. WPP CSVs use UTF-8 and carry location/variant/year fields; see the catalogue's data dictionary.
 
@@ -38,7 +38,7 @@ Population and Health, HSE University, and cite Churilova et al. (2024),
 *Population and Economics*, 8(4), 138-149,
 <https://doi.org/10.3897/popecon.8.e135073>.
 
-The RFD territorial definition is Russia within borders as of 17 March 2014.
+The RFD territorial definition is Russia within borders as of 17 March 2014. Its youngest ASFR column (`age_15`) is the combined group 15 and younger; ages 16-49 are single-year groups.
 Its `age_15` ASFR is the youngest "15 and younger" group; ages 16-49 are
 single-year groups. The single-year estimates for 1956-1958 were interpolated
 from five-year age groups. Birth-order rates in 1999-2010 include provider-
