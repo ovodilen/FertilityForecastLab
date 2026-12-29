@@ -25,17 +25,20 @@ Report results separately by origin, fertility level (e.g. TFR <1.5, 1.5–2.1, 
 
 Use country-paired differences in model loss. Bootstrap countries (not individual country-years) to preserve within-country dependence. Report 95% bootstrap intervals and adjust the family of pairwise tests with Holm's method. A lower mean error alone is not evidence that the difference is statistically distinguishable. Publish the exact sample size and countries contributing to each paired test.
 
-## C. 2100 long-run scenarios
+## C. Long-run scenarios to 2100
 
-Use a common long-run origin (initially 2023) and show:
+Show each published/modelled horizon with its actual forecast origin:
 
-- BayesTFR posterior median and 80%/95% intervals to 2100;
-- ABM median and 80%/95% simulation intervals to 2100, with its mortality, migration and latent-prior assumptions;
-- published NeuralTFR direct forecast only to 2038 (15 years after 2023).
+- BayesTFR posterior median and 80%/95% intervals from origin 2023 to 2100;
+- ABM median and 80%/95% simulation intervals from origin 2023 to 2100, with its mortality, migration and latent-prior assumptions;
+- published NeuralTFR direct forecast from origin 2023 only to 2038 (15 years);
+- IHME GBD 2021 Reference forecast from origin 2021 to 2100, with its published 95% uncertainty intervals.
 
-Optionally show a chained NeuralTFR trajectory after 2038, but label it **recursive extrapolation, outside the published/trained horizon** and do not include it in the formal model ranking. A separately retrained NeuralTFR variant with a longer training target is another model and needs its own evaluation.
+The four-way comparison is calendar-year aligned for 2024–2038 and must use the exact intersection of country/territory coverage for all four methods. It is **not** a same-origin comparison: IHME GBD has a two-year-earlier information cutoff. Record this caveat alongside all summary results. From 2039 to 2100 compare only ABM, BayesTFR and IHME GBD because NeuralTFR has no published direct forecast beyond 2038.
 
-Do not present a single 2100 ranking as if all three models were validated over equal horizons. Report the 15-year ranking separately from the long-run scenario comparison.
+Do not present a single 2100 ranking as if all methods were validated over equal horizons. Report the four-way common-horizon scenario comparison separately from the three-method post-2038 scenario comparison. Do not construct recursive NeuralTFR values after 2038 and treat them as published forecasts.
+
+The GBD 2021 historical estimates through 2021 must not be inserted into the 1995/2000/2006 historical backtests. Those are retrospective GBD estimates built with data through 2021, not forecasts that could have been issued at those earlier origins.
 
 ## D. Data-vintage and leakage checks
 
