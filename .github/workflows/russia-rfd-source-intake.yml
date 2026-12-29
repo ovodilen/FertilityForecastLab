@@ -6,6 +6,7 @@ on:
       - '.github/workflows/russia-rfd-source-intake.yml'
       - 'scripts/download_rfd.py'
       - 'scripts/inspect_rfd_workbooks.py'
+      - 'scripts/import_rfd_workbooks.py'
       - 'docs/russia_data_sources.md'
       - 'data/sources/russia_rfd_source.json'
   workflow_dispatch:
@@ -31,10 +32,16 @@ jobs:
           python-version: '3.12'
 
       - name: Install source intake dependencies
-        run: python -m pip install requests openpyxl
+        run: python -m pip install -e . openpyxl
 
       - name: Download openly licensed HSE RFD workbooks
         run: python scripts/download_rfd.py --out data/raw/russia_rfd
+
+      - name: Normalize HSE RFD period indicators
+        run: |
+          python scripts/import_rfd_workbooks.py \
+            --input-dir data/raw/russia_rfd \
+            --out-dir data/processed
 
       - name: Inspect workbook schemas
         run: |
@@ -63,6 +70,8 @@ jobs:
             data/raw/russia_rfd/manifest.json
             data/raw/russia_rfd/ATTRIBUTION.txt
             reports/russia_rfd/workbook_inventory.json
+            data/processed/russia_hse_rfd_asfr.csv
+            data/processed/russia_hse_rfd_period.csv
           if-no-files-found: error
           compression-level: 6
           retention-days: 30
