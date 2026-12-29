@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/longrun-scenario.yml"
       - "scripts/import_ihme_gbd.py"
+      - "scripts/import_neuraltfr.py"
       - "scripts/combine_forecasts.py"
       - "scripts/summarize_longrun.py"
   workflow_dispatch:
