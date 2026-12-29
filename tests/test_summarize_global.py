@@ -90,3 +90,18 @@ def test_global_cohort_requires_each_model_at_every_historical_origin():
 
     with pytest.raises(ValueError, match="must have origins"):
         module.matched_forecasts(observed, forecasts)
+
+
+def test_global_cohort_rejects_origin_missing_from_common_observed_intersection():
+    module = load_module()
+    forecasts = _global_forecasts()
+    observed = pd.DataFrame({
+        "iso3": ["RUS"] * 2,
+        "year": [1996, 2001],
+        "tfr": [1.4, 1.3],
+    })
+
+    merged = module.matched_forecasts(observed, forecasts)
+
+    with pytest.raises(ValueError, match="common evaluation cohort must contain all origins"):
+        module.common_evaluation_cells(merged)
