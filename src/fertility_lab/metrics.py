@@ -1,4 +1,4 @@
-"""Forecast metrics shared by the three methods."""
+"""Forecast metrics shared by the fertility forecasting methods."""
 from __future__ import annotations
 
 import numpy as np

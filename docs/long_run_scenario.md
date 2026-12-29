@@ -1,12 +1,13 @@
-# Long-run fertility scenario protocol (2023–2100)
+# Long-run fertility scenario protocol (origins 2021/2023; forecasts 2022–2100)
 
 ## Purpose
 
-This scenario compares the paths that can actually be produced by each method from a common 2023 origin. It is deliberately **not** described as a three-way validated forecast to 2100:
+This scenario compares four published/modelled paths; it is deliberately **not** a same-origin validated forecast contest to 2100:
 
-- BayesTFR is fitted with the official R package and produces posterior trajectories through 2100.
-- The fertility-focused ABM reconstruction produces stochastic trajectories through 2100 and uses WPP2024 Medium female mortality after 2023.
-- The published NeuralTFR model has a 15-year horizon. Its recorded 2023 forecast is imported directly and ends in 2038. No extrapolated NeuralTFR path is fabricated for 2039–2100.
+- BayesTFR is fitted with the official R package and produces posterior trajectories from origin 2023 through 2100.
+- The fertility-focused ABM reconstruction produces stochastic trajectories from origin 2023 through 2100 and uses WPP2024 Medium female mortality after 2023.
+- The published NeuralTFR model has a 15-year horizon. Its recorded 2023 forecast is imported directly and ends in 2038. No extrapolated NeuralTFR path is fabricated after 2038.
+- IHME GBD 2021 supplies its published Reference-scenario forecast from origin 2021 through 2100. It is not re-estimated by this project.
 
 ## Inputs and vintage
 
@@ -42,6 +43,18 @@ The workflow uses the recorded 2023 direct forecast from the pinned upstream com
 
 An optional recursive NeuralTFR extension could be a separate sensitivity analysis, but must be labelled as recursive extrapolation outside the published/trained horizon and is not included in the model comparison.
 
+## IHME GBD 2021
+
+The workflow reads `data/raw/gbd2021/GBD_1950_2100_TFR.CSV` from the external NeuralTFR repository pinned at `376fb7611a368f9e79d739a36612981cc35e77d7`. The source file is not copied into FertilityForecastLab. The importer keeps only Total Fertility Rate / Rate / Reference-scenario forecasts from 2022 through 2100 and maps locations to WPP ISO3 areas by normalized name, including the six documented GBD/WPP name overrides also used by upstream NeuralTFR.
+
+- Forecast origin: **2021**.
+- Reference scenario only; alternative GBD scenarios are not mixed into the baseline.
+- Central estimate: IHME `val`; 95% uncertainty interval: `lower`–`upper`.
+- The GBD adapter provides the 2.5% and 97.5% bounds only. It leaves 10% and 90% quantiles empty rather than inventing an 80% interval.
+- The four-way comparison in 2024–2038 is aligned by calendar year and common-country intersection, but it is not origin-vintage matched: GBD has a two-year-earlier information cutoff than the 2023-origin ABM, BayesTFR and NeuralTFR runs.
+
+IHME use is governed by its non-commercial user agreement, not a permissive open-data licence. The raw source and country-year GBD forecast rows are not committed or uploaded as public workflow artifacts. IHME-derived public report outputs are aggregate cross-country summaries only. Artifacts may separately contain the other methods' own forecast files; no country-year GBD rows are published. Required attribution: **“Source: Institute for Health Metrics and Evaluation. Used with permission. All rights reserved.”** Do not redistribute IHME source data or imply IHME endorsement. See [data sources and licensing](data_sources.md).
+
 ## Agent-based model
 
 The ABM starts with weighted representative female agents at 2023 and runs for every one of the 237 ISO3 areas mapped in the pinned WPP2024 panel. It uses:
@@ -64,13 +77,14 @@ The workflow creates:
 - forecasts/longrun/abm_2023.csv
 - forecasts/longrun/bayestfr_2023.csv
 - forecasts/longrun/neuraltfr_2023.csv (ends in 2038)
-- forecasts/longrun/all_models_2023.csv
-- milestone quantiles at 2038, 2050, 2075 and 2100;
+- forecasts/longrun/ihme_gbd2021_2021.csv (origin 2021; internal workflow file only)
+- forecasts/longrun/all_models_multi_origin.csv (combined internally; not published as a raw country-year GBD table)
+- aggregate, common-country milestone summaries and pairwise scenario differences at 2038, 2050, 2075 and 2100;
 - WPP and empirical input hashes;
 - BayesTFR phase diagnostics, version and R session details.
 
-The ABM produces trajectories for all 237 WPP areas. At 2038, compare methods only on their common country cohort and available direct forecast rows. At 2050, 2075 and 2100, compare ABM and BayesTFR scenarios only. The NeuralTFR column is intentionally absent after 2038; do not extend it silently. The seven WPP-ASFR fallback trajectories must be identified separately and must not be described as empirically calibrated.
+The ABM produces trajectories for all 237 WPP areas. At 2038, compare all four methods on the exact common country cohort. At 2050, 2075 and 2100, compare ABM, BayesTFR and IHME GBD on their shared country cohort. The NeuralTFR column is intentionally absent after 2038; do not extend it silently. The seven WPP-ASFR fallback trajectories must be identified separately and must not be described as empirically calibrated. Public report files contain aggregate summaries rather than country-level IHME rows.
 
 ## Interpretation
 
-This is a deterministic-origin scenario with stochastic/model intervals, not a validated 77-year accuracy test. A long-run comparison should focus on scenario divergence, plausibility, sensitivity to assumptions and uncertainty width—not a winner label based on the 2100 median.
+This is a scenario comparison with different forecast origins and uncertainty constructions, not a validated 77-year accuracy test. GBD starts from 2021 while ABM, BayesTFR and NeuralTFR start from 2023; all four are calendar-year comparable through 2038 but not information-set matched. After 2038 NeuralTFR is out of horizon. A long-run comparison should focus on scenario divergence, plausibility, sensitivity to assumptions and uncertainty width—not a winner label based on the 2100 median.

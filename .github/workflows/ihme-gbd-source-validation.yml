@@ -1,0 +1,68 @@
+name: ihme-gbd-source-validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/ihme-gbd-source-validation.yml"
+      - "scripts/import_ihme_gbd.py"
+      - "data/processed/wpp2024_fertility_age.csv.gz"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout FertilityForecastLab
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install project
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Checkout pinned IHME GBD source through NeuralTFR
+        uses: actions/checkout@v4
+        with:
+          repository: FaMori/NeuralTFR
+          ref: 376fb7611a368f9e79d739a36612981cc35e77d7
+          path: external/NeuralTFR
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: data/raw/gbd2021/GBD_1950_2100_TFR.CSV
+          sparse-checkout-cone-mode: false
+
+      - name: Import and validate all 204 GBD locations against WPP2024
+        run: |
+          python scripts/import_ihme_gbd.py \
+            --gbd external/NeuralTFR/data/raw/gbd2021/GBD_1950_2100_TFR.CSV \
+            --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
+            --out /tmp/ihme_gbd2021_reference.csv \
+            --min-mapped-locations 204
+          python - <<'PY'
+          import pandas as pd
+
+          data = pd.read_csv("/tmp/ihme_gbd2021_reference.csv")
+          assert data["model"].nunique() == 1
+          assert data["model"].iloc[0] == "IHME GBD 2021"
+          assert data["origin"].nunique() == 1 and int(data["origin"].iloc[0]) == 2021
+          assert data["iso3"].nunique() >= 204
+          assert int(data["year"].min()) == 2022
+          assert int(data["year"].max()) == 2100
+          assert data[["q025", "median", "q975"]].notna().all().all()
+          assert data[["q10", "q90"]].isna().all().all()
+          assert not data.duplicated(["iso3", "year"]).any()
+          print(
+              f"Validated {data['iso3'].nunique()} WPP ISO3 areas, "
+              f"{len(data):,} country-years, {data['year'].min()}–{data['year'].max()}."
+          )
+          PY
