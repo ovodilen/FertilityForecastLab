@@ -77,7 +77,7 @@ def test_milestone_summary_does_not_compare_neuraltfr_after_2038(tmp_path):
 
     later_models = set(summary.loc[summary.year == 2100, "model"])
     assert "NeuralTFR" not in later_models
-    assert later_models == {"ABM", "BayesTFR", "IHME GBD 2021"}
+    assert later_models == {"ABM-reconstruction", "BayesTFR", "IHME GBD 2021"}
 
 
 def test_milestone_summary_rejects_missing_ihme_comparator(tmp_path):
