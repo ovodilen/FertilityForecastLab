@@ -92,8 +92,24 @@ artifacts. A local analysis may use files obtained directly by the researcher
 under the provider's terms, but those files must remain outside Git and outside
 public build artifacts.
 
-The project may retain source metadata, documentation and tests for a local
-import adapter, but not the NES raw observations.
+The project includes `src/fertility_lab/nes_fermort.py` and
+`scripts/import_nes_fermort.py` as a local-only import adapter. Download the
+fertility and mortality TXT files directly from the NES page, then run:
+
+```bash
+python scripts/import_nes_fermort.py \
+  --fertility-file /path/to/BRa1989-2014.txt \
+  --mortality-file /path/to/DRa1989-2014.txt
+```
+
+The importer's input filenames may have a different terminal year; it reads
+the actual year range from each file and records it in the local manifest.
+It divides the source coefficients per 1,000,000 by 1,000,000, while keeping
+the provider's region, settlement and sex codes intact. It writes normalized
+files only under `data/local/russia_nes/`, which is ignored by Git. It does
+not publish source observations, map historical region codes to WPP ISO3,
+infer sex-code meanings, or treat central death rates `m_x` as life-table
+probabilities `q_x`.
 
 ## Intended integration into FertilityForecastLab
 
