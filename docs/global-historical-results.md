@@ -56,6 +56,32 @@ NeuralTFR leads in each reported pooled point and interval score. ABM's MAE is a
 
 NeuralTFR has the lowest MAE and sMAPE at all three origins. The relative position of ABM and BayesTFR is less stable: ABM has a slightly lower MAE in the 1995 and 2000 cohorts, while BayesTFR has lower MAE in 2006. ABM interval under-coverage persists at every origin.
 
+## Lead-wise ABM error and interval calibration (archived seed baseline)
+
+The uploaded ABM forecast rows were also joined to observed TFR independently of the three-model common cohort and grouped by forecast lead. This is an ABM-only diagnostic on the pre-independent-seed run (10 replicates, shared `base_seed + replicate` stream allocation); it is not the common-cohort model comparison above. Cell counts vary slightly by lead because observed outcomes are not available for every territory/year.
+
+| Lead | Matched cells | Areas | MAE | Bias | Mean 80% width | Mean 95% width | 80% coverage | 95% coverage |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 682 | 230 | 0.1678 | +0.0012 | 0.5377 | 0.7435 | 84.3% | 90.3% |
+| 2 | 681 | 230 | 0.1963 | +0.0418 | 0.5552 | 0.7706 | 77.8% | 88.0% |
+| 3 | 677 | 229 | 0.2092 | +0.0369 | 0.5805 | 0.7786 | 72.8% | 83.0% |
+| 4 | 677 | 230 | 0.2410 | +0.0043 | 0.6105 | 0.8114 | 73.9% | 84.2% |
+| 5 | 672 | 230 | 0.2519 | +0.0184 | 0.5791 | 0.7651 | 68.8% | 78.1% |
+| 6 | 668 | 228 | 0.2808 | +0.0332 | 0.5723 | 0.7632 | 62.4% | 72.5% |
+| 7 | 666 | 230 | 0.3224 | +0.0794 | 0.6089 | 0.8131 | 58.1% | 70.3% |
+| 8 | 660 | 230 | 0.3317 | +0.0775 | 0.5926 | 0.7975 | 55.2% | 68.6% |
+| 9 | 662 | 228 | 0.3326 | +0.0429 | 0.5730 | 0.7620 | 55.7% | 66.2% |
+| 10 | 657 | 230 | 0.3670 | +0.0885 | 0.5843 | 0.7779 | 51.0% | 64.1% |
+| 11 | 647 | 227 | 0.3764 | +0.1560 | 0.5395 | 0.7282 | 45.0% | 58.7% |
+| 12 | 641 | 230 | 0.3931 | +0.1351 | 0.5468 | 0.7473 | 44.3% | 59.1% |
+| 13 | 630 | 228 | 0.4008 | +0.1261 | 0.5479 | 0.7472 | 44.6% | 57.9% |
+| 14 | 624 | 226 | 0.4121 | +0.1432 | 0.5512 | 0.7357 | 43.9% | 55.1% |
+| 15 | 618 | 225 | 0.4605 | +0.2060 | 0.5409 | 0.7320 | 42.7% | 52.9% |
+
+The error grows materially with lead: MAE rises from 0.1678 at lead 1 to 0.4605 at lead 15, and mean bias becomes increasingly positive. By contrast, the mean 80% interval width is 0.5377 at lead 1 and 0.5409 at lead 15; it does not broaden in line with the growth in forecast error. Coverage falls from 84.3% to 42.7% for nominal 80% intervals and from 90.3% to 52.9% for nominal 95% intervals.
+
+This is strong evidence that the archived ABM interval mechanism fails to represent increasing horizon uncertainty. It is not simply an extreme-quantile Monte Carlo problem: the point error and bias also grow with lead. The same lead-wise diagnostic must be regenerated from the independent-seed run before concluding whether that pattern persists under the new RNG allocation. The nested replicate-count experiment separately tests whether Monte Carlo noise in the estimated median and quantiles explains any part of the coverage problem.
+
 ## Country-paired analysis and its estimand
 
 For paired tests, the script first averages each loss within each ISO3 area across its available common cells (origins and target years), then compares the paired country-level losses. Thus each area has equal weight in the paired analysis. The reported bootstrap intervals are percentile intervals for the mean of the country-level loss differences, using 5,000 resamples of areas.
