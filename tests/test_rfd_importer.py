@@ -49,7 +49,7 @@ def test_normalize_hse_rfd_workbooks(tmp_path: Path) -> None:
     asfr, period = normalize_workbooks(asfr_path, tfr_path, mab_path)
 
     assert len(asfr) == 78
-    assert asfr.columns[1:] == [f"age_{age}" for age in AGES]
+    assert list(asfr.columns[1:]) == [f"age_{age}" for age in AGES]
     assert asfr.iloc[-1]["age_15"] == 0.01
     assert len(period) == 78
     assert period.iloc[-1]["tfr"] == 0.35
