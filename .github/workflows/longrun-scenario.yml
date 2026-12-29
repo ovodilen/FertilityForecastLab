@@ -171,13 +171,13 @@ jobs:
               data/processed/russia_hse_rfd_asfr.csv.xz \
               data/processed/russia_hse_rfd_period.csv.xz \
               external/NeuralTFR/data/empirical_tfr.csv \
-              external/NeuralTFR/results/neuraltfr/forecast_predictions.parquet
-              external/NeuralTFR/data/raw/gbd2021/GBD_1950_2100_TFR.CSV
-              forecasts/longrun/abm_2023.csv
-              forecasts/longrun/neuraltfr_2023.csv
-              forecasts/longrun/bayestfr_2023.csv
-              forecasts/longrun/ihme_gbd2021_2021.csv
-              forecasts/longrun/all_models_multi_origin.csv
+              external/NeuralTFR/results/neuraltfr/forecast_predictions.parquet \
+              external/NeuralTFR/data/raw/gbd2021/GBD_1950_2100_TFR.CSV \
+              forecasts/longrun/abm_2023.csv \
+              forecasts/longrun/neuraltfr_2023.csv \
+              forecasts/longrun/bayestfr_2023.csv \
+              forecasts/longrun/ihme_gbd2021_2021.csv \
+              forecasts/longrun/all_models_multi_origin.csv \
             --out reports/longrun/run_manifest.json
           python scripts/summarize_longrun.py \
             --forecasts forecasts/longrun/all_models_multi_origin.csv \
