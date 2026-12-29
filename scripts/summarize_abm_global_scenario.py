@@ -27,12 +27,15 @@ def build_report(abm: pd.DataFrame, neural: pd.DataFrame, wpp_codes: set[str]) -
     sources = abm.groupby("iso3")["tfr_calibration_source"].agg(lambda values: set(values))
     if not sources.map(lambda values: len(values) == 1).all():
         raise ValueError("a territory has inconsistent TFR calibration sources")
-    allowed = {"empirical_tfr", "wpp_asfr_fallback"}
+    allowed = {"empirical_tfr", "wpp_asfr_fallback", "hse_rfd_asfr_all_births"}
     if not sources.map(lambda values: values.issubset(allowed)).all():
         raise ValueError("unknown ABM TFR calibration source")
 
     fallback = sorted(area for area, values in sources.items() if "wpp_asfr_fallback" in values)
     calibrated = sorted(area for area, values in sources.items() if "empirical_tfr" in values)
+    hse_rfd_areas = sorted(
+        area for area, values in sources.items() if "hse_rfd_asfr_all_births" in values
+    )
     neural_codes = set(neural.iso3.dropna().astype(str))
     common_codes = sorted(abm_codes & neural_codes)
     coverage = pd.DataFrame([
@@ -47,6 +50,8 @@ def build_report(abm: pd.DataFrame, neural: pd.DataFrame, wpp_codes: set[str]) -
         f"- WPP2024 mapped territories: {len(wpp_codes)}.",
         f"- ABM forecasts: {len(abm_codes)} territories, {len(abm):,} rows, {int(abm.year.min())}–{int(abm.year.max())}.",
         f"- Empirical-TFR calibrated ABM territories: {len(calibrated)}.",
+        f"- HSE RFD all-birth ASFR override: {len(hse_rfd_areas)} ({', '.join(hse_rfd_areas) or 'none'}).",
+        "- HSE RFD is used only for Russian fertility when explicitly enabled; WPP2024 female exposure and mortality qx remain unchanged. HSE RFD describes Russia in borders as of 17 March 2014.",
         f"- WPP-ASFR fallback territories without observed empirical TFR: {len(fallback)} ({', '.join(fallback) or 'none'}).",
         f"- NeuralTFR direct forecast: {len(neural_codes)} territories, {len(neural):,} rows, {int(neural.year.min())}–{int(neural.year.max())}.",
         f"- ABM/NeuralTFR common territory cohort: {len(common_codes)}.",
