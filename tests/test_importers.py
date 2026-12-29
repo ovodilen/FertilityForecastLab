@@ -17,7 +17,7 @@ def test_import_neuraltfr_aggregates_seed_ensemble(tmp_path, monkeypatch):
     module = load_script("import_neuraltfr")
     predictions = pd.DataFrame({
         "id": [643, 643], "period": [2006, 2006], "year": [2007, 2007],
-        "row_set": ["test", "test"], "in_balanced": [True, True],
+        "row_set": ["test", "test"], "in_balanced": [True, False],
         "y_hat_025": [1.0, 1.2], "y_hat_100": [1.1, 1.3], "y_hat_500": [1.2, 1.4],
         "y_hat_900": [1.3, 1.5], "y_hat_975": [1.4, 1.6],
     })
@@ -28,7 +28,7 @@ def test_import_neuraltfr_aggregates_seed_ensemble(tmp_path, monkeypatch):
     out = module.import_predictions(prediction_file, wpp_file, tmp_path / "out.csv")
     assert len(out) == 1
     assert out.iloc[0].model == "NeuralTFR"
-    assert abs(out.iloc[0]["median"] - 1.3) < 1e-12
+    assert abs(out.iloc[0]["median"] - 1.2) < 1e-12
 
 
 
