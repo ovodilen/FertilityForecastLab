@@ -53,7 +53,7 @@ The workflow reads `data/raw/gbd2021/GBD_1950_2100_TFR.CSV` from the external Ne
 - The GBD adapter provides the 2.5% and 97.5% bounds only. It leaves 10% and 90% quantiles empty rather than inventing an 80% interval.
 - The four-way comparison in 2024–2038 is aligned by calendar year and common-country intersection, but it is not origin-vintage matched: GBD has a two-year-earlier information cutoff than the 2023-origin ABM, BayesTFR and NeuralTFR runs.
 
-IHME use is governed by its non-commercial user agreement, not a permissive open-data licence. The raw source and country-year GBD forecast rows are not committed or uploaded as public workflow artifacts. Public reports/artifacts contain aggregate cross-country comparisons only. Required attribution: **“Source: Institute for Health Metrics and Evaluation. Used with permission. All rights reserved.”** Do not redistribute IHME source data or imply IHME endorsement. See [data sources and licensing](data_sources.md).
+IHME use is governed by its non-commercial user agreement, not a permissive open-data licence. The raw source and country-year GBD forecast rows are not committed or uploaded as public workflow artifacts. IHME-derived public report outputs are aggregate cross-country summaries only. Artifacts may separately contain the other methods' own forecast files; no country-year GBD rows are published. Required attribution: **“Source: Institute for Health Metrics and Evaluation. Used with permission. All rights reserved.”** Do not redistribute IHME source data or imply IHME endorsement. See [data sources and licensing](data_sources.md).
 
 ## Agent-based model
 
