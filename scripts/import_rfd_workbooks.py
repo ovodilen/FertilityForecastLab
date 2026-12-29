@@ -113,7 +113,7 @@ def main() -> None:
     )
     period.to_csv(
         args.out_dir / "russia_hse_rfd_period.csv.xz",
-        index=False, float_format="%.6f", compression="gzip",
+        index=False, float_format="%.6f", compression="xz",
     )
     print(
         f"Wrote HSE RFD: {len(asfr)} years of ASFR across {len(AGES)} maternal ages; "
