@@ -71,7 +71,7 @@ A separate benchmark now runs ABM v0.2 for all WPP territories with sufficient e
 
 Current global run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52403568404. It is in the WPP input download stage; global forecast scores are not yet available.
 
-## Long-run scenario 2023–2100
+## Long-run scenario: forecast years 2022–2100 (origins 2021 and 2023)
 
 The long-run workflow compares four published/modelled paths: ABM and BayesTFR from origin 2023, the published NeuralTFR direct forecast through 2038 (origin 2023), and the IHME GBD 2021 Reference forecast from origin 2021 through 2100. Because GBD has a different information cutoff, the four-way comparison is calendar-year aligned for 2024–2038 but is not a same-origin backtest. From 2039 onward, only ABM, BayesTFR and GBD have direct forecasts; NeuralTFR is not silently extrapolated.
 
