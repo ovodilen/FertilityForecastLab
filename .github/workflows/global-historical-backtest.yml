@@ -87,7 +87,6 @@ jobs:
           python scripts/import_bayestfr.py \
             --summary-dir external/NeuralTFR/results/bayestfr \
             --origins 1995 2000 2006 \
-            --expected-country-count 237 \
             --horizon 15 \
             --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
             --out forecasts/bayestfr_global.csv
@@ -98,6 +97,7 @@ jobs:
             --panel data/processed/wpp2024_fertility_age.csv.gz \
             --observed data/processed/empirical_tfr.csv \
             --origins 1995 2000 2006 \
+            --expected-country-count 237 \
             --horizon 15 \
             --replicates 10 \
             --agents-per-age 32 \
