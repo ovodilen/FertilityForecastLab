@@ -127,6 +127,12 @@ def main() -> None:
     common = set.intersection(*(model_cells[model] for model in sorted(EXPECTED_MODELS)))
     if not common:
         raise ValueError('the three models have no common observed country-origin-year cells')
+    common_origins = {int(cell[1]) for cell in common}
+    if common_origins != EXPECTED_ORIGINS:
+        raise ValueError(
+            f'common evaluation cohort must contain all origins {sorted(EXPECTED_ORIGINS)}; '
+            f'found {sorted(common_origins)}'
+        )
     keys = ['iso3', 'origin', 'year']
     common_index = pd.MultiIndex.from_tuples(sorted(common), names=keys)
     common_frame = merged.set_index(keys).loc[common_index].reset_index()
