@@ -277,7 +277,7 @@ def main() -> None:
         "- ABM intervals quantify stochastic simulation variation conditional on fixed priors; they do not include parameter, data-vintage, migration or structural uncertainty.",
         f"- NeuralTFR direct forecast covers {neural_countries} countries and ends in 2038.",
         f"- IHME GBD 2021 Reference forecast maps to {ihme_countries} WPP ISO3 areas. The GBD model reports 95% uncertainty intervals only; no 80% interval is inferred.",
-        "- For GBD, the central reference estimate is the val field; lower and upper are mapped to the 2.5% and 97.5% bounds. Alternative IHME scenarios are not mixed into the Reference baseline.",
+        "- For GBD, the provider's central point estimate is the val field; it is placed in the shared forecast centre column only for schema compatibility and must not be interpreted as an IHME posterior median. Lower and upper are mapped to the 2.5% and 97.5% bounds. Alternative IHME scenarios are not mixed into the Reference baseline.",
         "- Latest empirical TFR year across the source panel: "
         f"{int(latest_observed.max())}; WPP scenario data extend to {latest_wpp}.",
         "",
