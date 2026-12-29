@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - "codex/neuraltfr-refresh-*"
+      - "codex/neuraltfr-checkpoints-in-repo-*"
     paths:
       - "scripts/prepare_neuraltfr_refresh.py"
       - "scripts/summarize_neuraltfr_refresh.py"
