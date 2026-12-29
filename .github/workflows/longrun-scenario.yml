@@ -96,11 +96,12 @@ jobs:
 
       - name: Install BayesTFR and WPP2024 R data packages
         run: |
-          Rscript -e 'install.packages(c("remotes", "snowFT"), repos = "https://cloud.r-project.org")'
+          Rscript -e 'print(getOption("repos")); stopifnot(any(grepl("packagemanager.posit.co", getOption("repos"))))'
+          Rscript -e 'install.packages(c("remotes", "snowFT"), repos = getOption("repos"))'
           Rscript -e 'remotes::install_local("external/wpp2024", upgrade = "never")'
-          Rscript -e 'install.packages("bayesTFR", repos = "https://cloud.r-project.org")'
+          Rscript -e 'install.packages("bayesTFR", repos = getOption("repos"))'
           Rscript -e 'cat("bayesTFR ", as.character(packageVersion("bayesTFR")), "\\n", sep = "")'
-          Rscript -e 'stopifnot(requireNamespace("wpp2024", quietly = TRUE), requireNamespace("snowFT", quietly = TRUE))'
+          Rscript -e 'stopifnot(requireNamespace("wpp2024", quietly = TRUE), requireNamespace("snowFT", quietly = TRUE), requireNamespace("bayesTFR", quietly = TRUE))'
 
       - name: Run full BayesTFR posterior to 2100
         env:
