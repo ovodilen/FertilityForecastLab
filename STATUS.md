@@ -106,7 +106,7 @@ The separate all-territory ABM scenario (237 WPP areas through 2100) with the cu
 
 - No result proves the ABM matches or outperforms NeuralTFR or BayesTFR.
 - The five-country diagnostic cohort is too small for global or strong inferential conclusions.
-- Full-country backtest and 2100 scenario comparison have not yet completed.
+- Full-country historical, WPP2024 latest-release and 2100 scenarios are being rerun under the independent country-origin-replicate seed scheme; the earlier completed metrics above are explicitly labelled as prior-seed baselines.
 - The ABM's education, income, housing and reproductive-behaviour attributes still use latent priors rather than harmonized global microdata estimates.
 - Partner formation, family/kinship networks, endogenous migration and the complete socio-economic country-agent system in the paper are not implemented.
 - ABM intervals still omit behavioural-parameter, data-vintage, migration and model-structure uncertainty.
