@@ -70,8 +70,8 @@ jobs:
             data/raw/russia_rfd/manifest.json
             data/raw/russia_rfd/ATTRIBUTION.txt
             reports/russia_rfd/workbook_inventory.json
-            data/processed/russia_hse_rfd_asfr.csv.gz
-            data/processed/russia_hse_rfd_period.csv.gz
+            data/processed/russia_hse_rfd_asfr.csv.xz
+            data/processed/russia_hse_rfd_period.csv.xz
           if-no-files-found: error
           compression-level: 6
           retention-days: 30
