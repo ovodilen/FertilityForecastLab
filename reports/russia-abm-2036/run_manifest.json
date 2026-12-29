@@ -16,6 +16,12 @@
     "forecasts/russia/abm_wpp_native_2023_2036.csv": "0f5db0d84fef57934174dda7176650fdd12e3805640d6091ccd60d337012ef83",
     "forecasts/russia/abm_hse_rfd_native_2023_2036.csv": "f0e70f6b4a8239da52f818f3efa2847b52ac0fc5df3049b93eb61ce9eba5029a",
     "forecasts/russia/abm_hse_rfd_wpp_level_2023_2036.csv": "2f015869e05516649d7fcbb63e30d7c4bc22cfd0de39e05b36bacf85212d9860",
-    "reports/russia-abm-2036/russia_abm_four_variant_comparison_2024_2036.csv": "502e1ffd26a06e3760061f54dd26b12786785150a2e11b75b178becd99e1f31b"
+    "reports/russia-abm-2036/russia_abm_four_variant_comparison_2024_2036.csv": "80eeeaf383197ed58afd3f3d4f539a3b99c13532b6ebb45cb16a7a65d984fd23"
+  },
+  "artifact": {
+    "workflow_run_id": 52518336715,
+    "workflow_run_url": "https://github.com/ovodilen/FertilityForecastLab/actions/runs/52518336715",
+    "sha256": "cb1f9d827bc516af4f24e6f908f03725f210b7b210f223f567edb84cc9c57018",
+    "original_summary_csv_sha256": "502e1ffd26a06e3760061f54dd26b12786785150a2e11b75b178becd99e1f31b"
   }
 }
