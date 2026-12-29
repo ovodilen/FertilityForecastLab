@@ -49,7 +49,7 @@ Each row in the ABM state table records an integer number of representative agen
 
 Agent attributes for education, income, housing and reproductive behaviour still use explicit latent priors, not harmonized microdata estimates. The current ABM does not yet include male/couple matching, detailed kinship networks, migration or endogenous macro-social transitions. Its intervals cover stochastic agent events conditional on fixed priors and model structure, not full demographic forecast uncertainty.
 
-## Historical 15-year backtest: first v0.2 results
+## Historical 15-year backtest: current independent-seed v0.2 results
 
 The v0.2 historical pilot uses WPP2024 and the recorded upstream NeuralTFR/BayesTFR forecasts at origins 1995, 2000 and 2006. The ABM is run for China, India, Nigeria, Russia and the United States, with 10 stochastic replicates and 32 representatives per single age. All three methods are scored on the same **225 observed country-origin-year cells** across these five countries.
 
@@ -67,7 +67,7 @@ Current independent-seed WPP pilot and artifact (main, 29 December 2026): https:
 
 Detailed results, scores by origin, country MAE and paired tests: [v0.2 representative-agent report](reports/pilot/v0.2-representative-agent-results.md). The earlier ABM v0.1 report is retained as a superseded audit baseline. See [the Russian HSE/WPP fertility-source sensitivity report](docs/russia-abm-source-sensitivity.md) for a controlled four-variant ABM comparison through 2036. It is a source-sensitivity experiment, not an accuracy ranking.
 
-## WPP2024 latest-release benchmark — complete
+## WPP2024 latest-release benchmark — prior shared-seed baseline; rerun in progress
 
 The previously completed three-method comparison (run 52599369534) is a pre-independent-seed baseline. A fresh WPP2024 evaluation with the current country-origin-replicate seed scheme is running at [run 52615346311](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346311); until it completes, the old numerical values below should be read as historical baseline results, not current-seed performance. The comparison evaluates the published WPP2024 BayesTFR trajectory, NeuralTFR's 10-seed forecast ensemble and ABM v0.2 from origin 2023. The 2024 primary common cohort contains 69 countries. NeuralTFR has the lowest MAE (0.0986) and sMAPE (5.13%); ABM has a slightly lower RMSE (0.1802 vs 0.1843). The country-paired comparison does not establish a significant MAE difference between ABM and NeuralTFR after Holm correction. BayesTFR's MAE is 0.1774 on this cohort.
 
@@ -77,7 +77,7 @@ Detailed methodology and results: [WPP2024 latest-release benchmark](docs/wpp202
 
 This is a three-method modern-vintage benchmark, not the four-method global historical backtest: IHME GBD 2021 has a different forecast origin and is handled in the separate long-run scenario.
 
-## Full-country historical backtest — complete
+## Full-country historical backtest — prior shared-seed baseline; rerun in progress
 
 The previous global ABM v0.2 backtest (run 52604584496) completed successfully for all 237 WPP areas using the former shared-seed allocation. A rerun with independent country-origin-replicate streams is now in progress at [run 52615346422](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346422). The metrics below remain the archived pre-change baseline and will be superseded when the rerun completes. The strict three-model intersection contains **210 ISO3 areas and 8,100 observed country-origin-year cells** across origins 1995, 2000 and 2006 (15-year horizons). All three methods are scored on the same cells.
 
