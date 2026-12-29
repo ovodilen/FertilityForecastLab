@@ -75,7 +75,7 @@ Current global run: https://github.com/ovodilen/FertilityForecastLab/actions/run
 
 The long-run workflow compares four published/modelled paths: ABM and BayesTFR from origin 2023, the published NeuralTFR direct forecast through 2038 (origin 2023), and the IHME GBD 2021 Reference forecast from origin 2021 through 2100. Because GBD has a different information cutoff, the four-way comparison is calendar-year aligned for 2024–2038 but is not a same-origin backtest. From 2039 onward, only ABM, BayesTFR and GBD have direct forecasts; NeuralTFR is not silently extrapolated.
 
-The IHME source and country-year forecast rows remain in the pinned external checkout and ephemeral workflow files. Public reports/artifacts contain only aggregate comparisons under IHME's non-commercial use and attribution terms; they do not redistribute the source file or country-year GBD forecast table.
+The IHME source and country-year forecast rows remain in the pinned external checkout and ephemeral workflow files. IHME-derived public report content and artifacts are limited to aggregate comparisons under IHME's non-commercial use and attribution terms; the source file and country-year GBD forecast table are not redistributed. The same artifact may separately contain the other methods' own forecast outputs.
 
 The long-run workflow and aggregate report are reproducible from the pinned sources. See [the long-run scenario protocol](docs/long_run_scenario.md) and [the data-source/licensing notes](docs/data_sources.md).
 
