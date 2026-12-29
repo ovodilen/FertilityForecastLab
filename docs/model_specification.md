@@ -33,6 +33,8 @@ where `b[a]` is the OLS slope in the recent observed log-ASFR series and `tau` i
 5. **Mortality.** Representative agents are sampled for survival using age-specific female `qx`. Historical backtests hold mortality at the forecast-origin schedule. The long-run scenario can supply WPP2024 Medium future `qx` schedules explicitly.
 6. **Aggregation.** Annual ASFR is represented births at maternal age `a` divided by represented female person-years at age `a`; annual TFR is the sum of ASFR across ages 15–49.
 
+Each simulation replicate uses a deterministic pseudorandom stream whose seed is derived from the configured base seed, ISO3 area, forecast origin and replicate index (BLAKE2b). Re-running the same country-origin-replicate tuple is reproducible, while different countries and origins do not reuse the same initial random stream. This avoids coupling country-level Monte Carlo errors merely because runs share a global base seed.
+
 The reported ABM intervals are quantiles across independent simulation replicates. They currently include only this stochastic event/initialization variation conditional on fixed priors and model structure. They do **not** yet include posterior uncertainty in behavioural coefficients, data-vintage uncertainty, migration uncertainty or structural uncertainty. Increasing the number of replicates improves Monte Carlo stability but does not fix those omitted sources of uncertainty.
 
 ## 2.1 Russian fertility schedule override
