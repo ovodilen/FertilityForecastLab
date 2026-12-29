@@ -394,7 +394,7 @@ def main() -> None:
         )
     lines += [
         "",
-        "coverage_by_country_year.csv records every observed country-year and the availability of each model forecast. The missing_models and in_common_cohort columns explain every exclusion.",
+        "coverage_by_country_year.csv records every observed country-year in each evaluation window and the availability of each model forecast. The missing_models and in_common_cohort columns explain every exclusion.",
         "",
         "## Доступные фактические данные",
         "",
