@@ -10,7 +10,7 @@
 - NeuralTFR and BayesTFR recorded forecast importers, common-cohort evaluation, pooled and origin-specific scores, country-level errors and country-paired bootstrap/Holm comparisons.
 - The WPP2024 latest-release benchmark records every observed country-year, each model's forecast availability and the reason a cell is excluded from the three-model common cohort.
 - Full-country report generator and workflow are implemented; WPP frames are now partitioned once by ISO3 to avoid repeated scans of the 3.6-million-row panel.
-- **60 Python tests passed** on `main` commit `1784785`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52605181233
+- **60 Python tests passed** on `main` commit `761f669`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52610308304
 - The global benchmark now fails closed unless all three models (ABM-reconstruction, NeuralTFR and BayesTFR), all three origins (1995, 2000, 2006), and at least one common observed country-origin-year cell per origin survive the final observed-outcome intersection.
 - Local-only NES/RusFMD importer added; it validates and normalizes locally downloaded fertility/mortality TXT files, preserves region/sex codes, and keeps observations out of Git under the provider's data-use restrictions. Real NES files have not yet been imported or validated in CI.
 
@@ -45,12 +45,29 @@ Four ABM v0.2 runs share origin 2023, WPP2024 exposure and Medium mortality, see
 
 The HSE level-match multiplier is 1.039027844. Over 2024–2036 the mean absolute annual median difference is 0.0465 for native HSE versus WPP, but 0.0104 for level-matched HSE versus WPP. Thus much of the raw-source gap reflects the starting TFR level; the remaining age-pattern/trend difference is smaller but non-zero. This is a scenario sensitivity analysis, not a validation against future observed births. HSE and WPP territory and youngest-age definitions are not fully harmonized. Full interpretation and attribution: [Russia source-sensitivity report](docs/russia-abm-source-sensitivity.md).
 
-## Full-country historical backtest — in progress
+## Full-country historical backtest — complete
 
-Current workflow on `main` commit `97380a7`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496
+Successful run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496  
+Artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496/artifacts/18182407464  
+Run code commit: `97380a7c3caa4820701c717dc28492f7d99444ba`.
 
-This latest run is rebuilding its inputs under the new fail-closed cohort validation. The preceding run on the parent revision was cancelled when the final origin-intersection check was merged. Earlier preparation completed successfully: WPP2024 panel, empirical TFR panel, and recorded NeuralTFR/BayesTFR historical forecasts. The full backtest will run ABM v0.2 for all 237 WPP territories, then require a common observed cohort across all three models and all three origins before publishing scores. No global performance scores are available yet.
+ABM v0.2 ran for all 237 WPP ISO3 areas, using 10 replicates and 32 representatives per age. The fail-closed cohort validation required exactly ABM-reconstruction, NeuralTFR and BayesTFR, all three forecast origins (1995, 2000, 2006), and an observed common intersection that retained every origin. The final cohort contains **210 areas and 8,100 country-origin-year cells**: 3,105 at origin 1995 (207 areas), 2,790 at origin 2000 (186 areas), and 2,205 at origin 2006 (147 areas).
 
+### Pooled common-cohort results
+
+| Model | MAE | RMSE | sMAPE | 80% coverage | 95% coverage | Winkler 80 | Winkler 95 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| NeuralTFR | **0.2494** | **0.3734** | **9.72%** | 81.2% | 95.6% | **1.1434** | **1.6244** |
+| BayesTFR | 0.2847 | 0.4523 | 10.65% | 80.1% | 94.1% | 1.2739 | 1.8211 |
+| ABM-reconstruction | 0.2849 | 0.4108 | 11.75% | 61.3% | 72.3% | 1.5945 | 3.6974 |
+
+NeuralTFR has the lowest point-error and interval scores. ABM's pooled MAE is effectively tied with BayesTFR, but its sMAPE and probabilistic scores are worse. ABM's intervals materially under-cover, even before accounting for omitted parameter and structural uncertainty.
+
+The common-cohort country-paired analysis finds a positive country-average MAE difference for ABM versus NeuralTFR (+0.0339; 95% country-bootstrap CI +0.0107 to +0.0585; Holm-adjusted signed-rank p=0.00048), and for BayesTFR versus NeuralTFR (+0.0508; CI +0.0283 to +0.0753; p=0.00209). For ABM versus BayesTFR, the bootstrap CI for the mean country difference includes zero (−0.0544 to +0.0193); the Wilcoxon p-value tests a signed-rank location parameter, not that mean difference. Accordingly, the project does not claim a decisive ABM mean-MAE advantage over BayesTFR.
+
+ABM used observed empirical TFR calibration in 230 areas and a WPP-ASFR fallback in seven (ESH, FLK, LKA, PSE, SDN, VAT, WLF). Full interpretation, per-origin metrics, cohort sizes, paired-test methodology and limitations: [global historical results](docs/global-historical-results.md).
+
+This is a pseudo-real-time origin-cut evaluation, not a strict vintage-matched backtest. The current WPP2024 and empirical data vintages are used and truncated at each origin; upstream NeuralTFR/BayesTFR forecast records are used as supplied. The ABM's 10 simulation replicates are insufficient for stable extreme-quantile estimation, and its intervals omit uncertainty in behavioural parameters, migration, data vintages and model structure.
 ## WPP2024 latest-release benchmark — complete
 
 Run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369534
