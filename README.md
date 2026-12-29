@@ -21,7 +21,7 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
-GitHub Actions passes **60 Python tests** on `main`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52605181233
+GitHub Actions passes **60 Python tests** on `main`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52610308304
 
 ## Real data and reproducibility
 
@@ -77,11 +77,17 @@ Detailed methodology and results: [WPP2024 latest-release benchmark](docs/wpp202
 
 This is a three-method modern-vintage benchmark, not the four-method global historical backtest: IHME GBD 2021 has a different forecast origin and is handled in the separate long-run scenario.
 
-## Full-country historical backtest
+## Full-country historical backtest — complete
 
-A separate benchmark now runs ABM v0.2 for all WPP territories with sufficient empirical history, at the same three 15-year forecast origins. NeuralTFR and BayesTFR use their pinned upstream recorded forecasts. Scores and statistical comparisons will use the identical common country-origin-year intersection.
+The global ABM v0.2 backtest completed successfully for all 237 WPP areas. The strict three-model intersection contains **210 ISO3 areas and 8,100 observed country-origin-year cells** across origins 1995, 2000 and 2006 (15-year horizons). All three methods are scored on the same cells.
 
-Current full-country run on `main`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496. This run uses the strict cohort checks now in `main`; the job has started and is rebuilding the workflow inputs before ABM v0.2 is run for all 237 WPP territories. Global forecast scores are not yet available.
+On the pooled common cohort, NeuralTFR leads with MAE **0.2494**, RMSE **0.3734** and sMAPE **9.72%**. BayesTFR and ABM have nearly identical MAE (0.2847 vs 0.2849), but BayesTFR has lower sMAPE and substantially better interval coverage. ABM's 80% and 95% intervals cover only **61.3%** and **72.3%** of observed outcomes, respectively. NeuralTFR has coverage of 81.2% and 95.6%; BayesTFR 80.1% and 94.1%.
+
+The country-paired analysis also favours NeuralTFR over both alternatives. It does **not** establish a clear mean-MAE advantage of ABM over BayesTFR: the bootstrap CI for the equal-country mean difference includes zero, while the Wilcoxon signed-rank test addresses a different location parameter. The detailed report explains this distinction, the cell-weighted versus equal-country averages, and the per-origin results.
+
+Detailed results and limitations: [full-country historical benchmark](docs/global-historical-results.md). Successful run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496. [Downloadable artifact](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496/artifacts/18182407464).
+
+This is an origin-cut pseudo-real-time backtest, not a fully vintage-matched evaluation: current revised WPP2024 and empirical histories are clipped at each origin; NeuralTFR and BayesTFR are recorded upstream forecasts. The ABM uses only 10 stochastic replicates, and its intervals omit behavioural-parameter and structural uncertainty. The results do not establish parity with NeuralTFR.
 
 ## Long-run scenario: forecast years 2022–2100 (origins 2021 and 2023)
 
