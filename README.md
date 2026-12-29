@@ -59,6 +59,8 @@ The v0.2 historical pilot uses WPP2024 and the recorded upstream NeuralTFR/Bayes
 
 NeuralTFR has the lowest point errors in this diagnostic sample. ABM's pooled MAE is only 0.0039 above BayesTFR and its RMSE is lower, but its sMAPE and interval scores are worse. ABM predictive intervals remain under-dispersed. No pairwise point-error advantage is statistically significant after Holm correction; there are only five independent country clusters.
 
+**IHME GBD 2021 is not included in this 1995/2000/2006 historical backtest.** Its published reference forecast has origin 2021; using its retrospective estimates for those earlier origins would introduce look-ahead bias. GBD is included separately in the long-run comparison from its published 2021 origin.
+
 Completed WPP pilot and artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52402605980
 
 Detailed results, scores by origin, country MAE and paired tests: [v0.2 representative-agent report](reports/pilot/v0.2-representative-agent-results.md). The earlier ABM v0.1 report is retained as a superseded audit baseline.
