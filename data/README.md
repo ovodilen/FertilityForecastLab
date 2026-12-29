@@ -4,7 +4,7 @@ Normalized datasets used by the fertility forecasting workflows.
 
 | File | Contents |
 |---|---|
-| processed/wpp2024_fertility_age.csv.xz | WPP2024 Medium single-age female exposure, mortality qx and ASFR, 237 ISO3 territories, 1950–2100, ages 0–100. |
+| processed/wpp2024_fertility_age.csv.gz | WPP2024 Medium single-age female exposure, mortality qx and ASFR, 237 ISO3 territories, 1950–2100, ages 0–100. |
 | processed/empirical_tfr.csv | Annual median observed TFR panel used for calibration and evaluation. |
 | processed/empirical_tfr_raw.csv | Deduplicated raw observed TFR records before annual aggregation. |
 | processed/wpp_manifest_retrieval.json | Official UN source URLs, retrieval metadata, file sizes and SHA-256 hashes. |
