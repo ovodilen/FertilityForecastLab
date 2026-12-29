@@ -1,4 +1,4 @@
-# Long-run fertility scenario protocol (2023–2100)
+# Long-run fertility scenario protocol (origins 2021/2023; forecasts 2022–2100)
 
 ## Purpose
 
