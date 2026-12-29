@@ -41,6 +41,8 @@ public repository, provided that attribution and the source link are retained.
   person-years at age x. The rate is a births-per-woman-year measure; do not
   apply a second division by 1,000 unless the workbook explicitly stores rates
   per 1,000.
+- The youngest ASFR field (`BraOAT15` / `age_15`) is the provider's 15-and-younger
+  group; ages 16-49 are single-year age groups.
 - The latest RFD page reports data through 2023. The 2024 data are used in
   population exposures in its denominator, not as 2024 fertility observations.
 
@@ -48,10 +50,10 @@ public repository, provided that attribution and the source link are retained.
 
 `scripts/download_rfd.py` retrieves the three period
 workbooks linked from the HSE RFD page and records the exact source URLs and
-SHA-256 hashes in `manifest.json`. The Excel schemas are
-inspected by `scripts/inspect_rfd_workbooks.py`; conversion
-to the project's canonical ASFR format must be based on the verified workbook
-sheet/column names, not guessed column positions.
+SHA-256 hashes in `manifest.json`. `scripts/import_rfd_workbooks.py` normalizes
+the verified workbook sheets into `data/processed/russia_hse_rfd_asfr.csv.xz`
+and `data/processed/russia_hse_rfd_period.csv.xz`. The workbook schemas are
+also inspected by `scripts/inspect_rfd_workbooks.py`.
 
 Recommended attribution:
 
