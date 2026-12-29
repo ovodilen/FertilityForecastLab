@@ -108,11 +108,11 @@ def main() -> None:
     )
     args.out_dir.mkdir(parents=True, exist_ok=True)
     asfr.to_csv(
-        args.out_dir / "russia_hse_rfd_asfr.csv.gz",
-        index=False, float_format="%.6f", compression="gzip",
+        args.out_dir / "russia_hse_rfd_asfr.csv.xz",
+        index=False, float_format="%.6f", compression="xz",
     )
     period.to_csv(
-        args.out_dir / "russia_hse_rfd_period.csv.gz",
+        args.out_dir / "russia_hse_rfd_period.csv.xz",
         index=False, float_format="%.6f", compression="gzip",
     )
     print(
