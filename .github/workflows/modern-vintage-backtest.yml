@@ -1,14 +1,6 @@
 name: modern-vintage-backtest
 
 on:
-  push:
-    paths:
-      - '.github/workflows/modern-vintage-backtest.yml'
-      - 'scripts/run_modern_vintage_backtest.py'
-      - 'tests/test_modern_vintage_backtest.py'
-      - 'src/fertility_lab/**'
-      - 'data/processed/empirical_tfr.csv'
-      - 'data/processed/wpp2024_fertility_age.csv.gz'
   workflow_dispatch:
 
 permissions:
