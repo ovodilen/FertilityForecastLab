@@ -78,7 +78,7 @@ The workflow creates:
 - forecasts/longrun/bayestfr_2023.csv
 - forecasts/longrun/neuraltfr_2023.csv (ends in 2038)
 - forecasts/longrun/ihme_gbd2021_2021.csv (origin 2021; internal workflow file only)
-- forecasts/longrun/all_models_2023.csv (combined internally; not published as a raw country-year GBD table)
+- forecasts/longrun/all_models_multi_origin.csv (combined internally; not published as a raw country-year GBD table)
 - aggregate, common-country milestone summaries and pairwise scenario differences at 2038, 2050, 2075 and 2100;
 - WPP and empirical input hashes;
 - BayesTFR phase diagnostics, version and R session details.
