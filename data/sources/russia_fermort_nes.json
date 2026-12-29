@@ -1,0 +1,47 @@
+{
+  "dataset": "Russian Fertility and Mortality Database (RusFMD)",
+  "provider": "Center for Demographic Research, New Economic School",
+  "source_page": "https://www.nes.ru/research-main/research-centers/demogr/demogr-fermort-data",
+  "agreement": "https://www.nes.ru/research-main/research-centers/demogr/demogr-fermort-agreement",
+  "description": "https://www.nes.ru/files/research/demogr/mort-database/description/RU/01-DemographicDatabaseDescription03-09-15.pdf",
+  "documented_indicators": {
+    "fertility": "Single-year maternal-age rates for Russia and regions (documented regional series 1989-2014); age 15 and younger, ages 16-54, and age 55 and older.",
+    "mortality": "Single-year age-specific rates by sex for Russia and regions (documented regional series 1989-2014); ages 0-99 and age 100 and older.",
+    "mortality_by_cause": "Five-year age groups and sex for selected periods, subject to ICD coding changes."
+  },
+  "update_notice": {
+    "date": "2017-08-08",
+    "note": "NES announced that data for 2016 had been added; the 2015 description PDF still documents main regional series through 2014. Import tooling records the actual years present in each locally obtained file."
+  },
+  "format": "Whitespace-delimited TXT with Year, Reg, Group, optional Sex and age-specific columns.",
+  "units": "Coefficients per 1,000,000 persons; normalized by dividing by 1,000,000.",
+  "group_codes": {
+    "T": "total population",
+    "U": "urban population",
+    "R": "rural population"
+  },
+  "restrictions": [
+    "Research use only.",
+    "Commercial use is prohibited.",
+    "Source data may not be published in part or in whole or transferred to third parties."
+  ],
+  "integration_policy": "Raw and normalized observations remain local under data/local/russia_nes/ (Git-ignored). Region and sex codes are preserved verbatim; no undocumented conversion to WPP ISO3, male/female labels, or life-table qx is performed.",
+  "update_history": [
+    {
+      "date": "2017-08-08",
+      "evidence": "NES announcement states data for 2016 were added and 2015 federal-district boundaries corrected."
+    },
+    {
+      "date": "2018-12-31",
+      "evidence": "NES 2018 institutional self-assessment reports that fertility and mortality indicators were available through 2017 inclusive."
+    }
+  ],
+  "coverage_caveat": "The 2015 technical description lists the regional annual age-specific series through 2014. Later NES notices extend coverage; exact coverage is taken from each downloaded file, not assumed from the old PDF filename.",
+  "known_limitations": [
+    "The technical description places the 1989-2014 regional data on territorial units corresponding to Russia's administrative division at the beginning of 2012; preserve source territory codes rather than assuming modern boundaries.",
+    "Some territory/year observations are unavailable. Examples in the source description include Nenets, Khanty-Mansi and Yamalo-Nenets autonomous okrugs from 1990; Ingushetia from 1995; Chechnya and Ingushetia combined under code 1196 through 1992; and other gaps for Chechnya in 1993-2003.",
+    "The national 2014 values in the source description exclude the Republic of Crimea and Sevastopol.",
+    "Births with unknown maternal age were proportionally redistributed across age groups; deaths with unknown age were proportionally distributed across age groups.",
+    "Birth-order rates after 1999 are incomplete for many regions; the all-birth age-specific fertility series is preferred for primary comparisons."
+  ]
+}
