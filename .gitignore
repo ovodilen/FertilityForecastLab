@@ -16,3 +16,7 @@ forecasts/
 reports/
 *.Rproj.user
 .Rhistory
+
+# NES data-use terms prohibit publishing or transferring raw observations.
+data/raw/russia_nes/
+data/local/russia_nes/
