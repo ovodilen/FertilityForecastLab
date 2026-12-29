@@ -73,7 +73,7 @@ The previously completed three-method comparison (run 52599369534) is a pre-inde
 
 Only 70 observed country-year records are available for 2024 and 10 for 2025; the three-model common cohort retains 69 and 9 respectively. The 2025 sample is sparse and is not the primary basis for conclusions. The report documents the distinct central-forecast and interval constructions, revised-input vintage limitation, and the exact multiple-testing procedure.
 
-Detailed methodology and results: [WPP2024 latest-release benchmark](docs/wpp2024-latest-results.md). Successful run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369534. [Workflow artifact](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369534/artifacts/18182765267).
+Detailed methodology and archived results: [WPP2024 latest-release benchmark](docs/wpp2024-latest-results.md). Prior shared-seed run and artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369534. Current independent-seed rerun: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346311.
 
 This is a three-method modern-vintage benchmark, not the four-method global historical backtest: IHME GBD 2021 has a different forecast origin and is handled in the separate long-run scenario.
 
@@ -85,7 +85,7 @@ On the pooled common cohort, NeuralTFR leads with MAE **0.2494**, RMSE **0.3734*
 
 The country-paired analysis also favours NeuralTFR over both alternatives. It does **not** establish a clear mean-MAE advantage of ABM over BayesTFR: the bootstrap CI for the equal-country mean difference includes zero, while the Wilcoxon signed-rank test addresses a different location parameter. The detailed report explains this distinction, the cell-weighted versus equal-country averages, and the per-origin results.
 
-Detailed results and limitations: [full-country historical benchmark](docs/global-historical-results.md). Successful run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496. [Downloadable artifact](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496/artifacts/18182407464).
+Detailed results and limitations: [archived full-country historical benchmark](docs/global-historical-results.md). Prior shared-seed run and artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496. Current independent-seed rerun: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346422.
 
 This is an origin-cut pseudo-real-time backtest, not a fully vintage-matched evaluation: current revised WPP2024 and empirical histories are clipped at each origin; NeuralTFR and BayesTFR are recorded upstream forecasts. IHME GBD 2021 is excluded because its published forecast origin is 2021, so it cannot be fairly inserted into the 1995/2000/2006 backtest; it is assessed separately in the long-run multi-origin scenario. The ABM uses only 10 stochastic replicates, and its intervals omit behavioural-parameter and structural uncertainty. The results do not establish parity with NeuralTFR.
 
