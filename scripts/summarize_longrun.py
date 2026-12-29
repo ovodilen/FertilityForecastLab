@@ -295,7 +295,7 @@ def main() -> None:
         "",
         "## IHME source and publication restrictions",
         "",
-        "IHME GBD 2021 TFR source file is read from the pinned NeuralTFR checkout; it is not copied into this repository. This report and its workflow artifacts contain aggregate cross-country summaries only. The raw IHME file and country-year IHME forecasts are not included in public repository files or Actions artifacts.",
+        "IHME GBD 2021 TFR source file is read from the pinned NeuralTFR checkout; it is not copied into this repository. IHME-derived results in public reports and artifacts are aggregate cross-country summaries only. Separate ABM, NeuralTFR and BayesTFR forecast files may be included, but the raw IHME file and country-year IHME forecast rows are not included in public repository files or Actions artifacts.",
         "",
         'IHME attribution: "Source: Institute for Health Metrics and Evaluation. Used with permission. All rights reserved."',
         "IHME data are used under the non-commercial terms of the IHME user agreement. Do not redistribute the source file or country-year GBD forecast table, and do not imply IHME endorsement.",
