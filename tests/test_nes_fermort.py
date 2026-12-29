@@ -56,3 +56,20 @@ def test_import_nes_rejects_negative_rates(tmp_path):
 
     with pytest.raises(ValueError, match="negative rates"):
         import_nes_fertility(path)
+
+
+
+def test_import_nes_fertility_supports_headerless_source_file(tmp_path):
+    columns = ["Year", "Reg", "Group", *[f"Bra{age}" for age in range(15, 56)]]
+    path = tmp_path / "BRa1989-2014.txt"
+    path.write_text(
+        "2014 1001 T " + " ".join(["3000"] * 41) + "\n",
+        encoding="utf-8",
+    )
+
+    result = import_nes_fertility(path)
+
+    assert len(result) == 41
+    assert set(result.year) == {2014}
+    assert set(result.region_code) == {"1001"}
+    assert result.asfr_per_woman_year.eq(0.003).all()
