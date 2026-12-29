@@ -56,4 +56,21 @@ def test_global_scenario_report_accepts_and_discloses_hse_rfd_source():
     assert "HSE RFD all-birth ASFR override: 1 (RUS)" in report
     assert "WPP-ASFR fallback territories without observed empirical TFR: 1 (ESH)" in report
 
-\n\ndef test_global_scenario_report_handles_missing_direct_neural_forecast():\n    module = load_module()\n    abm = pd.DataFrame({\n        "iso3": ["RUS", "ESH"],\n        "year": [2024, 2024],\n        "tfr_calibration_source": ["empirical_tfr", "wpp_asfr_fallback"],\n    })\n    neural = pd.DataFrame({\n        "iso3": pd.Series(dtype="object"),\n        "year": pd.Series(dtype="int64"),\n    })\n    report, coverage = module.build_report(abm, neural, {"RUS", "ESH"})\n    assert "NeuralTFR direct forecast: 0 territories, 0 rows, unavailable–unavailable." in report\n    assert "ABM/NeuralTFR common territory cohort: 0." in report\n    assert pd.isna(coverage.iloc[1].first_year)\n    assert pd.isna(coverage.iloc[1].last_year)\n
+
+
+def test_global_scenario_report_handles_missing_direct_neural_forecast():
+    module = load_module()
+    abm = pd.DataFrame({
+        "iso3": ["RUS", "ESH"],
+        "year": [2024, 2024],
+        "tfr_calibration_source": ["empirical_tfr", "wpp_asfr_fallback"],
+    })
+    neural = pd.DataFrame({
+        "iso3": pd.Series(dtype="object"),
+        "year": pd.Series(dtype="int64"),
+    })
+    report, coverage = module.build_report(abm, neural, {"RUS", "ESH"})
+    assert "NeuralTFR direct forecast: 0 territories, 0 rows, unavailable–unavailable." in report
+    assert "ABM/NeuralTFR common territory cohort: 0." in report
+    assert pd.isna(coverage.iloc[1].first_year)
+    assert pd.isna(coverage.iloc[1].last_year)
