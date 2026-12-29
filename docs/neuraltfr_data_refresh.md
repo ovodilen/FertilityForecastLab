@@ -12,7 +12,7 @@ The pinned upstream panel had 71 raw country/area observations for 2024 and 10 f
 
 The refresh adds:
 - HFC calendar-year TFR observations for 2024-2025, all birth orders, females;
-- public national TFR releases for 2024-2025, with source, method/status, publication date, and URL retained in \`data/sources/fertility_national_2025_tfr.csv\`.
+- public national TFR releases for 2024-2025, with source, method/status, publication date, and URL retained in `data/sources/fertility_national_2025_tfr.csv`.
 
 The national supplement currently covers:
 - 2024: Australia 1.481, Canada 1.26, France 1.61, Italy 1.18, New Zealand 1.57;
@@ -40,7 +40,7 @@ The HFD's own derived indicators are published under CC BY 4.0, but original inp
 
 ## 2026 data: monitoring only, not annual TFR training targets
 
-\`data/sources/fertility_2026_partial.csv\` stores recent 2026 indicators with their actual reference periods:
+`data/sources/fertility_2026_partial.csv` stores recent 2026 indicators with their actual reference periods:
 - France: provisional monthly live births, January-October 2026 (INSEE);
 - Poland: preliminary monthly births, January-September 2026 (Statistics Poland); published values are rounded to 0.1 thousand;
 - Japan: September 2026 registrations (59,194), January-September cumulative registrations (523,304), and rolling 12-month registrations (704,049). These MHLW rapid counts are provisional registration counts, not the definitive resident-birth count;
@@ -53,7 +53,7 @@ The HFD Short-Term Fertility Fluctuations database is a useful monthly source an
 
 ## Reproduction
 
-The workflow \`.github/workflows/neuraltfr-refresh.yml\`:
+The workflow `.github/workflows/neuraltfr-refresh.yml`:
 1. checks out the pinned NeuralTFR source and its original panel;
 2. downloads the HFC TFR/MAB pooled archive into the ephemeral training environment;
 3. constructs and audits the 2025-cutoff panel locally;
@@ -63,6 +63,18 @@ The workflow \`.github/workflows/neuraltfr-refresh.yml\`:
 The comparison between the two forecast vintages is descriptive, not an accuracy ranking: future observations for 2026-2040 are unavailable. The refreshed run's median across 10 seeds is an ensemble of training seeds, not a fully calibrated posterior distribution.
 
 The Actions artifact retains model checkpoints, country forecast outputs, aggregate source audit and summary reports. It does not contain the HFC archive, individual HFC observations or the merged training panel.
+
+
+## Model checkpoints and result storage
+
+The ten trained state dictionaries are not committed to the source repository. On a successful run they are published in the Actions artifact `neuraltfr-refresh-2025-<commit SHA>`, retained for 90 days. The checkpoint paths inside the artifact are:
+
+- `external/NeuralTFR/results/neuraltfr_refresh_2025/models/forecast_2025_s1234.pt`
+- through `forecast_2025_s1243.pt`.
+
+A SHA-256 manifest is written to `reports/neuraltfr-refresh/checkpoint_sha256.json`. The same artifact contains forecast paths, run metadata, and the aggregate source audit. It excludes the raw HFC archive, individual HFC records, and the merged training panel.
+
+The first HFC-only training attempt completed all ten fits but artifact upload failed because the artifact name contained an unintended backslash. Those files were only in the temporary runner and were not persisted. The corrected workflow validates that all ten checkpoint files exist before upload. Until the corrected run finishes and its artifact appears, the weights should not be treated as published or archived.
 
 ## Sources and required attribution
 

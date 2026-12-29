@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: neuraltfr-refresh-\${{ github.ref }}
+  group: neuraltfr-refresh-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -87,6 +87,29 @@ jobs:
             --seeds 1234 1235 1236 1237 1238 1239 1240 1241 1242 1243 \
             --jobs 10 \
             --out results/neuraltfr_refresh_2025
+      - name: Verify ten checkpoints and write checkpoint checksums
+        working-directory: external/NeuralTFR
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          model_dir = Path("results/neuraltfr_refresh_2025/models")
+          models = sorted(model_dir.glob("forecast_2025_s*.pt"))
+          expected = {f"forecast_2025_s{seed}.pt" for seed in range(1234, 1244)}
+          actual = {path.name for path in models}
+          assert actual == expected, {"missing": sorted(expected - actual), "extra": sorted(actual - expected)}
+          manifest = {
+              path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+              for path in models
+          }
+          target = Path("../../reports/neuraltfr-refresh/checkpoint_sha256.json")
+          target.parent.mkdir(parents=True, exist_ok=True)
+          target.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+          print("verified checkpoints:", len(models))
+          print(json.dumps(manifest, indent=2))
+          PY
       - name: Summarize country forecasts and compare forecast vintages
         run: |
           python scripts/summarize_neuraltfr_refresh.py \
@@ -97,12 +120,11 @@ jobs:
       - name: Upload model outputs and aggregate source audit (not source data)
         uses: actions/upload-artifact@v4
         with:
-          name: neuraltfr-refresh-2025-\${{ github.sha }}
+          name: neuraltfr-refresh-2025-${{ github.sha }}
           path: |
             data/sources/fertility_2026_partial.csv
             data/sources/fertility_national_2025_tfr.csv
-            external/NeuralTFR/results/neuraltfr_refresh_2025/models/
-            external/NeuralTFR/results/neuraltfr_refresh_2025/forecast_runs.csv
+            external/NeuralTFR/results/neuraltfr_refresh_2025/
             reports/neuraltfr-refresh/
             reports/neuraltfr-refresh/source_audit.json
           if-no-files-found: error

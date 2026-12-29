@@ -102,6 +102,15 @@ The run has downloaded WPP2024 inputs and HSE RFD files, built the WPP single-ag
 
 The separate all-territory ABM scenario (237 WPP areas through 2100) with the current seed scheme is running at https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346492. The four-way scenario comparison is for 2024–2038; from 2039–2100 the three directly available methods are ABM, BayesTFR and IHME GBD. NeuralTFR is not extrapolated beyond its published horizon.
 
+## NeuralTFR refresh: новая обученная версия, origin=2025
+
+- PR #24 принят в `main`; merge commit: `621c2164c3a8da136f23ae3f11fdcf1bcb64ed80`.
+- Источники и методика: [docs/neuraltfr_data_refresh.md](docs/neuraltfr_data_refresh.md). В публичном проекте лежит национальный годовой TFR supplement (13 country-year значений, 8 стран) и отдельный набор оперативных показателей 2026 года. HFC observations и merged training panel создаются внутри runner и не публикуются.
+- Полный обучающий запуск с HFC и национальными дополнениями: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52633339677. Подготовка данных, установка NeuralTFR и проверка строгого cutoff 2025 прошли; последняя проверенная стадия — обучение 10 seed.
+- Предыдущий HFC-only run 52625752810 выполнил обучение всех 10 seed и расчёт прогнозов 2026–2040, а полный run 52628601047 начал обучение с национальными дополнениями. Оба запускались с ошибочным шаблоном artifact name, поэтому их веса нельзя считать опубликованными. Первый runner уже завершился; исправленный run 52633339677 повторно обучает десять seed с правильной публикацией.
+- Исправление публикации создаёт артефакт `neuraltfr-refresh-2025-<commit SHA>` и проверяет наличие ровно десяти checkpoint-файлов. Весовые файлы имеют имена `forecast_2025_s1234.pt` … `forecast_2025_s1243.pt` в `external/NeuralTFR/results/neuraltfr_refresh_2025/models/`; их SHA-256 будут в `reports/neuraltfr-refresh/checkpoint_sha256.json`. Артефакт хранится 90 дней.
+- До завершения актуального запуска и появления артефакта веса не считаются опубликованными. Прямой forecast от origin=2025 покрывает только территории с наблюдением, заканчивающимся фактом за 2025 год; покрытие указывается по готовым прогнозам, а не приравнивается к 237 территориям WPP.
+
 ## Not yet established
 
 - No result proves the ABM matches or outperforms NeuralTFR or BayesTFR.
