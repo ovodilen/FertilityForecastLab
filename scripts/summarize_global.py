@@ -59,6 +59,25 @@ def matched_forecasts(observed: pd.DataFrame, forecasts: pd.DataFrame) -> pd.Dat
     return merged
 
 
+def common_evaluation_cells(merged: pd.DataFrame) -> set[tuple]:
+    """Return shared forecast cells only if every required origin survives."""
+    model_cells = {
+        model: set(map(tuple, merged.loc[merged["model"] == model,
+                                         ["iso3", "origin", "year"]].itertuples(index=False, name=None)))
+        for model in EXPECTED_MODELS
+    }
+    common = set.intersection(*(model_cells[model] for model in sorted(EXPECTED_MODELS)))
+    if not common:
+        raise ValueError("the three models have no common observed country-origin-year cells")
+    common_origins = {int(cell[1]) for cell in common}
+    if common_origins != EXPECTED_ORIGINS:
+        raise ValueError(
+            f"common evaluation cohort must contain all origins {sorted(EXPECTED_ORIGINS)}; "
+            f"found {sorted(common_origins)}"
+        )
+    return common
+
+
 def pooled_metrics(group: pd.DataFrame) -> dict:
     y = group['tfr'].to_numpy(dtype=float)
     median = group['median'].to_numpy(dtype=float)
@@ -119,14 +138,7 @@ def main() -> None:
     wpp = pd.read_csv(args.wpp_panel, usecols=['iso3', 'year', 'age'])
 
     merged = matched_forecasts(observed, forecasts)
-    model_cells = {
-        model: set(map(tuple, merged.loc[merged["model"] == model,
-                                         ["iso3", "origin", "year"]].itertuples(index=False, name=None)))
-        for model in EXPECTED_MODELS
-    }
-    common = set.intersection(*(model_cells[model] for model in sorted(EXPECTED_MODELS)))
-    if not common:
-        raise ValueError('the three models have no common observed country-origin-year cells')
+    common = common_evaluation_cells(merged)
     keys = ['iso3', 'origin', 'year']
     common_index = pd.MultiIndex.from_tuples(sorted(common), names=keys)
     common_frame = merged.set_index(keys).loc[common_index].reset_index()
