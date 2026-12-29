@@ -9,12 +9,13 @@
 - ABM fertility age schedules are harmonized to observed empirical TFR through each forecast origin; historical backtests exclude future observed TFR values.
 - NeuralTFR and BayesTFR recorded forecast importers, common-cohort evaluation, pooled and origin-specific scores, country-level errors and country-paired bootstrap/Holm comparisons.
 - Full-country report generator and workflow are implemented; WPP frames are now partitioned once by ISO3 to avoid repeated scans of the 3.6-million-row panel.
-- **55 Python tests passed** on `main` commit `1bea7b7`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599486750
+- **60 Python tests passed** on `main` commit `97380a7`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584509
+- The global benchmark now fails closed unless all three models (ABM-reconstruction, NeuralTFR and BayesTFR), all three origins (1995, 2000, 2006), and at least one common observed country-origin-year cell per origin survive the final observed-outcome intersection.
 - Local-only NES/RusFMD importer added; it validates and normalizes locally downloaded fertility/mortality TXT files, preserves region/sex codes, and keeps observations out of Git under the provider's data-use restrictions. Real NES files have not yet been imported or validated in CI.
 
 ## Historical ABM v0.2 pilot — complete
 
-Run on `main` commit `891d31c`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52597692073
+Run on `main`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369485
 
 The data artifact contains WPP/empirical inputs, model forecasts, run hashes and the generated report. The evaluation uses 225 identical country-origin-year observations over five countries (CHN, IND, NGA, RUS, USA), 15-year forecast horizon, origins 1995/2000/2006.
 
@@ -45,9 +46,15 @@ The HSE level-match multiplier is 1.039027844. Over 2024–2036 the mean absolut
 
 ## Full-country historical backtest — in progress
 
-Current workflow: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369465
+Current workflow on `main` commit `97380a7`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496
 
-The run has checked out pinned NeuralTFR inputs, built the official WPP2024 single-age panel and empirical TFR input, and imported the recorded NeuralTFR/BayesTFR forecasts. The active step is ABM v0.2 for all 237 WPP territories. The ABM runner partitions the WPP and observed panels by ISO3 once instead of repeatedly scanning the full 3.6-million-row table. No global performance scores are available yet.
+This latest run is rebuilding its inputs under the new fail-closed cohort validation. The preceding run on the parent revision was cancelled when the final origin-intersection check was merged. Earlier preparation completed successfully: WPP2024 panel, empirical TFR panel, and recorded NeuralTFR/BayesTFR historical forecasts. The full backtest will run ABM v0.2 for all 237 WPP territories, then require a common observed cohort across all three models and all three origins before publishing scores. No global performance scores are available yet.
+
+## Current WPP2024 release benchmark — in progress
+
+Run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369534
+
+This run applies the 2023-origin ABM to all 237 WPP territories for the 2024–2025 release-vintage comparison against the published WPP2024 BayesTFR and NeuralTFR reference forecasts. It is still in the ABM calculation step; no WPP2024 latest-release scores are available yet.
 
 ## Long-run 2023–2100 experiment — in progress
 

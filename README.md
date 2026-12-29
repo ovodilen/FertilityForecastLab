@@ -21,7 +21,7 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
-GitHub Actions currently passes **55 Python tests** on `main`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599486750
+GitHub Actions currently passes **60 Python tests** on `main`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584509
 
 ## Real data and reproducibility
 
@@ -63,7 +63,7 @@ NeuralTFR has the lowest point errors in this diagnostic sample. ABM's pooled MA
 
 **IHME GBD 2021 is not included in this 1995/2000/2006 historical backtest.** Its published reference forecast has origin 2021; using its retrospective estimates for those earlier origins would introduce look-ahead bias. GBD is included separately in the long-run comparison from its published 2021 origin.
 
-Completed WPP pilot and artifact (main, 29 December 2026): https://github.com/ovodilen/FertilityForecastLab/actions/runs/52597692073
+Completed WPP pilot and artifact (main, 29 December 2026): https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369485
 
 Detailed results, scores by origin, country MAE and paired tests: [v0.2 representative-agent report](reports/pilot/v0.2-representative-agent-results.md). The earlier ABM v0.1 report is retained as a superseded audit baseline. See [the Russian HSE/WPP fertility-source sensitivity report](docs/russia-abm-source-sensitivity.md) for a controlled four-variant ABM comparison through 2036. It is a source-sensitivity experiment, not an accuracy ranking.
 
@@ -71,7 +71,7 @@ Detailed results, scores by origin, country MAE and paired tests: [v0.2 represen
 
 A separate benchmark now runs ABM v0.2 for all WPP territories with sufficient empirical history, at the same three 15-year forecast origins. NeuralTFR and BayesTFR use their pinned upstream recorded forecasts. Scores and statistical comparisons will use the identical common country-origin-year intersection.
 
-Current full-country run on `main`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52597692239. WPP inputs and the NeuralTFR/BayesTFR historical forecasts are prepared; ABM v0.2 is being run for all 237 WPP territories. Global forecast scores are not yet available.
+Current full-country run on `main`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496. This run uses the strict cohort checks now in `main`; the job has started and is rebuilding the workflow inputs before ABM v0.2 is run for all 237 WPP territories. Global forecast scores are not yet available.
 
 ## Long-run scenario: forecast years 2022–2100 (origins 2021 and 2023)
 
