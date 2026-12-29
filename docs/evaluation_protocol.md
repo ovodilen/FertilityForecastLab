@@ -2,7 +2,7 @@
 
 ## A. Primary historical test: same 15-year window
 
-Run forecast origins `1995`, `2000`, `2006`, each with horizon `15`. These are the historical origins used by the NeuralTFR paper/repository.
+Run forecast origins `1995`, `2000`, `2006`, each with horizon `15`. These are the historical origins used by the NeuralTFR paper/repository. This historical comparison covers ABM, NeuralTFR and BayesTFR; IHME GBD 2021 is not used at these earlier origins because its published data include information through 2021.
 
 For every origin:
 
