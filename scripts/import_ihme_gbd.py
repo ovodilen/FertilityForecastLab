@@ -114,6 +114,8 @@ def import_gbd(
         raise ValueError("IHME GBD file contains no valid Reference forecasts for 2022–2100")
 
     mapping = location_mapping(wpp_panel_file, gbd)
+    mapped_gbd_names = set(mapping["gbd_location_name"])
+    unmatched_gbd_names = sorted(set(gbd["location_name"].dropna()) - mapped_gbd_names)
     gbd = gbd.merge(
         mapping,
         left_on="location_name",
@@ -125,7 +127,8 @@ def import_gbd(
     if mapped_locations < min_mapped_locations:
         raise ValueError(
             f"Only {mapped_locations} IHME locations mapped to WPP ISO3; "
-            f"expected at least {min_mapped_locations}"
+            f"expected at least {min_mapped_locations}. "
+            f"Unmatched GBD location names: {unmatched_gbd_names}"
         )
 
     if gbd.duplicated(["iso3", "year_id"]).any():
