@@ -84,6 +84,14 @@ def main() -> None:
     if "tfr_calibration_source" not in abm_raw.columns:
         raise ValueError("raw ABM forecast lacks tfr_calibration_source")
     sources_by_area = abm_raw.groupby("iso3")["tfr_calibration_source"].agg(lambda values: set(values))
+    allowed_sources = {"empirical_tfr", "wpp_asfr_fallback", "hse_rfd_asfr_all_births"}
+    unknown_sources = sorted(
+        set(abm_raw.tfr_calibration_source.dropna().unique()) - allowed_sources
+    )
+    if unknown_sources:
+        raise ValueError(f"unknown ABM TFR calibration sources: {unknown_sources}")
+    if not sources_by_area.map(lambda values: len(values) == 1).all():
+        raise ValueError("a territory has inconsistent ABM TFR calibration sources")
     fallback_areas = sorted(
         area for area, sources in sources_by_area.items() if "wpp_asfr_fallback" in sources
     )
