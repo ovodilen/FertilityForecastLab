@@ -38,11 +38,13 @@ def build_report(abm: pd.DataFrame, neural: pd.DataFrame, wpp_codes: set[str]) -
     )
     neural_codes = set(neural.iso3.dropna().astype(str))
     common_codes = sorted(abm_codes & neural_codes)
+    neural_first_year = int(neural.year.min()) if not neural.empty else None
+    neural_last_year = int(neural.year.max()) if not neural.empty else None
     coverage = pd.DataFrame([
         {"model": "ABM-reconstruction", "territories": len(abm_codes),
          "forecast_rows": len(abm), "first_year": int(abm.year.min()), "last_year": int(abm.year.max())},
         {"model": "NeuralTFR", "territories": len(neural_codes),
-         "forecast_rows": len(neural), "first_year": int(neural.year.min()), "last_year": int(neural.year.max())},
+         "forecast_rows": len(neural), "first_year": neural_first_year, "last_year": neural_last_year},
     ])
     report = "\n".join([
         "# All-territory ABM scenario: 2023–2100",
@@ -53,7 +55,9 @@ def build_report(abm: pd.DataFrame, neural: pd.DataFrame, wpp_codes: set[str]) -
         f"- HSE RFD all-birth ASFR override: {len(hse_rfd_areas)} ({', '.join(hse_rfd_areas) or 'none'}).",
         "- HSE RFD is used only for Russian fertility when explicitly enabled; WPP2024 female exposure and mortality qx remain unchanged. HSE RFD describes Russia in borders as of 17 March 2014.",
         f"- WPP-ASFR fallback territories without observed empirical TFR: {len(fallback)} ({', '.join(fallback) or 'none'}).",
-        f"- NeuralTFR direct forecast: {len(neural_codes)} territories, {len(neural):,} rows, {int(neural.year.min())}–{int(neural.year.max())}.",
+        f"- NeuralTFR direct forecast: {len(neural_codes)} territories, {len(neural):,} rows, "
+        f"{neural_first_year if neural_first_year is not None else 'unavailable'}–"
+        f"{neural_last_year if neural_last_year is not None else 'unavailable'}.",
         f"- ABM/NeuralTFR common territory cohort: {len(common_codes)}.",
         "",
         "## Interpretation",

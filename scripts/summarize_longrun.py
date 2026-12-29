@@ -12,16 +12,16 @@ import pandas as pd
 MILESTONES = [2038, 2050, 2075, 2100]
 QUANTILES = ["q025", "q10", "median", "q90", "q975"]
 ORIGINS = {
-    "ABM": 2023,
+    "ABM-reconstruction": 2023,
     "BayesTFR": 2023,
     "NeuralTFR": 2023,
     "IHME GBD 2021": 2021,
 }
 MODELS_AT_MILESTONE = {
-    2038: {"ABM", "BayesTFR", "NeuralTFR", "IHME GBD 2021"},
-    2050: {"ABM", "BayesTFR", "IHME GBD 2021"},
-    2075: {"ABM", "BayesTFR", "IHME GBD 2021"},
-    2100: {"ABM", "BayesTFR", "IHME GBD 2021"},
+    2038: {"ABM-reconstruction", "BayesTFR", "NeuralTFR", "IHME GBD 2021"},
+    2050: {"ABM-reconstruction", "BayesTFR", "IHME GBD 2021"},
+    2075: {"ABM-reconstruction", "BayesTFR", "IHME GBD 2021"},
+    2100: {"ABM-reconstruction", "BayesTFR", "IHME GBD 2021"},
 }
 
 

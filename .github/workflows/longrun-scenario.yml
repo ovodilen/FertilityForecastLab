@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/longrun-scenario.yml"
       - "scripts/import_ihme_gbd.py"
+      - "scripts/import_neuraltfr.py"
       - "scripts/combine_forecasts.py"
       - "scripts/summarize_longrun.py"
   workflow_dispatch:
@@ -128,6 +129,7 @@ jobs:
         run: |
           python scripts/import_neuraltfr.py \
             --predictions external/NeuralTFR/results/neuraltfr/forecast_predictions.parquet \
+            --include-unbalanced \
             --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
             --out forecasts/longrun/neuraltfr_2023.csv
 
