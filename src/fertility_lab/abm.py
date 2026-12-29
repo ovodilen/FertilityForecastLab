@@ -7,6 +7,7 @@ cohorts with parity and latent behavioural/socio-economic attributes.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
 
 import numpy as np
 import pandas as pd
@@ -35,6 +36,15 @@ class ABMConfig:
     housing_probability: float = 0.70
     urban_share: float = 0.55
     seed: int = 1234
+
+
+def _replicate_seed(base_seed: int, iso3: str, origin: int, replicate: int) -> int:
+    """Return a stable independent RNG seed for one country-origin-replicate stream."""
+    if replicate < 0:
+        raise ValueError("replicate index must be non-negative")
+    key = f"{int(base_seed)}|{iso3.strip().upper()}|{int(origin)}|{int(replicate)}".encode("utf-8")
+    digest = hashlib.blake2b(key, digest_size=8, person=b"FertilityABM").digest()
+    return int.from_bytes(digest, byteorder="little", signed=False)
 
 
 def _sigmoid(x):
@@ -414,7 +424,7 @@ def forecast_country(
     config = config or ABMConfig()
     runs = []
     for rep in range(replicates):
-        seed = config.seed + rep
+        seed = _replicate_seed(config.seed, iso3, origin, rep)
         one = simulate_replicate(fertility_history, population_at_origin, mortality_at_origin,
                                  origin, horizon, config, seed, mortality_projection)
         one["replicate"] = rep
