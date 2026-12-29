@@ -159,7 +159,7 @@ jobs:
             --neural forecasts/longrun/neuraltfr_2023.csv \
             --bayes forecasts/longrun/bayestfr_2023.csv \
             --ihme forecasts/longrun/ihme_gbd2021_2021.csv \
-            --out forecasts/longrun/all_models_2023.csv
+            --out forecasts/longrun/all_models_multi_origin.csv
 
       - name: Record input hashes and write scenario report
         run: |
@@ -177,10 +177,10 @@ jobs:
               forecasts/longrun/neuraltfr_2023.csv
               forecasts/longrun/bayestfr_2023.csv
               forecasts/longrun/ihme_gbd2021_2021.csv
-              forecasts/longrun/all_models_2023.csv
+              forecasts/longrun/all_models_multi_origin.csv
             --out reports/longrun/run_manifest.json
           python scripts/summarize_longrun.py \
-            --forecasts forecasts/longrun/all_models_2023.csv \
+            --forecasts forecasts/longrun/all_models_multi_origin.csv \
             --observed data/processed/empirical_tfr.csv \
             --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
             --bayes-dir results/longrun/bayestfr \
