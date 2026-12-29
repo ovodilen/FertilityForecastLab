@@ -1,0 +1,79 @@
+name: wpp2024-latest-backtest
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/wpp2024-latest-backtest.yml'
+      - 'scripts/run_modern_vintage_backtest.py'
+      - 'src/fertility_lab/**'
+      - 'data/processed/empirical_tfr.csv'
+      - 'data/processed/wpp2024_fertility_age.csv.gz'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wpp2024-latest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout FertilityForecastLab
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install FertilityForecastLab
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Checkout pinned NeuralTFR 2023 forecast output
+        uses: actions/checkout@v4
+        with:
+          repository: FaMori/NeuralTFR
+          ref: 376fb7611a368f9e79d739a36612981cc35e77d7
+          path: external/NeuralTFR
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            results/neuraltfr/forecast_predictions.parquet
+            results/neuraltfr/forecast_runs.csv
+          sparse-checkout-cone-mode: false
+      - name: Run ABM v0.2 for all WPP territories from origin 2023
+        run: |
+          python scripts/run_abm_backtest.py \
+            --origins 2023 \
+            --horizon 2 \
+            --replicates 100 \
+            --agents-per-age 32 \
+            --expected-country-count 237 \
+            --out forecasts/abm_wpp2024_origin_2023.csv
+      - name: Compare with the published WPP2024 BayesTFR vintage
+        run: |
+          python scripts/run_modern_vintage_backtest.py \
+            --abm forecasts/abm_wpp2024_origin_2023.csv \
+            --neural external/NeuralTFR/results/neuraltfr/forecast_predictions.parquet \
+            --origin 2023 \
+            --wpp-repository PPgp/wpp2024 \
+            --wpp-commit 2da7768ae64fc74105d3f9e98f9a74d37b62f99a \
+            --release WPP2024 \
+            --years 2024 2025 \
+            --primary-years 2024 \
+            --cache .cache/wpp2024 \
+            --abm-replicates 100 \
+            --outdir reports/wpp2024-latest
+      - name: Upload WPP2024 latest-release benchmark
+        uses: actions/upload-artifact@v4
+        with:
+          name: fertilityforecastlab-wpp2024-latest-backtest
+          path: |
+            reports/wpp2024-latest/**
+            forecasts/abm_wpp2024_origin_2023.csv
+            external/NeuralTFR/results/neuraltfr/forecast_predictions.parquet
+            external/NeuralTFR/results/neuraltfr/forecast_runs.csv
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 90
