@@ -1,0 +1,107 @@
+name: populate-data-directory
+on:
+  push:
+    paths:
+      - '.github/workflows/populate-data-directory.yml'
+      - 'scripts/download_wpp.py'
+      - 'scripts/prepare_wpp.py'
+      - 'scripts/prepare_empirical_tfr.py'
+      - 'src/fertility_lab/wpp.py'
+      - 'pyproject.toml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: fertility-data-directory-\${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build-and-commit-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install project
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+      - name: Checkout pinned NeuralTFR empirical source
+        uses: actions/checkout@v4
+        with:
+          repository: FaMori/NeuralTFR
+          ref: 376fb7611a368f9e79d739a36612981cc35e77d7
+          path: external/NeuralTFR
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            data/empirical_tfr.csv
+          sparse-checkout-cone-mode: false
+      - name: Download official WPP2024 source data
+        run: python scripts/download_wpp.py --out data/raw/wpp2024
+      - name: Build normalized single-age WPP panel
+        run: |
+          python scripts/prepare_wpp.py \
+            --input data/raw/wpp2024 \
+            --out data/processed/wpp2024_fertility_age.csv.gz
+      - name: Build observed empirical TFR datasets
+        run: |
+          python scripts/prepare_empirical_tfr.py \
+            --input external/NeuralTFR/data/empirical_tfr.csv \
+            --wpp data/processed/wpp2024_fertility_age.csv.gz \
+            --raw-out data/processed/empirical_tfr_raw.csv \
+            --out data/processed/empirical_tfr.csv
+      - name: Preserve source manifest and dataset metadata
+        run: |
+          cp data/raw/wpp2024/wpp_manifest_retrieval.json data/processed/wpp_manifest_retrieval.json
+          cat > data/README.md <<'EOF'
+          # Project data
+
+          Normalized datasets used by the fertility forecasting workflows.
+
+          | File | Contents |
+          |---|---|
+          | processed/wpp2024_fertility_age.csv.gz | WPP2024 Medium single-age female exposure, mortality qx and ASFR, 237 ISO3 territories, 1950–2100, ages 0–100. |
+          | processed/empirical_tfr.csv | Annual median observed TFR panel used for calibration and evaluation. |
+          | processed/empirical_tfr_raw.csv | Deduplicated raw observed TFR records before annual aggregation. |
+          | processed/wpp_manifest_retrieval.json | Official UN source URLs, retrieval metadata, file sizes and SHA-256 hashes. |
+
+          ## Sources and licenses
+
+          - WPP2024: United Nations DESA, Population Division, https://population.un.org/wpp/, CC BY 3.0 IGO.
+          - Observed TFR source: FaMori/NeuralTFR, pinned commit 376fb7611a368f9e79d739a36612981cc35e77d7. Consult upstream license and attribution terms.
+
+          Original WPP downloads are retrieved reproducibly by scripts/download_wpp.py and are not duplicated in Git history. The normalized panel is sufficient for running ABM without repeating WPP preprocessing.
+          EOF
+      - name: Validate committed dataset shape
+        run: |
+          python - <<'PY'
+          import pandas as pd
+          panel = pd.read_csv("data/processed/wpp2024_fertility_age.csv.gz")
+          observed = pd.read_csv("data/processed/empirical_tfr.csv")
+          assert panel.iso3.nunique() == 237, panel.iso3.nunique()
+          assert len(panel) == 3_614_487, len(panel)
+          assert observed.iso3.nunique() == 230, observed.iso3.nunique()
+          assert len(observed) == 15_907, len(observed)
+          print(f"WPP panel: {len(panel):,} rows / {panel.iso3.nunique()} territories")
+          print(f"Observed TFR: {len(observed):,} country-years / {observed.iso3.nunique()} territories")
+          PY
+      - name: Commit normalized datasets to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/README.md data/processed/wpp2024_fertility_age.csv.gz \
+            data/processed/empirical_tfr.csv data/processed/empirical_tfr_raw.csv \
+            data/processed/wpp_manifest_retrieval.json
+          if git diff --cached --quiet; then
+            echo "Data directory is already up to date."
+          else
+            git commit -m "Add reproducible demographic input datasets"
+            git push
+          fi

@@ -7,6 +7,10 @@ data/raw/*
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
+!data/processed/wpp2024_fertility_age.csv.gz
+!data/processed/empirical_tfr.csv
+!data/processed/empirical_tfr_raw.csv
+!data/processed/wpp_manifest_retrieval.json
 external/
 forecasts/
 reports/
