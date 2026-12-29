@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/longrun-scenario.yml"
+      - "src/fertility_lab/**"
+      - "configs/**"
+      - "scripts/run_abm_scenarios.py"
       - "scripts/import_ihme_gbd.py"
       - "scripts/import_neuraltfr.py"
       - "scripts/combine_forecasts.py"
