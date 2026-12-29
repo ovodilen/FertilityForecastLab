@@ -1,0 +1,109 @@
+name: NeuralTFR fresh training (2025 data cutoff)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "codex/neuraltfr-refresh-*"
+    paths:
+      - "scripts/prepare_neuraltfr_refresh.py"
+      - "scripts/summarize_neuraltfr_refresh.py"
+      - "tests/test_neuraltfr_refresh.py"
+      - ".github/workflows/neuraltfr-refresh.yml"
+      - "data/sources/fertility_2026_partial.csv"
+      - "data/sources/fertility_national_2025_tfr.csv"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neuraltfr-refresh-\${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install FertilityForecastLab dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Check out pinned NeuralTFR implementation and its source data
+        run: |
+          mkdir -p external
+          git clone https://github.com/FaMori/NeuralTFR.git external/NeuralTFR
+          git -C external/NeuralTFR checkout 376fb7611a368f9e79d739a36612981cc35e77d7
+          test "$(git -C external/NeuralTFR rev-parse HEAD)" = "376fb7611a368f9e79d739a36612981cc35e77d7"
+      - name: Download HFC calendar-year TFR data for local training only
+        run: |
+          mkdir -p data/raw
+          curl --fail --location --retry 5 --retry-delay 3 \
+            "https://www.fertilitydata.org/File/GetFile/Zip/HFC_TFRMAB_TOT.zip" \
+            --output data/raw/HFC_TFRMAB_TOT.zip
+          unzip -t data/raw/HFC_TFRMAB_TOT.zip
+          sha256sum data/raw/HFC_TFRMAB_TOT.zip
+      - name: Prepare HFC source extract and 2025-cutoff training panel
+        run: |
+          python scripts/prepare_neuraltfr_refresh.py \
+            --base-panel external/NeuralTFR/data/empirical_tfr.csv \
+            --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
+            --hfc-zip data/raw/HFC_TFRMAB_TOT.zip \
+            --national-tfr data/sources/fertility_national_2025_tfr.csv \
+            --hfc-out data/sources/hfc_recent_tfr.csv \
+            --out-panel external/NeuralTFR/data/empirical_tfr.csv \
+            --audit reports/neuraltfr-refresh/source_audit.json
+      - name: Install pinned NeuralTFR CPU runtime
+        working-directory: external/NeuralTFR
+        run: |
+          python -m pip install torch==2.14.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements.txt
+          python -c "import torch; print('torch', torch.__version__)"
+      - name: Verify the refreshed panel has no post-2025 observations
+        working-directory: external/NeuralTFR
+        run: |
+          python - <<'PY'
+          import pandas as pd
+          panel = pd.read_csv("data/empirical_tfr.csv")
+          assert panel.year.max() == 2025, panel.year.max()
+          assert (panel.year <= 2025).all()
+          assert panel.loc[panel.year.isin([2024, 2025]), "TFR"].notna().all()
+          print("rows:", len(panel), "areas:", panel.id.nunique(),
+                "years:", panel.year.min(), "-", panel.year.max())
+          print(panel.groupby("year").id.nunique().tail(5).to_string())
+          PY
+      - name: Train NeuralTFR from scratch at origin 2025 (10 seeds)
+        working-directory: external/NeuralTFR
+        run: |
+          python -m neuraltfr.runner \
+            --stage forecast \
+            --origins 2025 \
+            --seeds 1234 1235 1236 1237 1238 1239 1240 1241 1242 1243 \
+            --jobs 10 \
+            --out results/neuraltfr_refresh_2025
+      - name: Summarize country forecasts and compare forecast vintages
+        run: |
+          python scripts/summarize_neuraltfr_refresh.py \
+            --new-predictions external/NeuralTFR/results/neuraltfr_refresh_2025/forecast_predictions.parquet \
+            --old-predictions external/NeuralTFR/results/neuraltfr/forecast_predictions.parquet \
+            --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
+            --outdir reports/neuraltfr-refresh
+      - name: Upload model outputs and aggregate source audit (not source data)
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuraltfr-refresh-2025-\${{ github.sha }}
+          path: |
+            data/sources/fertility_2026_partial.csv
+            data/sources/fertility_national_2025_tfr.csv
+            external/NeuralTFR/results/neuraltfr_refresh_2025/models/
+            external/NeuralTFR/results/neuraltfr_refresh_2025/forecast_runs.csv
+            reports/neuraltfr-refresh/
+            reports/neuraltfr-refresh/source_audit.json
+          if-no-files-found: error
+          retention-days: 90
