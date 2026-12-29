@@ -100,7 +100,7 @@ def test_import_gbd_maps_remaining_country_name_variants(tmp_path):
         "location_id": loc_id, "location_name": gbd_name, "year_id": 2022,
         "measure_name": "Total Fertility Rate", "metric_id": 3, "metric_name": "Rate",
         "scenario_id": 0, "scenario_name": "Reference", "val": 2.0, "lower": 1.8, "upper": 2.2,
-    } for _, gbd_name, _, _ in locations])
+    } for loc_id, gbd_name, _, _ in locations])
     gbd = tmp_path / "gbd.csv"
     source.to_csv(gbd, index=False)
     wpp = tmp_path / "wpp.csv"
