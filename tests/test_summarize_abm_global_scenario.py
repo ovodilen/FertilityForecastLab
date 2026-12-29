@@ -40,3 +40,18 @@ def test_global_scenario_report_rejects_missing_wpp_territories():
     neural = pd.DataFrame({"iso3": ["RUS"], "year": [2024]})
     with pytest.raises(ValueError, match="must cover every WPP area"):
         module.build_report(abm, neural, {"RUS", "ESH"})
+
+def test_global_scenario_report_accepts_and_discloses_hse_rfd_source():
+    module = load_module()
+    abm = pd.DataFrame({
+        "iso3": ["RUS", "RUS", "ESH", "ESH"],
+        "year": [2024, 2025, 2024, 2025],
+        "tfr_calibration_source": [
+            "hse_rfd_asfr_all_births", "hse_rfd_asfr_all_births",
+            "wpp_asfr_fallback", "wpp_asfr_fallback",
+        ],
+    })
+    neural = pd.DataFrame({"iso3": ["RUS"], "year": [2024]})
+    report, _ = module.build_report(abm, neural, {"RUS", "ESH"})
+    assert "HSE RFD all-birth ASFR override: 1 (RUS)" in report
+    assert "WPP-ASFR fallback territories without observed empirical TFR: 1 (ESH)" in report

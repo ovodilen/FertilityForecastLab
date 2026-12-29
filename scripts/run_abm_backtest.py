@@ -9,6 +9,7 @@ from pathlib import Path
 import pandas as pd
 
 from fertility_lab.abm import ABMConfig, calibrate_asfr_to_observed_tfr, forecast_country
+from fertility_lab.rfd import load_russia_rfd_asfr
 
 
 def main() -> None:
@@ -25,6 +26,8 @@ def main() -> None:
     parser.add_argument("--agents-per-age", type=int, default=64)
     parser.add_argument("--seed", type=int, default=1234)
     parser.add_argument("--config", type=Path, default=Path("configs/abm_priors.json"))
+    parser.add_argument("--russia-rfd-asfr", type=Path, default=None,
+                        help="optional HSE all-birth Russian ASFR compressed CSV schedule; used only for RUS")
     parser.add_argument("--out", type=Path, default=Path("forecasts/abm_backtest.csv"))
     args = parser.parse_args()
 
@@ -64,10 +67,14 @@ def main() -> None:
             fertility = history[["year", "age", "asfr_per_woman_year"]]
             if population.empty or mortality.empty or fertility["asfr_per_woman_year"].notna().sum() == 0:
                 raise ValueError(f"{code} origin={origin}: incomplete WPP exposure, mortality or ASFR data")
-            country_observed = observed_groups.get(code, observed.iloc[0:0])
-            fertility, calibration_source = calibrate_asfr_to_observed_tfr(
-                fertility, country_observed, origin
-            )
+            if code == "RUS" and args.russia_rfd_asfr is not None:
+                fertility = load_russia_rfd_asfr(args.russia_rfd_asfr, origin)
+                calibration_source = "hse_rfd_asfr_all_births"
+            else:
+                country_observed = observed_groups.get(code, observed.iloc[0:0])
+                fertility, calibration_source = calibrate_asfr_to_observed_tfr(
+                    fertility, country_observed, origin
+                )
             loc_id = int(country.loc_id.dropna().iloc[0])
             forecast = forecast_country(
                 fertility, population, mortality, origin, args.horizon,

@@ -1,0 +1,77 @@
+name: russia-rfd-source-intake
+
+on:
+  push:
+    paths:
+      - '.github/workflows/russia-rfd-source-intake.yml'
+      - 'scripts/download_rfd.py'
+      - 'scripts/inspect_rfd_workbooks.py'
+      - 'scripts/import_rfd_workbooks.py'
+      - 'docs/russia_data_sources.md'
+      - 'data/sources/russia_rfd_source.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: russia-rfd-source-intake-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  download-and-inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install source intake dependencies
+        run: python -m pip install -e . openpyxl
+
+      - name: Download openly licensed HSE RFD workbooks
+        run: python scripts/download_rfd.py --out data/raw/russia_rfd
+
+      - name: Normalize HSE RFD period indicators
+        run: |
+          python scripts/import_rfd_workbooks.py \
+            --input-dir data/raw/russia_rfd \
+            --out-dir data/processed
+
+      - name: Inspect workbook schemas
+        run: |
+          python scripts/inspect_rfd_workbooks.py \
+            --input-dir data/raw/russia_rfd \
+            --out reports/russia_rfd/workbook_inventory.json
+          cat reports/russia_rfd/workbook_inventory.json
+
+      - name: Write attribution record
+        run: |
+          cat > data/raw/russia_rfd/ATTRIBUTION.txt <<'EOF'
+          Russian Fertility Database. International Laboratory for Population and
+          Health, HSE University (Moscow, Russia).
+          https://demogr.hse.ru/RFD/
+          Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0).
+          Data paper: https://doi.org/10.3897/popecon.8.e135073
+          Downloaded by the FertilityForecastLab source-intake workflow.
+          EOF
+
+      - name: Upload source workbooks and schema inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: russia-rfd-source-intake
+          path: |
+            data/raw/russia_rfd/*.xlsx
+            data/raw/russia_rfd/manifest.json
+            data/raw/russia_rfd/ATTRIBUTION.txt
+            reports/russia_rfd/workbook_inventory.json
+            data/processed/russia_hse_rfd_asfr.csv.xz
+            data/processed/russia_hse_rfd_period.csv.xz
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 30

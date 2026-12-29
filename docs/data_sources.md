@@ -21,6 +21,49 @@ The UN catalogue describes ASFR as births to women of a particular single age di
 
 License: CC BY 3.0 IGO. Suggested citation: United Nations, Department of Economic and Social Affairs, Population Division (2024). *World Population Prospects 2024, Online Edition*. Include the UN attribution and link to the licence when redistributing derived tables. Do not treat this project's MIT software licence as a licence for UN data.
 
+## Russian Fertility Database (HSE University)
+
+Source: <https://demogr.hse.ru/RFD/>. The project downloads the openly licensed
+period workbooks with `scripts/download_rfd.py` and normalizes the all-birth
+ASFR and period indicators with `scripts/import_rfd_workbooks.py`.
+
+Tracked normalized files:
+- `data/processed/russia_hse_rfd_asfr.csv.xz`: annual all-birth ASFR for ages
+  15-49, 1946-2023, births per woman-year.
+- `data/processed/russia_hse_rfd_period.csv.xz`: period TFR by birth order and
+  mean age at birth, 1946-2023.
+
+The RFD is licensed CC BY 4.0. Attribute the International Laboratory for
+Population and Health, HSE University, and cite Churilova et al. (2024),
+*Population and Economics*, 8(4), 138-149,
+<https://doi.org/10.3897/popecon.8.e135073>.
+
+The RFD territorial definition is Russia within borders as of 17 March 2014. Its youngest ASFR column (`age_15`) is the combined group 15 and younger; ages 16-49 are single-year groups.
+Its `age_15` ASFR is the youngest "15 and younger" group; ages 16-49 are
+single-year groups. The single-year estimates for 1956-1958 were interpolated
+from five-year age groups. Birth-order rates in 1999-2010 include provider-
+documented proportional imputation where registration data were incomplete.
+The ABM's primary Russian schedule therefore uses all-birth ASFR rather than
+birth-order components.
+
+When `--russia-rfd-asfr` is passed to the ABM runner, only Russian fertility
+is replaced by the HSE series. WPP2024 female exposure and mortality remain in
+use. Because RFD and WPP have different territorial/source definitions, this
+hybrid must be identified explicitly in reports. NeuralTFR, BayesTFR and all
+non-Russian ABM inputs are unchanged.
+
+## Russian Fertility and Mortality Database (NES)
+
+Source: <https://www.nes.ru/research-main/research-centers/demogr/demogr-fermort-data>.
+The NES database is a useful historical comparator for Russian fertility and
+age-/sex-specific mortality, including regional series. The published user
+agreement prohibits publication of the data in whole or part and transfer to
+other users. Accordingly, no raw NES observations are committed or placed in
+public workflow artifacts. WPP2024 remains the public, reproducible mortality
+input for ABM until a current, redistributable Russian age-specific mortality
+series with compatible coverage and licence is available. See
+`docs/russia_data_sources.md` for coverage and licensing detail.
+
 ## NeuralTFR data and code
 
 Upstream repository: https://github.com/FaMori/NeuralTFR  
