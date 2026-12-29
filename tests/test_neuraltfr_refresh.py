@@ -82,3 +82,37 @@ def test_refresh_panel_rejects_post_2025_baseline():
         assert "after the 2025 training cutoff" in str(exc)
     else:
         raise AssertionError("Expected strict 2025 cutoff validation")
+
+
+
+def test_national_2025_tfr_supplement_is_mapped_and_appended():
+    base = pd.DataFrame([
+        {"name": "Denmark", "id": 208, "id_reg": 150, "id_sreg": 155,
+         "year": 2023, "TFR": 1.5, "source": "Existing", "dataset": "existing"},
+    ])
+    mapping = pd.DataFrame([
+        {"loc_id": 392, "iso3": "JPN", "country": "Japan"},
+        {"loc_id": 410, "iso3": "KOR", "country": "South Korea"},
+    ])
+    hfc = pd.DataFrame(columns=[
+        "hfc_area_code", "year", "tfr", "collection", "source_type",
+        "ref_code", "note", "age_def", "vitality", "source_file",
+    ])
+    national = pd.DataFrame([
+        {"country": "Japan", "iso3": "JPN", "year": 2025, "tfr": 1.14,
+         "source_name": "MHLW", "source_type": "official", "status": "final",
+         "source_url": "https://example.test/japan", "published_on": "2026-09-30",
+         "notes": "final annual TFR"},
+        {"country": "South Korea", "iso3": "KOR", "year": 2025, "tfr": 0.80,
+         "source_name": "MODS", "source_type": "official", "status": "final",
+         "source_url": "https://example.test/korea", "published_on": "2026-08-26",
+         "notes": "final annual TFR"},
+    ])
+
+    panel, exported, audit = build_refresh_panel(base, mapping, hfc, national)
+    recent = panel.loc[panel.year.eq(2025)].set_index("id")
+
+    assert recent.loc[392, "TFR"] == 1.14
+    assert recent.loc[410, "TFR"] == 0.80
+    assert recent.loc[392, "source"] == "NATIONAL:MHLW:final"
+    assert audit["national_tfr_rows_added_after_exact_deduplication"] == 2

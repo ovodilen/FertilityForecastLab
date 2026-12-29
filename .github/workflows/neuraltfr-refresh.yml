@@ -54,6 +54,7 @@ jobs:
             --base-panel external/NeuralTFR/data/empirical_tfr.csv \
             --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
             --hfc-zip data/raw/HFC_TFRMAB_TOT.zip \
+            --national-tfr data/sources/fertility_national_2025_tfr.csv \
             --hfc-out data/sources/hfc_recent_tfr.csv \
             --out-panel external/NeuralTFR/data/empirical_tfr.csv \
             --audit reports/neuraltfr-refresh/source_audit.json
@@ -98,6 +99,7 @@ jobs:
           name: neuraltfr-refresh-2025-\${{ github.sha }}
           path: |
             data/sources/fertility_2026_partial.csv
+            data/sources/fertility_national_2025_tfr.csv
             external/NeuralTFR/results/neuraltfr_refresh_2025/models/
             external/NeuralTFR/results/neuraltfr_refresh_2025/forecast_runs.csv
             reports/neuraltfr-refresh/

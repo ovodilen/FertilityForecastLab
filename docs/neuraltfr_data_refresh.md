@@ -13,6 +13,8 @@ The pinned upstream panel already had annual TFR observations for:
 - 2025: 10 raw country/area observations;
 - no 2026 annual TFR observations.
 
+Two additional national statistical releases provide annual 2025 TFRs not present in the pinned source panel: Japan (1.14, final 2025 vital-statistics figure published 30 September 2026) and South Korea (0.80, final 2025 birth statistics published 26 August 2026). They are stored in data/sources/fertility_national_2025_tfr.csv with publisher, status, date, and source URL.
+
 The upstream panel is a union of the UN Empirical Portal and national/international sources. Its 2024/2025 observations include vital-registration, register, survey and estimate records; the original source labels are retained upstream.
 
 The refresh adds the public Human Fertility Collection (HFC) pooled file for females, all birth orders combined. The extraction retains only:
@@ -38,7 +40,8 @@ The HFD's own derived indicators are published under CC BY 4.0, but the original
 data/sources/fertility_2026_partial.csv stores the latest found 2026 observations with their actual period definitions:
 - France: provisional monthly live births, January-October 2026 (INSEE);
 - Poland: preliminary monthly births, January-September 2026 (Statistics Poland); published values are rounded to 0.1 thousand;
-- New Zealand: total fertility rate 1.51 and 56,268 registered births for the 12 months ended June 2026 (Stats NZ), plus the comparable 12 months ended June 2025.
+- New Zealand: total fertility rate 1.51 and 56,268 registered births for the 12 months ended June 2026 (Stats NZ), plus the comparable 12 months ended June 2025;
+- Taiwan: household-registration live births for September and November 2026, and the July-September quarter (RIS).
 
 These series are not interchangeable. In particular, a rolling 12-month TFR is not a calendar-year TFR, and monthly birth counts do not give age-specific fertility rates or TFR without age-specific female exposure denominators. They are retained for monitoring and later nowcasting, but are not fed to NeuralTFR as year-2026 annual TFR.
 
@@ -63,6 +66,10 @@ The Actions artifact retains model checkpoints, country forecast outputs, aggreg
 - Human Fertility Database update history, https://www.humanfertility.org/Data/WhatsNew.
 - HFD Short-Term Fertility Fluctuations, https://www.humanfertility.org/Data/STFF/.
 - Eurostat, demo_fmonth, https://ec.europa.eu/eurostat/databrowser/view/demo_fmonth/.
+- Japan Ministry of Health, Labour and Welfare, 2025 final vital statistics (TFR=1.14), https://www.mhlw.go.jp/toukei/saikin/hw/jinkou/kakutei25/dl/04_houdouR07.pdf.
+- South Korea Ministry of Data and Statistics, Birth Statistics in 2025 (TFR=0.80), https://mods.go.kr/board.es?act=view&bid=11773&list_no=447264&mid=a20101000000&ref_bid=&tag=.
 - INSEE, monthly births through October 2026, https://www.insee.fr/fr/statistiques/9161379.
 - Statistics Poland, demographic situation October 2026, https://ssgk.stat.gov.pl/10.2026/Ludnosc.html.
 - Stats NZ, Births and deaths: year ended June 2026, https://www.stats.govt.nz/information-releases/births-and-deaths-year-ended-june-2026/.
+- Japan MHLW, September 2026 rapid vital-statistics release, https://www.mhlw.go.jp/toukei/saikin/hw/jinkou/geppo/s2026/dl/202609.pdf.
+- Taiwan Registration Department, November 2026 household-registration statistics, https://www.ris.gov.tw/info-liferay/app/channel/newsEnglishDetail/26337287.

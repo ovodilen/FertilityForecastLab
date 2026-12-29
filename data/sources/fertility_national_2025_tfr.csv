@@ -1,0 +1,3 @@
+country,iso3,year,tfr,source_name,source_type,status,source_url,published_on,notes
+Japan,JPN,2025,1.14,Ministry of Health Labour and Welfare,official_vital_statistics,final,https://www.mhlw.go.jp/toukei/saikin/hw/jinkou/kakutei25/dl/04_houdouR07.pdf,2026-09-30,"Final 2025 vital-statistics release, published 30 September 2026; total fertility rate 1.14."
+South Korea,KOR,2025,0.80,Ministry of Data and Statistics,official_vital_statistics,final,https://mods.go.kr/board.es?act=view&bid=11773&list_no=447264&mid=a20101000000&ref_bid=&tag=,2026-08-26,"Final 2025 birth statistics: 254341 live births and total fertility rate 0.80 children per woman."

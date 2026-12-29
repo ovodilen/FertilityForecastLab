@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a leakage-safe NeuralTFR panel with 2024-2025 HFC observations."""
+"""Build a leakage-safe NeuralTFR panel with 2024-2025 HFC and national TFR data."""
 from __future__ import annotations
 
 import argparse
@@ -19,6 +19,10 @@ HFC_COLUMNS = {
     "SourceType", "RefCode", "Note",
 }
 NOTE_QUALITY_WARNING = re.compile(r"(^|[\s,;])10($|[\s,;])")
+NATIONAL_COLUMNS = {
+    "country", "iso3", "year", "tfr", "source_name", "source_type",
+    "status", "source_url", "published_on", "notes",
+}
 
 
 def sha256(path: Path) -> str:
@@ -95,8 +99,9 @@ def build_refresh_panel(
     base_panel: pd.DataFrame,
     wpp_mapping: pd.DataFrame,
     hfc_recent: pd.DataFrame,
+    national_tfr: pd.DataFrame | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
-    """Append mapped HFC observations, preserve metadata, and deduplicate exact values."""
+    """Append mapped HFC and national observations with provenance and strict cutoff."""
     base_columns = ["name", "id", "id_reg", "id_sreg", "year", "TFR", "source", "dataset"]
     required_base = set(base_columns)
     required_map = {"loc_id", "iso3", "country"}
@@ -130,43 +135,93 @@ def build_refresh_panel(
     quality_flag = recent["note"].fillna("").astype(str).str.contains(NOTE_QUALITY_WARNING)
     recent["training_included"] = recent["loc_id"].notna() & ~quality_flag
 
-    # Keep every selected HFC row in the audit export, including unmapped and quality-flagged rows.
-    audit_rows = recent.copy()
-    train_rows = recent.loc[recent["training_included"]].copy()
-    train_rows["id"] = train_rows["loc_id"].astype(int)
-    train_rows = train_rows.merge(metadata, on="id", how="left", validate="many_to_one")
-    train_rows["name"] = train_rows["name"].fillna(train_rows["country"])
-    train_rows["id_reg"] = train_rows["id_reg"].fillna(-1)
-    train_rows["id_sreg"] = train_rows["id_sreg"].fillna(-1)
-    train_rows["source"] = train_rows.apply(
+    # HFC rows stay in a local audit extract; no individual HFC values are published.
+    hfc_audit = recent.copy()
+    hfc_train = recent.loc[recent["training_included"]].copy()
+    hfc_train["id"] = hfc_train["loc_id"].astype(int)
+    hfc_train = hfc_train.merge(metadata, on="id", how="left", validate="many_to_one")
+    hfc_train["name"] = hfc_train["name"].fillna(hfc_train["country"])
+    hfc_train["id_reg"] = hfc_train["id_reg"].fillna(-1)
+    hfc_train["id_sreg"] = hfc_train["id_sreg"].fillna(-1)
+    hfc_train["source"] = hfc_train.apply(
         lambda row: (
             "HFC:" + str(row["collection"]) + ":" + str(row["source_type"])
             + ":" + str(row["ref_code"]) + ":Note=" + str(row["note"])
         ),
         axis=1,
     )
-    train_rows["dataset"] = "hfc_2026-12-30"
-    added = train_rows[
+    hfc_train["dataset"] = "hfc_2026-12-30"
+    hfc_added = hfc_train[
         ["name", "id", "id_reg", "id_sreg", "year", "tfr", "source", "dataset"]
     ].rename(columns={"tfr": "TFR"})
 
-    # Match the upstream builder: identical (area, year, TFR) values count once.
-    combined = pd.concat([base, added], ignore_index=True)
+    # Supplementary national TFR observations are public annual indicators.
+    if national_tfr is None:
+        national_tfr = pd.DataFrame(columns=sorted(NATIONAL_COLUMNS))
+    missing_national = NATIONAL_COLUMNS - set(national_tfr.columns)
+    if missing_national:
+        raise ValueError(f"National TFR supplement lacks {sorted(missing_national)}")
+    national = national_tfr.copy()
+    national["iso3"] = national["iso3"].astype(str).str.strip().str.upper()
+    national["year"] = pd.to_numeric(national["year"], errors="raise").astype(int)
+    national["tfr"] = pd.to_numeric(national["tfr"], errors="raise")
+    if (~national["year"].isin(RECENT_YEARS)).any() or (~national["tfr"].gt(0)).any():
+        raise ValueError("National TFR supplement must contain positive annual 2024-2025 observations")
+    national = national.merge(
+        mapping.rename(columns={"country": "wpp_country"}),
+        on="iso3", how="left", validate="many_to_one"
+    )
+    national["training_included"] = national["loc_id"].notna()
+    national["id"] = pd.to_numeric(national["loc_id"], errors="coerce")
+    national_train = national.loc[national["training_included"]].copy()
+    national_train["id"] = national_train["id"].astype(int)
+    national_train = national_train.merge(metadata, on="id", how="left", validate="many_to_one")
+    national_train["name"] = national_train["name"].fillna(national_train["country"])
+    national_train["id_reg"] = national_train["id_reg"].fillna(-1)
+    national_train["id_sreg"] = national_train["id_sreg"].fillna(-1)
+    national_train["source"] = national_train.apply(
+        lambda row: "NATIONAL:" + str(row["source_name"]) + ":" + str(row["status"]),
+        axis=1,
+    )
+    national_train["dataset"] = "national_tfr_supplement_2026-12-30"
+    national_added = national_train[
+        ["name", "id", "id_reg", "id_sreg", "year", "tfr", "source", "dataset"]
+    ].rename(columns={"tfr": "TFR"})
+
+    # Exact triplets only are deduplicated; differing official estimates remain alternatives.
+    keys = ["id", "year", "TFR"]
+    base_unique = base.drop_duplicates(keys)
+    hfc_unique = hfc_added.drop_duplicates(keys)
+    national_unique = national_added.drop_duplicates(keys)
+    hfc_new = hfc_unique.merge(base_unique[keys], on=keys, how="left", indicator=True)
+    hfc_new_count = int(hfc_new["_merge"].eq("left_only").sum())
+    before_national = pd.concat([base_unique, hfc_unique], ignore_index=True).drop_duplicates(keys)
+    national_new = national_unique.merge(before_national[keys], on=keys, how="left", indicator=True)
+    national_new_count = int(national_new["_merge"].eq("left_only").sum())
+
+    combined = pd.concat([base, hfc_added, national_added], ignore_index=True)
     combined["TFR"] = pd.to_numeric(combined["TFR"], errors="raise")
-    combined = combined.drop_duplicates(["id", "year", "TFR"], keep="first")
+    combined = combined.drop_duplicates(keys, keep="first")
     combined = combined.sort_values(["id", "year", "source"]).reset_index(drop=True)
     if combined.empty or combined["year"].max() > 2025:
         raise ValueError("Refreshed panel is empty or contains data after 2025")
 
-    audit_rows["iso3"] = audit_rows["iso3"].fillna("")
-    audit_rows["loc_id"] = audit_rows["loc_id"].fillna("")
+    hfc_audit["iso3"] = hfc_audit["iso3"].fillna("")
+    hfc_audit["loc_id"] = hfc_audit["loc_id"].fillna("")
     audit = {
         "hfc_rows_2024_2025": int(len(hfc_recent)),
         "hfc_area_codes": int(hfc_recent["hfc_area_code"].nunique()),
         "hfc_rows_mapped_to_wpp": int(recent["loc_id"].notna().sum()),
         "hfc_rows_unmapped": int(recent["loc_id"].isna().sum()),
         "hfc_rows_excluded_quality_note_10": int((recent["loc_id"].notna() & quality_flag).sum()),
-        "hfc_rows_added_after_exact_deduplication": int(len(combined) - len(base.drop_duplicates(["id", "year", "TFR"]))),
+        "hfc_rows_added_after_exact_deduplication": hfc_new_count,
+        "national_tfr_rows_supplied": int(len(national)),
+        "national_tfr_rows_mapped_to_wpp": int(national["loc_id"].notna().sum()),
+        "national_tfr_rows_unmapped": int(national["loc_id"].isna().sum()),
+        "national_tfr_rows_added_after_exact_deduplication": national_new_count,
+        "national_tfr_status_counts": {
+            str(status): int(count) for status, count in national["status"].value_counts(dropna=False).items()
+        },
         "panel_rows_before": int(len(base)),
         "panel_rows_after": int(len(combined)),
         "panel_countries_after": int(combined["id"].nunique()),
@@ -180,8 +235,12 @@ def build_refresh_panel(
             str(year): int(hfc_recent.loc[hfc_recent["year"].eq(year)].shape[0])
             for year in RECENT_YEARS
         },
+        "national_tfr_rows_by_year": {
+            str(year): int(national.loc[national["year"].eq(year)].shape[0])
+            for year in RECENT_YEARS
+        },
     }
-    return combined, audit_rows, audit
+    return combined, hfc_audit, audit
 
 
 def main() -> None:
@@ -189,6 +248,7 @@ def main() -> None:
     parser.add_argument("--base-panel", type=Path, required=True)
     parser.add_argument("--wpp-panel", type=Path, required=True)
     parser.add_argument("--hfc-zip", type=Path, required=True)
+    parser.add_argument("--national-tfr", type=Path, required=True)
     parser.add_argument("--hfc-out", type=Path, required=True)
     parser.add_argument("--out-panel", type=Path, required=True)
     parser.add_argument("--audit", type=Path, required=True)
@@ -197,7 +257,8 @@ def main() -> None:
     base = pd.read_csv(args.base_panel)
     wpp = pd.read_csv(args.wpp_panel, usecols=["loc_id", "iso3", "country"])
     hfc = read_hfc_tfr_archive(args.hfc_zip)
-    panel, hfc_export, audit = build_refresh_panel(base, wpp, hfc)
+    national = pd.read_csv(args.national_tfr)
+    panel, hfc_export, audit = build_refresh_panel(base, wpp, hfc, national)
 
     args.hfc_out.parent.mkdir(parents=True, exist_ok=True)
     args.out_panel.parent.mkdir(parents=True, exist_ok=True)
@@ -210,6 +271,7 @@ def main() -> None:
         "hfc_downloaded_utc": pd.Timestamp.now(tz="UTC").isoformat(),
         "upstream_empirical_panel_sha256": sha256(args.base_panel),
         "wpp_area_mapping_sha256": sha256(args.wpp_panel),
+        "national_tfr_supplement_sha256": sha256(args.national_tfr),
         "training_cutoff": 2025,
         "hfc_source_citation": (
             "Human Fertility Collection. Max Planck Institute for Demographic Research "
