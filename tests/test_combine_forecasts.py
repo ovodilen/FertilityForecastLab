@@ -28,7 +28,7 @@ def test_combine_forecasts_keeps_three_model_historical_backtest(tmp_path):
     neural = tmp_path / "neural.csv"
     bayes = tmp_path / "bayes.csv"
     out = tmp_path / "three_models.csv"
-    write_forecast(abm, "ABM-reconstruction"
+    write_forecast(abm, "ABM-reconstruction")
     write_forecast(neural, "NeuralTFR")
     write_forecast(bayes, "BayesTFR")
 
@@ -51,7 +51,7 @@ def test_combine_forecasts_adds_ihme_only_when_explicitly_requested(tmp_path):
     bayes = tmp_path / "bayes.csv"
     ihme = tmp_path / "ihme.csv"
     out = tmp_path / "four_models.csv"
-    write_forecast(abm, "ABM-reconstruction"
+    write_forecast(abm, "ABM-reconstruction")
     write_forecast(neural, "NeuralTFR")
     write_forecast(bayes, "BayesTFR")
     write_forecast(ihme, "IHME GBD 2021", ihme=True)
