@@ -21,7 +21,7 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
-GitHub Actions currently passes **24 Python tests**: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52403568270
+GitHub Actions currently passes **48 Python tests**: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52550337584. The real-data IHME GBD source validation also passed for all 204 WPP ISO3 areas: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52546691538.
 
 ## Real data and reproducibility
 
@@ -69,7 +69,7 @@ Detailed results, scores by origin, country MAE and paired tests: [v0.2 represen
 
 A separate benchmark now runs ABM v0.2 for all WPP territories with sufficient empirical history, at the same three 15-year forecast origins. NeuralTFR and BayesTFR use their pinned upstream recorded forecasts. Scores and statistical comparisons will use the identical common country-origin-year intersection.
 
-Current global run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52403568404. It is in the WPP input download stage; global forecast scores are not yet available.
+Current global run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52550337684. It is rebuilding the WPP2024 single-age panel before running the common-cohort historical comparison; updated global scores are not yet available.
 
 ## Long-run scenario: forecast years 2022–2100 (origins 2021 and 2023)
 
@@ -77,7 +77,7 @@ The long-run workflow compares four published/modelled paths: ABM and BayesTFR f
 
 The IHME source and country-year forecast rows remain in the pinned external checkout and ephemeral workflow files. IHME-derived public report content and artifacts are limited to aggregate comparisons under IHME's non-commercial use and attribution terms; the source file and country-year GBD forecast table are not redistributed. The same artifact may separately contain the other methods' own forecast outputs.
 
-The long-run workflow and aggregate report are reproducible from the pinned sources. See [the long-run scenario protocol](docs/long_run_scenario.md) and [the data-source/licensing notes](docs/data_sources.md).
+The corrected four-method long-run workflow is running at https://github.com/ovodilen/FertilityForecastLab/actions/runs/52550337726. Its aggregate report will compare all four methods on their common country cohort through 2038 and ABM/BayesTFR/GBD through 2100. See [the long-run scenario protocol](docs/long_run_scenario.md) and [the data-source/licensing notes](docs/data_sources.md).
 
 ## Evaluation limits
 
