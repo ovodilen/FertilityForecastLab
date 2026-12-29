@@ -38,6 +38,8 @@ def build_report(abm: pd.DataFrame, neural: pd.DataFrame, wpp_codes: set[str]) -
     )
     neural_codes = set(neural.iso3.dropna().astype(str))
     common_codes = sorted(abm_codes & neural_codes)
+    neural_first_year = int(neural.year.min()) if not neural.empty else None
+    neural_last_year = int(neural.year.max()) if not neural.empty else None
     coverage = pd.DataFrame([
         {"model": "ABM-reconstruction", "territories": len(abm_codes),
          "forecast_rows": len(abm), "first_year": int(abm.year.min()), "last_year": int(abm.year.max())},
