@@ -107,7 +107,7 @@ def main() -> None:
                         help="long-run scenario mortality schedule from WPP2024 Medium")
     parser.add_argument("--config", type=Path, default=Path("configs/abm_priors.json"))
     parser.add_argument("--russia-rfd-asfr", type=Path, default=None,
-                        help="optional HSE all-birth Russian ASFR schedule; used only for RUS")
+                        help="optional HSE all-birth Russian ASFR CSV/CSV.GZ schedule; used only for RUS")
     parser.add_argument("--out", type=Path, default=Path("forecasts/longrun/abm_2023.csv"))
     args = parser.parse_args()
 
