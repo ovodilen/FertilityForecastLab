@@ -59,7 +59,7 @@ NeuralTFR has the lowest MAE and sMAPE at all three origins. The relative positi
 
 For paired tests, the script first averages each loss within each ISO3 area across its available common cells (origins and target years), then compares the paired country-level losses. Thus each area has equal weight in the paired analysis. The reported bootstrap intervals are percentile intervals for the mean of the country-level loss differences, using 5,000 resamples of areas.
 
-For each metric, the Wilcoxon signed-rank p-values are Holm-adjusted across the three model-pair comparisons within that metric. The five metric families are adjusted separately: absolute error, sMAPE, median pinball loss, Winkler 80 and Winkler 95.
+For each metric, the Wilcoxon signed-rank p-values are Holm-adjusted across the three model-pair comparisons within that metric. The five metric families are adjusted separately: absolute error, sMAPE, median pinball loss, Winkler 80 and Winkler 95. The bootstrap confidence intervals are pointwise percentile intervals; they are not multiplicity-adjusted.
 
 ### Mean country-level absolute error differences
 
@@ -89,7 +89,7 @@ The model remains a fertility-focused reconstruction. It does not implement male
 
 This is an origin-cut pseudo-real-time backtest, not a strict historical-vintage backtest. The workflow uses current revised WPP2024 and empirical fertility histories and clips observations at each origin. It does not reconstruct the exact ASFR, exposure, mortality and empirical-data releases that forecasters could have accessed in 1995, 2000 or 2006.
 
-NeuralTFR and BayesTFR are imported as recorded upstream forecast outputs, not freshly re-trained/re-estimated in this workflow. The input file SHA-256 values and environment details are retained in the artifact's `reports/global-backtest/run_manifest.json`.
+NeuralTFR and BayesTFR are imported as recorded upstream forecast outputs, not freshly re-trained/re-estimated in this workflow. IHME GBD 2021 is not part of this benchmark because its published forecast origin is 2021, not 1995, 2000 or 2006; it is handled in the separate long-run multi-origin scenario. The input file SHA-256 values and environment details are retained in the artifact's `reports/global-backtest/run_manifest.json`.
 
 ## Reproducibility
 
