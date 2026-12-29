@@ -107,8 +107,14 @@ def main() -> None:
         args.input_dir / MAB_FILE,
     )
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    asfr.to_csv(args.out_dir / "russia_hse_rfd_asfr.csv", index=False, float_format="%.6f")
-    period.to_csv(args.out_dir / "russia_hse_rfd_period.csv", index=False, float_format="%.6f")
+    asfr.to_csv(
+        args.out_dir / "russia_hse_rfd_asfr.csv.gz",
+        index=False, float_format="%.6f", compression="gzip",
+    )
+    period.to_csv(
+        args.out_dir / "russia_hse_rfd_period.csv.gz",
+        index=False, float_format="%.6f", compression="gzip",
+    )
     print(
         f"Wrote HSE RFD: {len(asfr)} years of ASFR across {len(AGES)} maternal ages; "
         f"{period.iloc[-1]['year']} TFR={period.iloc[-1]['tfr']:.3f}"
