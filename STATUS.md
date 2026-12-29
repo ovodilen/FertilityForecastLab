@@ -32,20 +32,22 @@ NeuralTFR leads the point metrics. ABM's MAE is effectively equal to BayesTFR bu
 
 The v0.1 aggregate-population ABM results are superseded and retained only as an audit baseline in reports/pilot/first-five-country-results.md.
 
-## Russia fertility-source sensitivity, 2024–2036 — complete
+## Russia fertility-source sensitivity, 2024–2036 — current independent-seed run complete
 
-Run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52598199418
+Current run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52614015439  
+Artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52614015439/artifacts/18184307041  
+Prior shared-seed run retained for comparison: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52598199418
 
-Four ABM v0.2 runs share origin 2023, WPP2024 exposure and Medium mortality, seed `20261229`, 32 agents per age and 200 replicates. The variants are the legacy WPP+empirical baseline, native WPP2024 ASFR, native HSE RFD ASFR, and HSE ASFR level-matched to WPP's 2023 TFR.
+Four ABM v0.2 runs share origin 2023, WPP2024 exposure and Medium mortality, base seed `20261229`, 32 agents per age and 200 replicates. Each stream is derived from base seed, ISO3, origin and replicate index, so the four variants for Russia share corresponding random streams.
 
 | Variant | 2023 input TFR | 2036 median TFR |
 |---|---:|---:|
-| Legacy WPP + empirical | 1.494468 | 1.5091 |
-| Native WPP2024 | 1.448463 | 1.4492 |
-| Native HSE RFD | 1.394056 | 1.3906 |
-| HSE level-matched to WPP | 1.448463 | 1.4548 |
+| Legacy WPP + empirical | 1.494468 | 1.4770 |
+| Native WPP2024 | 1.448463 | 1.4306 |
+| Native HSE RFD | 1.394056 | 1.3836 |
+| HSE level-matched to WPP | 1.448463 | 1.4385 |
 
-The HSE level-match multiplier is 1.039027844. Over 2024–2036 the mean absolute annual median difference is 0.0465 for native HSE versus WPP, but 0.0104 for level-matched HSE versus WPP. Thus much of the raw-source gap reflects the starting TFR level; the remaining age-pattern/trend difference is smaller but non-zero. This is a scenario sensitivity analysis, not a validation against future observed births. HSE and WPP territory and youngest-age definitions are not fully harmonized. Full interpretation and attribution: [Russia source-sensitivity report](docs/russia-abm-source-sensitivity.md).
+The HSE level-match multiplier is 1.039027844. Over 2024–2036 the mean absolute annual median difference is 0.0494 for native HSE versus WPP, but 0.0182 for level-matched HSE versus WPP. Thus much of the raw-source gap still reflects the starting TFR level; the remaining age-pattern/trend difference is smaller but non-zero. The new random-stream allocation changes scenario medians relative to the prior 200-replicate run by a mean absolute 0.011–0.016 TFR points across variants. This is a scenario sensitivity analysis, not a validation against future observed births. HSE and WPP territory and youngest-age definitions are not fully harmonized. Full interpretation and attribution: [Russia source-sensitivity report](docs/russia-abm-source-sensitivity.md).
 
 ## Full-country historical backtest — prior shared-seed baseline; independent-seed rerun in progress
 
