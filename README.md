@@ -1,12 +1,13 @@
 # Fertility Forecast Lab
 
-**Reproducible comparison of agent-based fertility microsimulation, NeuralTFR and BayesTFR.**
+**Reproducible comparison of agent-based fertility microsimulation, NeuralTFR, BayesTFR and IHME GBD 2021.**
 
-This repository implements and compares three approaches:
+This repository implements and compares four approaches:
 
 1. **Agent-based model (ABM):** fertility-focused reconstruction of the high-level design in Makarov et al. (2023). It is not the authors' original simulator; the paper does not publish the exact birth-decision equations, fitted parameters, micro-population or original source code.
 2. **NeuralTFR:** published GRU encoder-decoder model and recorded forecasts, used as an external pinned reference: https://github.com/FaMori/NeuralTFR
 3. **BayesTFR:** Bayesian hierarchical fertility forecasting model implemented by the R package used in the UN projection framework: https://cran.r-project.org/package=bayesTFR
+4. **IHME GBD 2021:** the Global Burden of Disease fertility model's published Reference-scenario forecast, used as an external pinned reference from the NeuralTFR source checkout. It is not re-estimated by this project: https://doi.org/10.1016/S0140-6736(24)00550-6
 
 ## Get started
 
@@ -70,11 +71,11 @@ Current global run: https://github.com/ovodilen/FertilityForecastLab/actions/run
 
 ## Long-run scenario 2023–2100
 
-The long-run workflow is running full BayesTFR posterior MCMC through 2100, the representative-agent ABM through 2100 using WPP2024 Medium future female mortality, and the published NeuralTFR direct forecast only through 2038.
+The long-run workflow compares four published/modelled paths: ABM and BayesTFR from origin 2023, the published NeuralTFR direct forecast through 2038 (origin 2023), and the IHME GBD 2021 Reference forecast from origin 2021 through 2100. Because GBD has a different information cutoff, the four-way comparison is calendar-year aligned for 2024–2038 but is not a same-origin backtest. From 2039 onward, only ABM, BayesTFR and GBD have direct forecasts; NeuralTFR is not silently extrapolated.
 
-Current run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52402614000. Its active step is the full BayesTFR posterior calculation. No completed 2100 posterior or scenario report has been published yet.
+The IHME source and country-year forecast rows remain in the pinned external checkout and ephemeral workflow files. Public reports/artifacts contain only aggregate comparisons under IHME's non-commercial use and attribution terms; they do not redistribute the source file or country-year GBD forecast table.
 
-All-three-method comparison stops at 2038. From 2039 to 2100 only ABM and BayesTFR scenario paths are shown; NeuralTFR is not silently extrapolated. See [the long-run scenario protocol](docs/long_run_scenario.md).
+The long-run workflow and aggregate report are reproducible from the pinned sources. See [the long-run scenario protocol](docs/long_run_scenario.md) and [the data-source/licensing notes](docs/data_sources.md).
 
 ## Evaluation limits
 
@@ -90,5 +91,6 @@ See [STATUS.md](STATUS.md), [docs/model_specification.md](docs/model_specificati
 - NeuralTFR: https://github.com/FaMori/NeuralTFR
 - UN World Population Prospects: https://population.un.org/wpp/
 - BayesTFR: https://cran.r-project.org/package=bayesTFR
+- IHME GBD 2021 fertility study: https://doi.org/10.1016/S0140-6736(24)00550-6
 
-Project-authored software is MIT-licensed. NeuralTFR is referenced as an external Apache-2.0 dependency; its upstream code is not copied into this repository. WPP data and other third-party datasets remain subject to provider terms; see LICENSE and docs/data_sources.md.
+Project-authored software is MIT-licensed. NeuralTFR is referenced as an external Apache-2.0 dependency; its upstream code is not copied into this repository. WPP data and other third-party datasets remain subject to provider terms. IHME GBD data are subject to IHME's non-commercial user agreement and cannot be redistributed as raw or country-year data files; see LICENSE and docs/data_sources.md.
