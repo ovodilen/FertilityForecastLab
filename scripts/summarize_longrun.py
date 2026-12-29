@@ -90,6 +90,10 @@ def main() -> None:
     empirical_areas = sorted(
         area for area, sources in sources_by_area.items() if "empirical_tfr" in sources
     )
+    hse_rfd_areas = sorted(
+        area for area, sources in sources_by_area.items()
+        if "hse_rfd_asfr_all_births" in sources
+    )
     bayes_countries = sorted(forecasts.loc[forecasts.model == "BayesTFR", "iso3"].unique())
     neural_countries = sorted(forecasts.loc[forecasts.model == "NeuralTFR", "iso3"].unique())
 
@@ -105,8 +109,9 @@ def main() -> None:
         "## Scenario assumptions",
         "",
         f"- ABM covers all {len(abm_countries)} WPP territories; {args.abm_replicates} independent stochastic replicates; {args.agents_per_age} weighted representatives per single age.",
-        f"- Empirical-TFR calibration: {len(empirical_areas)} territories; WPP-ASFR fallback: {len(fallback_areas)} ({', '.join(fallback_areas) or 'none'}).",
-        "- For areas without observed empirical TFR, the original WPP age-specific ASFR schedule is retained; these trajectories are not empirically calibrated.",
+        f"- Empirical-TFR calibration: {len(empirical_areas)} territories; HSE RFD all-birth ASFR override: {len(hse_rfd_areas)} ({', '.join(hse_rfd_areas) or 'none'}); WPP-ASFR fallback: {len(fallback_areas)} ({', '.join(fallback_areas) or 'none'}).",
+        "- Russian ABM fertility uses HSE RFD all-birth ASFR when supplied; WPP2024 female exposure and mortality qx remain the population and mortality inputs. HSE RFD territory is Russia within borders as of 17 March 2014; this hybrid source definition is not fully boundary-harmonized with WPP2024.",
+        "- For other areas without observed empirical TFR, the original WPP age-specific ASFR schedule is retained; these trajectories are not empirically calibrated.",
         "- ABM mortality uses WPP2024 Medium female age-specific qx projections from 2024 onward.",
         "- ABM v0.2 samples births and survival at representative-agent level. Its intervals quantify stochastic simulation variation conditional on fixed priors; they do not yet include parameter, data-vintage, migration or structural uncertainty.",
         f"- BayesTFR countries: {len(bayes_countries)}; forecast summaries are produced by the official R package. Diagnostics found: {len(bayes_diagnostics)}; saved package version records: {len(bayes_versions)}.",
