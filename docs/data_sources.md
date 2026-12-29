@@ -38,13 +38,13 @@ Population and Health, HSE University, and cite Churilova et al. (2024),
 *Population and Economics*, 8(4), 138-149,
 <https://doi.org/10.3897/popecon.8.e135073>.
 
-The RFD territorial definition is Russia within borders as of 17 March 2014. Its youngest ASFR column (`age_15`) is the combined group 15 and younger; ages 16-49 are single-year groups.
-Its `age_15` ASFR is the youngest "15 and younger" group; ages 16-49 are
-single-year groups. The single-year estimates for 1956-1958 were interpolated
-from five-year age groups. Birth-order rates in 1999-2010 include provider-
-documented proportional imputation where registration data were incomplete.
-The ABM's primary Russian schedule therefore uses all-birth ASFR rather than
-birth-order components.
+The RFD territorial definition is Russia within borders as of 17 March 2014.
+Its youngest ASFR field (`age_15`) is the combined 15-and-younger group; ages
+16-49 are single-year groups. The single-year estimates for 1956-1958 were
+interpolated from five-year age groups. Birth-order rates in 1999-2010 include
+provider-documented proportional imputation where registration data were
+incomplete. The ABM's primary Russian schedule therefore uses all-birth ASFR
+rather than birth-order components.
 
 When `--russia-rfd-asfr` is passed to the ABM runner, only Russian fertility
 is replaced by the HSE series. WPP2024 female exposure and mortality remain in

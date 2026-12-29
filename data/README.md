@@ -7,14 +7,19 @@ Normalized datasets used by the fertility forecasting workflows.
 | processed/wpp2024_fertility_age.csv.gz | WPP2024 Medium single-age female exposure, mortality qx and ASFR, 237 ISO3 territories, 1950–2100, ages 0–100. |
 | processed/empirical_tfr.csv | Annual median observed TFR panel used for calibration and evaluation. |
 | processed/empirical_tfr_raw.csv | Deduplicated raw observed TFR records before annual aggregation. |
+| processed/russia_hse_rfd_asfr.csv.xz | HSE Russian Fertility Database all-birth ASFR, 1946–2023, births per woman-year, ages 15-and-younger and 16–49. |
+| processed/russia_hse_rfd_period.csv.xz | HSE Russian Fertility Database period TFR by birth order and mean age at birth, 1946–2023. |
 | processed/wpp_manifest_retrieval.json | Official UN source URLs, retrieval metadata, file sizes and SHA-256 hashes. |
 
 ## Sources and licenses
 
 - WPP2024: United Nations DESA, Population Division, https://population.un.org/wpp/, CC BY 3.0 IGO.
 - Observed TFR source: FaMori/NeuralTFR, pinned commit 376fb7611a368f9e79d739a36612981cc35e77d7. Consult upstream license and attribution terms.
+- HSE Russian Fertility Database (RFD): CC BY 4.0. Attribute the International Laboratory for Population and Health, HSE University, and cite Churilova et al. (2024), https://doi.org/10.3897/popecon.8.e135073. The series describes Russia within borders as of 17 March 2014.
 
-Original WPP downloads are retrieved reproducibly by scripts/download_wpp.py and are not duplicated in Git history. The normalized panel is sufficient for running ABM without repeating WPP preprocessing.
+Original WPP downloads are retrieved reproducibly by scripts/download_wpp.py and are not duplicated in Git history. The normalized WPP panel is sufficient for running ABM without repeating WPP preprocessing. The HSE RFD source workbooks are retrieved by scripts/download_rfd.py; the normalized HSE series above are tracked under their CC BY 4.0 terms.
+
+The NES Russian Fertility and Mortality Database has more restrictive terms. No NES observations, raw or normalized, are tracked or published in this repository. Only source metadata and an optional local-only importer are suitable for public GitHub; downloaded NES observations must remain local under the provider's agreement.
 
 ## IHME GBD 2021
 
