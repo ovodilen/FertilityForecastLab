@@ -94,7 +94,7 @@ GBD and WPP territory labels are not fully identical. The adapter maps GBD names
 
 ### IHME terms and redistribution
 
-IHME data are subject to the IHME user agreement, not a permissive open-data licence. The current non-commercial terms permit use and publication of analysis results with attribution but prohibit redistribution/hosting of the underlying data set or country-year data for third-party download. The workflow therefore reads the source in its ephemeral pinned checkout, does not commit the GBD file or country-year forecast rows, and does not upload those rows as a GitHub Actions artifact. Public reports and artifacts contain aggregate cross-country comparison results only. Do not use the data commercially or imply IHME endorsement without the appropriate separate permission.
+IHME data are subject to the IHME user agreement, not a permissive open-data licence. The current non-commercial terms permit use and publication of analysis results with attribution but prohibit redistribution/hosting of the underlying data set or country-year data for third-party download. The workflow therefore reads the source in its ephemeral pinned checkout, does not commit the GBD file or country-year forecast rows, and does not upload those rows as a GitHub Actions artifact. IHME-derived public report content and artifacts contain aggregate cross-country comparison results only; country-year IHME forecast rows are not published. Other methods' own output files may be included separately. Do not use the data commercially or imply IHME endorsement without the appropriate separate permission.
 
 Use the required attribution: **“Source: Institute for Health Metrics and Evaluation. Used with permission. All rights reserved.”**
 
