@@ -134,7 +134,7 @@ jobs:
             --replicates 20 \
             --agents-per-age 32 \
             --mortality-mode wpp-medium \
-            --russia-rfd-asfr data/processed/russia_hse_rfd_asfr.csv.gz \
+            --russia-rfd-asfr data/processed/russia_hse_rfd_asfr.csv.xz \
             --out forecasts/longrun/abm_2023.csv
 
       - name: Combine long-run scenario trajectories
@@ -153,7 +153,7 @@ jobs:
               data/processed/empirical_tfr.csv \
               data/processed/bayestfr_empirical_2023.txt \
               data/processed/russia_hse_rfd_asfr.csv \
-              data/processed/russia_hse_rfd_period.csv.gz \
+              data/processed/russia_hse_rfd_period.csv.xz \
               external/NeuralTFR/data/empirical_tfr.csv \
               external/NeuralTFR/results/neuraltfr/forecast_predictions.parquet \
               forecasts/longrun/abm_2023.csv \
@@ -183,7 +183,7 @@ jobs:
             data/raw/russia_rfd/*.xlsx
             data/raw/russia_rfd/manifest.json
             data/raw/russia_rfd/ATTRIBUTION.txt
-            data/processed/russia_hse_rfd_*.csv.gz
+            data/processed/russia_hse_rfd_*.csv.xz
             forecasts/longrun/*.csv
             reports/longrun/**
             results/longrun/bayestfr/diagnostics_2023.txt
