@@ -66,7 +66,7 @@ ABM v0.2 ran for all 237 WPP ISO3 areas, using 10 replicates and 32 representati
 | BayesTFR | 0.2847 | 0.4523 | 10.65% | 80.1% | 94.1% | 1.2739 | 1.8211 |
 | ABM-reconstruction | 0.2849 | 0.4108 | 11.75% | 61.3% | 72.3% | 1.5945 | 3.6974 |
 
-NeuralTFR has the lowest point-error and interval scores. ABM's pooled MAE is effectively tied with BayesTFR, but its sMAPE and probabilistic scores are worse. ABM's intervals materially under-cover, even before accounting for omitted parameter and structural uncertainty.
+NeuralTFR has the lowest point-error and interval scores. ABM's pooled MAE is effectively tied with BayesTFR, but its sMAPE and probabilistic scores are worse. In the archived shared-seed run, lead-wise MAE rose from 0.1678 at lead 1 to 0.4605 at lead 15 while mean 80% interval width remained near 0.54; 80% coverage fell from 84.3% to 42.7%. This indicates that the interval mechanism did not represent the growth of horizon error; the new independent-seed rerun must confirm whether this is robust.
 
 The common-cohort country-paired analysis finds a positive country-average MAE difference for ABM versus NeuralTFR (+0.0339; 95% country-bootstrap CI +0.0107 to +0.0585; Holm-adjusted signed-rank p=0.00048), and for BayesTFR versus NeuralTFR (+0.0508; CI +0.0283 to +0.0753; p=0.00209). For ABM versus BayesTFR, the bootstrap CI for the mean country difference includes zero (−0.0544 to +0.0193); the Wilcoxon p-value tests a signed-rank location parameter, not that mean difference. Accordingly, the project does not claim a decisive ABM mean-MAE advantage over BayesTFR.
 
