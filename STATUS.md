@@ -67,7 +67,7 @@ The common-cohort country-paired analysis finds a positive country-average MAE d
 
 ABM used observed empirical TFR calibration in 230 areas and a WPP-ASFR fallback in seven (ESH, FLK, LKA, PSE, SDN, VAT, WLF). Full interpretation, per-origin metrics, cohort sizes, paired-test methodology and limitations: [global historical results](docs/global-historical-results.md).
 
-This is a pseudo-real-time origin-cut evaluation, not a strict vintage-matched backtest. The current WPP2024 and empirical data vintages are used and truncated at each origin; upstream NeuralTFR/BayesTFR forecast records are used as supplied. The ABM's 10 simulation replicates are insufficient for stable extreme-quantile estimation, and its intervals omit uncertainty in behavioural parameters, migration, data vintages and model structure.
+This is a pseudo-real-time origin-cut evaluation, not a strict vintage-matched backtest. The current WPP2024 and empirical data vintages are used and truncated at each origin; upstream NeuralTFR/BayesTFR forecast records are used as supplied. IHME GBD 2021 is excluded because its published origin is 2021 and is evaluated separately in the long-run multi-origin scenario. The ABM's 10 simulation replicates are insufficient for stable extreme-quantile estimation, and its intervals omit uncertainty in behavioural parameters, migration, data vintages and model structure.
 ## WPP2024 latest-release benchmark — complete
 
 Run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369534
