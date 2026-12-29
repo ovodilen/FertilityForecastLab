@@ -1,0 +1,21 @@
+{
+  "created_utc": "2026-12-29T12:21:43.561358+00:00",
+  "git_commit": "0705199718209b0f39deeebcb0ddeb93be8820c6",
+  "python": "3.12.16 (main, Oct 26 2026, 02:48:44) [GCC 15.2.0]",
+  "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+  "numpy": "2.6.0",
+  "pandas": "2.3.3",
+  "input_sha256": {
+    "data/processed/wpp2024_fertility_age.csv.gz": "6e9b7021feaf3e25301ee9dd38ca2cbb310ec6769ca27d065766018d2a071385",
+    "data/processed/empirical_tfr.csv": "effd2699ad063ab1d800fafe90c28f97cff53a490fc9b7e2f21f41a4584b60bf",
+    "data/processed/empirical_tfr_without_russia.csv": "ee4dec799d979f8fdd6d904d272f3b890ff90350d5bc927581a0b1957190b123",
+    "data/processed/russia_hse_rfd_asfr.csv.xz": "a2f25a27f63c8b943325b9aa4ba5ecd2cebcb047ccf7535e8915b0abac2d3c26",
+    "data/processed/russia_hse_rfd_asfr_wpp2023_level.csv.xz": "381bf388c7ab6a13cfdd54c5ea5a2cec422802a20e82954ebab757c931d7f39d",
+    "data/processed/russia_hse_rfd_period.csv.xz": "26645168aea047ba67857b26069267333efeca6bc168e93933e30774eff856b3",
+    "forecasts/russia/abm_wpp_legacy_empirical_2023_2036.csv": "f98f60a2f497639348ea1b33fe2ad8478210786e356cf6bace02cb3bf5d123da",
+    "forecasts/russia/abm_wpp_native_2023_2036.csv": "0f5db0d84fef57934174dda7176650fdd12e3805640d6091ccd60d337012ef83",
+    "forecasts/russia/abm_hse_rfd_native_2023_2036.csv": "f0e70f6b4a8239da52f818f3efa2847b52ac0fc5df3049b93eb61ce9eba5029a",
+    "forecasts/russia/abm_hse_rfd_wpp_level_2023_2036.csv": "2f015869e05516649d7fcbb63e30d7c4bc22cfd0de39e05b36bacf85212d9860",
+    "reports/russia-abm-2036/russia_abm_four_variant_comparison_2024_2036.csv": "502e1ffd26a06e3760061f54dd26b12786785150a2e11b75b178becd99e1f31b"
+  }
+}
