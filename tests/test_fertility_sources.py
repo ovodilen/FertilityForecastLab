@@ -79,10 +79,10 @@ def test_hfd_all_country_by_statistic_zip_uses_country_column(tmp_path):
 
 def test_hfc_filename_identifies_age_scale_sex_and_order():
     assert _hfc_filename("AUT_ASFRstand_BO.txt") == (
-        "AUT", True, "asfrstand", "female", "standardized", "pooled"
+        "AUT", True, "asfrstand", "female", "standardized", "official_archive"
     )
     assert _hfc_filename("m_AUT_ASFRstand_TOT.txt") == (
-        "AUT", False, "asfrstand", "male", "standardized", "pooled"
+        "AUT", False, "asfrstand", "male", "standardized", "official_archive"
     )
     assert _hfc_filename("AUT_TFRMAB_TOT.txt") == (
         "AUT", False, "tfrmab", "female", "not_applicable", "official_archive"
