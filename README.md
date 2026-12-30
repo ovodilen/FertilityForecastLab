@@ -95,17 +95,24 @@ The report includes MAE, RMSE, sMAPE, bias, five-quantile pinball losses where a
 
 The earlier three-model numbers in [the WPP2024 report](docs/wpp2024-latest-results.md) are retained as an archived baseline, **not** as the result of this five-model rerun. The detailed source, vintage and uncertainty caveats are documented there.
 
-## Full-country historical backtest — prior shared-seed baseline; rerun in progress
+## Full-country historical backtest — completed four-model comparison
 
-The previous global ABM v0.2 backtest (run 52604584496) completed successfully for all 237 WPP areas using the former shared-seed allocation. A rerun with independent country-origin-replicate streams is now in progress at [run 52615346422](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346422). The metrics below remain the archived pre-change, three-model baseline and will be superseded when the rerun completes. The strict three-model intersection contains **210 ISO3 areas and 8,100 observed country-origin-year cells** across origins 1995, 2000 and 2006 (15-year horizons). All three methods were scored on the same cells. The updated workflow now adds PooledSplineQR as a fourth historical method; the new four-model common cohort and scores are pending its rerun.
+The full-country backtest completed successfully: [workflow run 52711393275](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52711393275). The strict common cohort contains **210 ISO3 areas and 8,100 observed country-origin-year cells** across origins 1995, 2000 and 2006. All four models—ABM v0.2, NeuralTFR, PooledSplineQR and BayesTFR—are scored on these same cells.
 
-On the pooled common cohort, NeuralTFR leads with MAE **0.2494**, RMSE **0.3734** and sMAPE **9.72%**. BayesTFR and ABM have nearly identical MAE (0.2847 vs 0.2849), but BayesTFR has lower sMAPE and substantially better interval coverage. ABM's 80% and 95% intervals cover only **61.3%** and **72.3%** of observed outcomes, respectively. NeuralTFR has coverage of 81.2% and 95.6%; BayesTFR 80.1% and 94.1%.
+| Model | MAE ↓ | RMSE ↓ | sMAPE ↓ | Coverage 80% | Coverage 95% | Winkler 95 ↓ |
+|---|---:|---:|---:|---:|---:|---:|
+| ABM v0.2 | 0.2858 | 0.4098 | 11.81% | 60.2% | 71.4% | 3.7734 |
+| NeuralTFR | 0.2494 | 0.3734 | 9.72% | 81.2% | 95.6% | **1.6244** |
+| PooledSplineQR | **0.2454** | **0.3697** | **9.56%** | 81.2% | 96.0% | 1.6890 |
+| BayesTFR | 0.2847 | 0.4523 | 10.65% | 80.1% | 94.1% | 1.8211 |
 
-The country-paired analysis also favours NeuralTFR over both alternatives. It does **not** establish a clear mean-MAE advantage of ABM over BayesTFR: the bootstrap CI for the equal-country mean difference includes zero, while the Wilcoxon signed-rank test addresses a different location parameter. The archived run's additional lead-wise diagnostic shows why interval calibration deserves priority: MAE grows from 0.1678 at lead 1 to 0.4605 at lead 15, while mean 80% interval width barely changes (0.5377 to 0.5409); 80% coverage falls from 84.3% to 42.7%. These are old shared-seed results and the independent-seed rerun must confirm whether the pattern persists. The detailed report explains the weighting estimands, paired-test interpretation and horizon diagnostics.
+PooledSplineQR and NeuralTFR are effectively tied on point accuracy; their MAE difference is not statistically significant after Holm correction. NeuralTFR has the best 95% interval score. BayesTFR has relatively good unconditional quantile calibration despite weaker point error. ABM's intervals materially under-cover, especially at long leads.
 
-Detailed results and limitations: [archived full-country historical benchmark](docs/global-historical-results.md). The supplementary exposure-weighted, lead-wise and quantile-calibration analysis is documented in [detailed backtest analysis](docs/detailed_backtest_analysis.md) and generated from a completed four-model artifact by `scripts/analyze_global_backtest_detail.py`. Prior shared-seed run and artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496. Current independent-seed rerun: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346422.
+The automatically generated detailed report includes female-exposure-weighted scores, by-origin and by-lead metrics, fertility-band strata, quantile calibration, country-level summaries and input SHA-256 values. Its GitHub workflow run [52717369269](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52717369269) completed successfully and reproduced the pooled metrics.
 
-This is an origin-cut pseudo-real-time backtest, not a fully vintage-matched evaluation: current revised WPP2024 and empirical histories are clipped at each origin; NeuralTFR, PooledSplineQR and BayesTFR are recorded upstream forecasts. IHME GBD 2021 is excluded because its published forecast origin is 2021, so it cannot be fairly inserted into the 1995/2000/2006 backtest; it is assessed separately in the long-run multi-origin scenario. The ABM uses only 10 stochastic replicates, and its intervals omit behavioural-parameter and structural uncertainty. The results do not establish parity with NeuralTFR.
+Full report: [four-model historical comparison](docs/global-historical-four-model-results.md). Detailed analysis protocol: [docs/detailed_backtest_analysis.md](docs/detailed_backtest_analysis.md). The earlier three-model shared-seed tables remain in [the archived historical report](docs/global-historical-results.md); they are not the current four-model results.
+
+**Scope warning:** this historical backtest excludes IHME GBD 2021 because its published forecast origin is 2021 and cannot be inserted into 1995/2000/2006 without look-ahead. IHME is included in the separate modern and long-run comparisons. The historical benchmark is origin-cut using current revised sources, not an exact archived real-time-vintage reconstruction.
 
 ## Long-run scenario: forecast years 2022–2100 (origins 2021 and 2023)
 
