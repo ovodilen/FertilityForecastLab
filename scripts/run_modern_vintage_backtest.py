@@ -458,11 +458,24 @@ def main() -> None:
     panel = pd.read_csv(args.panel, usecols=[
         "iso3", "year", "age", "female_exposure_thousands"
     ])
+    reproductive_exposure = panel.loc[
+        (panel.year == args.origin) & panel.age.between(15, 49)
+    ].copy()
+    if reproductive_exposure.duplicated(["iso3", "age"]).any():
+        raise ValueError("WPP female exposure contains duplicate ISO3/age rows at forecast origin")
     weights = (
-        panel.loc[(panel.year == args.origin) & panel.age.between(15, 49)]
-        .groupby("iso3", as_index=False).female_exposure_thousands.sum()
-        .rename(columns={"female_exposure_thousands": "exposure_weight"})
+        reproductive_exposure.groupby("iso3")
+        .agg(
+            exposure_weight=("female_exposure_thousands", lambda values: values.sum(min_count=35)),
+            age_groups=("age", "nunique"),
+        )
+        .reset_index()
     )
+    if weights["age_groups"].ne(35).any() or weights["exposure_weight"].isna().any():
+        raise ValueError("WPP origin-year exposure weights require all 35 ages from 15 through 49")
+    if not np.isfinite(weights["exposure_weight"]).all() or (weights["exposure_weight"] <= 0).any():
+        raise ValueError("WPP female exposure weights must be finite and positive")
+    weights = weights.drop(columns="age_groups")
 
     score_frames, country_frames, coverage_frames, summaries = [], [], [], []
     for name, years in windows.items():
