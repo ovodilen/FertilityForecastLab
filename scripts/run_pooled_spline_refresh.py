@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -79,7 +80,7 @@ def run_forecast(
         "forecast_years": sorted(years),
         "forecast_areas": int(forecasts["id"].nunique()),
         "forecast_rows": int(len(forecasts)),
-        "upstream_commit": __import__("subprocess").check_output(
+        "upstream_commit": subprocess.check_output(
             ["git", "-C", str(upstream_root), "rev-parse", "HEAD"], text=True
         ).strip(),
         "training_panel_sha256": sha256(upstream_root / "data" / "empirical_tfr.csv"),
