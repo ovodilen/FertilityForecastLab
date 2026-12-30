@@ -1,0 +1,45 @@
+{
+  "model": "PooledSplineQR",
+  "origin": 2025,
+  "forecast_years": [
+    2026,
+    2027,
+    2028,
+    2029,
+    2030,
+    2031,
+    2032,
+    2033,
+    2034,
+    2035,
+    2036,
+    2037,
+    2038,
+    2039,
+    2040
+  ],
+  "forecast_areas": 21,
+  "forecast_rows": 315,
+  "upstream_commit": "376fb7611a368f9e79d739a36612981cc35e77d7",
+  "training_panel_sha256": "1735014ba1cfb97c79046fc4c2854f826b2402ce2e8b0c8ce8a11fc2c9a0ec38",
+  "prediction_sha256": "d20d9beb94a2345d86c57a69eb6a27179e8e864a733d254817455cd2fb6acf19",
+  "model_sha256": "b993858cb08f615fb5e4704468a60d97fb4ab40b4cbb6bc7778e50893e7a046f",
+  "run_metadata_sha256": "6ecbcae5f1ee91adc1f788bd6a2d03035b0e9f86ddc315db3daf7c3ebac524d4",
+  "hyperparameters": {
+    "history_length": 12,
+    "forecast_horizon": 15,
+    "recent_annual_changes": 3,
+    "knots_per_predictor": 9,
+    "second_difference_penalty": 0.1,
+    "adam_steps": 4000,
+    "learning_rate": 0.05,
+    "torch_threads": 2,
+    "quantiles": [
+      0.025,
+      0.1,
+      0.5,
+      0.9,
+      0.975
+    ]
+  }
+}
