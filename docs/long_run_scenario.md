@@ -37,6 +37,17 @@ Both phase diagnostics, the package version and R sessionInfo are retained with 
 
 Official references: https://cran.r-project.org/package=bayesTFR and https://github.com/PPgp/wpp2024.
 
+## Resumable BayesTFR execution
+
+The full reference configuration is unchanged: 65,000 Phase-II iterations and 55,000 Phase-III iterations **per chain**, with three chains, thinning 1/10, burn-in 5,000/5,000 and 2,000 posterior trajectories. The long-running MCMC is divided into restartable chunks solely to stay within the GitHub-hosted job time limit:
+
+- Phase II: five chunks of 13,000 iterations per chain.
+- Phase III: five chunks of 11,000 iterations per chain.
+
+The exact plan is versioned in `configs/bayestfr_mcmc_chunks.json`. Every chunk is a multiple of the BayesTFR 100-iteration disk buffer. The workflow stores the complete chain directory as an Actions artifact between jobs and resumes with the package's `continue.tfr.mcmc` / `continue.tfr3.mcmc` functions. At each boundary the runner reads the persisted `finished.iter` values and fails unless all three chains advanced by exactly the requested chunk. No iterations are discarded or replaced by a shorter pilot run.
+
+Intermediate chain artifacts are retained for seven days to support workflow recovery; the final public scenario artifact remains separate and retains the documented aggregate outputs and diagnostics. The MCMC chain files are not committed to Git.
+
 ## NeuralTFR
 
 The workflow uses the recorded 2023 direct forecast from the pinned upstream commit 376fb7611a368f9e79d739a36612981cc35e77d7, file results/neuraltfr/forecast_predictions.parquet. The original ten-seed ensemble is preserved by the upstream output. The importer takes the test rows, balanced country cohort and five reported quantiles. Its direct output is 2024–2038.

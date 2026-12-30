@@ -1,0 +1,20 @@
+{
+  "origin": 2023,
+  "horizon": 77,
+  "chains": 3,
+  "seed": 1234,
+  "buffer_size": 100,
+  "phase2": {
+    "total_iterations_per_chain": 65000,
+    "thin": 1,
+    "burnin": 5000,
+    "chunks": [13000, 13000, 13000, 13000, 13000]
+  },
+  "phase3": {
+    "total_iterations_per_chain": 55000,
+    "thin": 10,
+    "burnin": 5000,
+    "chunks": [11000, 11000, 11000, 11000, 11000]
+  },
+  "posterior_trajectories": 2000
+}
