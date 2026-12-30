@@ -15,7 +15,12 @@ def compare(full_path: Path, static_path: Path) -> pd.DataFrame:
     full = pd.read_csv(full_path)
     static = pd.read_csv(static_path)
     for label, frame in (("full", full), ("static-only", static)):
-        missing = set(KEYS + ["MAE", "RMSE", "baseline_last_tfr_MAE", "pinball_50"]) - set(frame.columns)
+        missing = set(KEYS + [
+            "n", "n_countries", "MAE", "RMSE",
+            "model_MAE_on_baseline_subset", "model_RMSE_on_baseline_subset",
+            "baseline_last_tfr_MAE", "baseline_last_tfr_RMSE",
+            "baseline_last_tfr_n", "pinball_50",
+        ]) - set(frame.columns)
         if missing:
             raise ValueError(f"{label} metrics lack columns: {sorted(missing)}")
         if frame.duplicated(KEYS).any():
@@ -31,6 +36,9 @@ def compare(full_path: Path, static_path: Path) -> pd.DataFrame:
         "RMSE": "full_RMSE",
         "baseline_last_tfr_MAE": "baseline_MAE",
         "baseline_last_tfr_RMSE": "baseline_RMSE",
+        "model_MAE_on_baseline_subset": "full_MAE_on_baseline_subset",
+        "model_RMSE_on_baseline_subset": "full_RMSE_on_baseline_subset",
+        "baseline_last_tfr_n": "baseline_n",
         "pinball_50": "full_pinball_50",
         "coverage_80": "full_coverage_80",
         "coverage_95": "full_coverage_95",
@@ -40,6 +48,9 @@ def compare(full_path: Path, static_path: Path) -> pd.DataFrame:
         "n_countries": "static_only_n_countries",
         "MAE": "static_only_MAE",
         "RMSE": "static_only_RMSE",
+        "model_MAE_on_baseline_subset": "static_only_MAE_on_baseline_subset",
+        "model_RMSE_on_baseline_subset": "static_only_RMSE_on_baseline_subset",
+        "baseline_last_tfr_n": "static_only_baseline_n",
         "pinball_50": "static_only_pinball_50",
         "coverage_80": "static_only_coverage_80",
         "coverage_95": "static_only_coverage_95",
@@ -63,8 +74,14 @@ def compare(full_path: Path, static_path: Path) -> pd.DataFrame:
         100.0 * (merged["static_only_MAE"] - merged["full_MAE"])
         / merged["static_only_MAE"].where(merged["static_only_MAE"] != 0)
     )
-    merged["full_minus_baseline_MAE"] = merged["full_MAE"] - merged["baseline_MAE"]
-    merged["static_minus_baseline_MAE"] = merged["static_only_MAE"] - merged["baseline_MAE"]
+    if not merged["baseline_n"].equals(merged["static_only_baseline_n"]):
+        raise ValueError("Full and static-only models used different persistence-baseline subsets")
+    merged["full_minus_baseline_MAE"] = (
+        merged["full_MAE_on_baseline_subset"] - merged["baseline_MAE"]
+    )
+    merged["static_minus_baseline_MAE"] = (
+        merged["static_only_MAE_on_baseline_subset"] - merged["baseline_MAE"]
+    )
     return merged.sort_values(KEYS).reset_index(drop=True)
 
 
