@@ -132,6 +132,83 @@ def _query_age_profiles(
         connection.unregister("_training_origins")
 
 
+def _query_cohort_sequences(
+    connection: duckdb.DuckDBPyConnection,
+    origins: pd.DataFrame,
+    lookback_years: int,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Build a short historical trajectory for each cohort aged 15-49 at cutoff."""
+    connection.register("_training_origins", origins)
+    try:
+        sequences = connection.execute(
+            """
+            SELECT
+                o.iso3, o.loc_id, o.origin_year, o.feature_year,
+                c.birth_cohort,
+                o.feature_year - c.birth_cohort AS age_at_feature_year,
+                o.feature_year - c.year AS years_before_feature_year,
+                c.year AS source_year,
+                c.year - c.birth_cohort AS age_at_source_year,
+                c.population_female, c.population_male, c.population_both
+            FROM _training_origins AS o
+            JOIN cohort_population AS c
+              ON c.iso3 = o.iso3
+             AND o.loc_id IS NOT NULL
+             AND c.loc_id = o.loc_id
+             AND c.year BETWEEN o.feature_year - ? AND o.feature_year
+             AND c.is_projection = FALSE
+            WHERE c.birth_cohort BETWEEN o.feature_year - 49 AND o.feature_year - 15
+            ORDER BY o.iso3, o.loc_id, o.origin_year,
+                     c.birth_cohort, c.year DESC
+            """,
+            [lookback_years],
+        ).df()
+    finally:
+        connection.unregister("_training_origins")
+
+    if sequences.empty:
+        return sequences, pd.DataFrame()
+
+    sequences["years_before_feature_year"] = (
+        pd.to_numeric(sequences["years_before_feature_year"], errors="raise").astype("int16")
+    )
+    sequences["age_at_feature_year"] = (
+        pd.to_numeric(sequences["age_at_feature_year"], errors="raise").astype("int8")
+    )
+    sequences["age_at_source_year"] = (
+        pd.to_numeric(sequences["age_at_source_year"], errors="raise").astype("int8")
+    )
+    for sex in ("female", "male", "both"):
+        population = pd.to_numeric(sequences[f"population_{sex}"], errors="coerce").clip(lower=0)
+        sequences[f"log_population_{sex}"] = np.log1p(population)
+    sequences["female_share_of_cohort"] = np.divide(
+        sequences["population_female"].to_numpy(float),
+        sequences["population_both"].to_numpy(float),
+        out=np.full(len(sequences), np.nan),
+        where=sequences["population_both"].to_numpy(float) > 0,
+    )
+    sequences["female_to_male_ratio"] = np.divide(
+        sequences["population_female"].to_numpy(float),
+        sequences["population_male"].to_numpy(float),
+        out=np.full(len(sequences), np.nan),
+        where=sequences["population_male"].to_numpy(float) > 0,
+    )
+
+    provenance = (
+        sequences.groupby(ORIGIN_KEYS, as_index=False)
+        .agg(
+            source_year_min=("source_year", "min"),
+            source_year_max=("source_year", "max"),
+            cohort_count=("birth_cohort", "nunique"),
+            sequence_rows=("birth_cohort", "size"),
+        )
+    )
+    provenance["source_id"] = "un_wpp2024"
+    provenance["feature_family"] = "cohort_trajectory"
+    provenance["n_features"] = 6
+    return sequences, provenance
+
+
 def _pivot_profile(
     origins: pd.DataFrame,
     profile: pd.DataFrame,
@@ -557,6 +634,7 @@ def build_training_panel(
     horizons: Iterable[int] = range(1, 16),
     feature_lag_years: int = 1,
     tfr_lags: Iterable[int] = DEFAULT_TFR_LAGS,
+    cohort_lookback_years: int = 10,
 ) -> dict:
     """Create one row per country × forecast origin × horizon with empirical TFR labels."""
     database_path = Path(database_path)
@@ -573,6 +651,8 @@ def build_training_panel(
         raise ValueError("feature_lag_years must be at least one year")
     if not tfr_lags or min(tfr_lags) < 1:
         raise ValueError("TFR history lags must be positive")
+    if cohort_lookback_years < 1:
+        raise ValueError("cohort_lookback_years must be at least one year")
 
     connection = duckdb.connect(str(database_path), read_only=True)
     try:
@@ -598,6 +678,9 @@ def build_training_panel(
 
         age_pyramid = _query_age_pyramid(connection, origins)
         age_profile = _query_age_profiles(connection, origins)
+        cohort_sequences, cohort_provenance = _query_cohort_sequences(
+            connection, origins, cohort_lookback_years
+        )
         observed_features, observed_provenance, observed_catalog = _query_observation_features(
             connection, origins
         )
@@ -658,6 +741,7 @@ def build_training_panel(
         [
             int(age_pyramid["source_year"].max()) if not age_pyramid.empty else 0,
             int(age_profile["source_year"].max()) if not age_profile.empty else 0,
+            int(cohort_sequences["source_year"].max()) if not cohort_sequences.empty else 0,
             int(observed_provenance["source_year_max"].max()) if not observed_provenance.empty else 0,
             int(tfr_provenance["source_year_max"].max()) if not tfr_provenance.empty else 0,
         ]
@@ -672,7 +756,7 @@ def build_training_panel(
     provenance_frames = [
         frame for frame in (
             profile_provenance, pyramid_provenance,
-            observed_provenance, tfr_provenance,
+            cohort_provenance, observed_provenance, tfr_provenance,
         ) if not frame.empty
     ]
     provenance = (
@@ -687,10 +771,12 @@ def build_training_panel(
     panel_path = output_dir / "ffn_training_panel.parquet"
     catalog_path = output_dir / "ffn_feature_catalog.csv"
     provenance_path = output_dir / "ffn_feature_provenance.parquet"
+    cohort_path = output_dir / "ffn_cohort_sequences.parquet"
     manifest_path = output_dir / "ffn_training_manifest.json"
     training.to_parquet(panel_path, index=False)
     catalog.to_csv(catalog_path, index=False)
     provenance.to_parquet(provenance_path, index=False)
+    cohort_sequences.to_parquet(cohort_path, index=False)
 
     manifest = {
         "schema_version": "1.0.0",
@@ -698,6 +784,7 @@ def build_training_panel(
         "panel": str(panel_path),
         "feature_catalog": str(catalog_path),
         "feature_provenance": str(provenance_path),
+        "cohort_sequences": str(cohort_path),
         "created_utc": pd.Timestamp.now(tz="UTC").isoformat(),
         "target": "Observed empirical annual-median TFR",
         "target_source_id": "fertility_lab_empirical_panel",
@@ -707,6 +794,15 @@ def build_training_panel(
         "horizons": list(horizons),
         "feature_lag_years": feature_lag_years,
         "tfr_history_lags": list(tfr_lags),
+        "cohort_lookback_years": cohort_lookback_years,
+        "cohort_sequence_rows": int(len(cohort_sequences)),
+        "cohort_sequence_countries": int(cohort_sequences["iso3"].nunique()) if not cohort_sequences.empty else 0,
+        "cohort_count": int(cohort_sequences["birth_cohort"].nunique()) if not cohort_sequences.empty else 0,
+        "cohort_sequence_numeric_fields": [
+            "age_at_feature_year", "years_before_feature_year", "age_at_source_year",
+            "log_population_female", "log_population_male", "log_population_both",
+            "female_share_of_cohort", "female_to_male_ratio",
+        ],
         "rows": int(len(training)),
         "countries": int(training["iso3"].nunique()),
         "feature_count": int(len(numeric_features)),
@@ -724,6 +820,10 @@ def build_training_panel(
             "source_year_never_after_feature_year": True,
             "future_projection_rows_excluded": True,
             "target_uses_empirical_observations_only": True,
+            "cohort_sequence_source_year_never_after_feature_year": (
+                cohort_sequences.empty
+                or bool((cohort_sequences["source_year"] <= cohort_sequences["feature_year"]).all())
+            ),
         },
         "historical_vintage_caveat": (
             "WPP historical values are retrospective estimates from the current WPP2024 vintage, "
