@@ -56,23 +56,23 @@ The DuckDB database contains:
 
 | Table / view | Grain | Purpose |
 |---|---|---|
-| observations | country/area × year × indicator | Long-form annual WPP indicators, WDI features and empirical TFR labels |
+| observations | location ID / ISO3 × year × indicator | Long-form annual WPP indicators, WDI features and empirical TFR labels |
 | indicator_catalog | indicator | Name, unit, category, source and feature role |
 | source_catalog | source | Access, licence, URL and intake status |
 | source_manifest | source asset / indicator request | URL, hash, byte size or row count, retrieval time and status |
-| geo_dimension | ISO3 area | Harmonized location key and display name |
-| age_demography | area × year × single age | Compact wide male/female/both population, deaths, exposure, mortality rates and female ASFR | 
-| age_pyramid | area × year × age group | Five-year age bands plus 100+, male/female/both counts and within-sex shares |
-| cohort_population | area × birth cohort × year | Male/female/both population tracked along Lexis-diagram cohort diagonals |
+| geo_dimension | WPP location ID × ISO3 | Harmonized WPP location key and display name; WDI-only records may have no WPP ID |
+| age_demography | WPP location ID × ISO3 × year × single age | Compact wide male/female/both population, deaths, exposure, mortality rates and female ASFR | 
+| age_pyramid | WPP location ID × ISO3 × year × age group | Five-year age bands plus 100+, male/female/both counts and within-sex shares |
+| cohort_population | WPP location ID × ISO3 × birth cohort × year | Male/female/both population tracked along Lexis-diagram cohort diagonals |
 | historical_predictors | source observation | Historical inputs marked as direct predictors |
 | historical_lagged_inputs | source observation | Fertility target proxies and age-specific fertility components that require lags |
 | target_tfr | area × year | Empirical annual TFR target observations |
 
 The canonical long-form observation columns are:
 
-iso3, geo_name, year, age, sex, birth_cohort, age_group, indicator_code, value, unit, category, source_id, source_release, observation_status, is_projection, feature_role, source_note.
+iso3, loc_id, geo_name, year, age, sex, birth_cohort, age_group, indicator_code, value, unit, category, source_id, source_release, observation_status, is_projection, feature_role, source_note.
 
-The age_demography table has one row per ISO3 area, year and single age, with population_male/female/both, deaths_male/female/both, exposure_male/female/both, age-specific death_rate_per_1000_person_years_male/female/both, asfr_female, and births_age_female (ASFR multiplied by female person-year exposure). The derived age-specific births are model-estimate counts, not raw registered births. The table also stores birth_cohort, units, source and projection metadata. Population and death counts are persons; exposures are person-years; age-specific births are estimated births.
+The age_demography table has one row per WPP location ID/ISO3, year and single age, with population_male/female/both, deaths_male/female/both, exposure_male/female/both, age-specific death_rate_per_1000_person_years_male/female/both, asfr_female, and births_age_female (ASFR multiplied by female person-year exposure). The derived age-specific births are model-estimate counts, not raw registered births. The table also stores birth_cohort, units, source and projection metadata. Population and death counts are persons; exposures are person-years; age-specific births are estimated births.
 
 The age_pyramid table aggregates 0-4, 5-9, ... 95-99 and 100+ age groups. It stores counts and within-sex shares in separate male, female and both columns. The cohort_population table records each approximate birth cohort in every calendar year by male/female/both population. Both aggregate tables carry the projection/model-estimate flag so WPP scenarios cannot be mistaken for historical estimates. For single-age rows, birth_cohort is approximated as year - age; this is an annual mid-year alignment, not an exact birth date.
 
@@ -123,13 +123,13 @@ The build also caches raw public WPP inputs in data/raw/demographic_database/; t
 Example SQL:
 
 ~~~sql
-SELECT iso3, year, age_group, population_female, share_female,
+SELECT loc_id, iso3, year, age_group, population_female, share_female,
        population_male, share_male, population_both, share_both
 FROM age_pyramid
 WHERE iso3 = 'RUS' AND year BETWEEN 1990 AND 2023
 ORDER BY year, age_group_start;
 
-SELECT iso3, year, age, population_female, deaths_female,
+SELECT loc_id, iso3, year, age, population_female, deaths_female,
        exposure_female, death_rate_per_1000_person_years_female,
        asfr_female, birth_cohort
 FROM age_demography
