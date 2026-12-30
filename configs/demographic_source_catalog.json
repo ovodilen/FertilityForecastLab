@@ -58,12 +58,12 @@
         "mean_age_at_childbearing"
       ],
       "coverage": "High-quality national series; coverage varies by country and period",
-      "access": "Download subject to HFD terms and source-specific rights",
+      "access": "Registered user downloads; parser accepts HFD output ZIPs only",
       "license": "CC BY 4.0 for specified derived indicators; original inputs retain provider terms",
-      "status": "planned_reviewed_intake",
+      "status": "local_archive_intake",
       "priority": 1,
       "url": "https://www.humanfertility.org/",
-      "critical_note": "Do not redistribute source tables unless permitted. Keep source vintage, age definition, parity and revision metadata."
+      "critical_note": "Only HFD constructed output data are accepted; HFD Input Data files are deliberately excluded. Keep source vintage, age definition, parity and revision metadata. A local copy is allowed for internal training, but it is excluded from the public Release by default; refer users to HFD for the current version."
     },
     {
       "id": "human_fertility_collection",
@@ -76,12 +76,12 @@
         "fertility_research_series"
       ],
       "coverage": "Around 100 countries and territories; heterogeneous research and official sources",
-      "access": "Download / data-use agreement",
+      "access": "No registration; official zipped all-country/all-year datasets",
       "license": "Collection and original-source conditions apply; redistribution may require permission",
-      "status": "planned_restricted_intake",
+      "status": "local_archive_intake",
       "priority": 1,
       "url": "https://www.fertilitydata.org/",
-      "critical_note": "Raw records and merged training panels stay in the local training environment unless redistribution is explicitly allowed."
+      "critical_note": "Local work use is allowed with attribution; written permission is required before republishing any HFC-derived data. Preserve AgeDef, Year1/Year2, Region, Urban, Origin, Vitality, Collection, SourceType, RefCode, Note and Split fields. Keep pooled and source-level records distinct where encoded by source metadata."
     },
     {
       "id": "hse_rfd",
