@@ -130,3 +130,19 @@ def test_refresh_workflow_runs_origin_2025_pooled_spline_on_refreshed_panel():
     assert "--origin 2025" in workflow
     assert "--spline-predictions external/NeuralTFR/results/baselines/spline_refresh_2025/forecast_predictions.parquet" in workflow
     assert "models/pooled-spline-2025/forecast_2025.npz" in workflow
+
+
+def test_refresh_workflow_keeps_same_panel_origin_2025_and_uploads_before_push():
+    workflow = (ROOT / ".github" / "workflows" / "neuraltfr-refresh.yml").read_text(
+        encoding="utf-8"
+    )
+    panel_check = workflow.index("Verify the refreshed panel has no post-2025 observations")
+    neural_fit = workflow.index("Train NeuralTFR from scratch at origin 2025")
+    spline_fit = workflow.index("Train pooled spline QR at origin 2025 on the same refreshed panel")
+    upload = workflow.index("Upload model outputs and aggregate source audit")
+    checkpoint_push = workflow.index("Commit trained checkpoints into the project repository")
+
+    assert panel_check < neural_fit < spline_fit < upload < checkpoint_push
+    assert "--origin 2025" in workflow
+    assert "--spline-predictions external/NeuralTFR/results/baselines/spline_refresh_2025/forecast_predictions.parquet" in workflow
+    assert "models/pooled-spline-2025/forecast_2025.npz" in workflow
