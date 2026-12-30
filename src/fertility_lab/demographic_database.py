@@ -121,7 +121,8 @@ def download_wpp_files(raw_dir: Path, timeout: int = 180) -> tuple[dict[str, Pat
     for key, filename in WPP_FILES.items():
         destination = raw_dir / filename
         source_url = WPP_BASE_URL + quote(available[filename], safe="/()")
-        if not destination.exists():
+        reused_cache = destination.exists()
+        if not reused_cache:
             temporary = destination.with_suffix(destination.suffix + ".part")
             with requests.get(source_url, stream=True, timeout=timeout) as download:
                 download.raise_for_status()
@@ -137,7 +138,7 @@ def download_wpp_files(raw_dir: Path, timeout: int = 180) -> tuple[dict[str, Pat
             "url": source_url,
             "bytes": destination.stat().st_size,
             "sha256": sha256_file(destination),
-            "reused_cache": destination.exists(),
+            "reused_cache": reused_cache,
         })
 
     (raw_dir / "wpp_download_manifest.json").write_text(
@@ -375,6 +376,14 @@ def wpp_age_observations(paths: dict[str, Path]) -> tuple[pd.DataFrame, pd.DataF
     ):
         source_file = paths[key]
         frame = pd.read_csv(source_file, low_memory=False)
+        if key == "exposure_future":
+            update_path = (
+                paths["update"].parent / "update_2026_01_19"
+                / "WPP2024_PopulationExposureBySingleAgeSex_Medium_Update.csv"
+            )
+            if update_path.is_file():
+                update = pd.read_csv(update_path, low_memory=False)
+                frame = _apply_update(frame, update, ["LocID", "Time", "AgeGrpStart"])
         frame = _country_rows(frame)
         age_obs = _age_sex_observations(
             frame,
@@ -539,6 +548,17 @@ def world_bank_observations(start_year: int = 1960, end_year: int = 2026,
                     "rows": len(rows),
                     "status": "downloaded" if rows else "no_observations_in_period",
                 })
+            except requests.HTTPError as exc:
+                if exc.response is not None and exc.response.status_code == 404:
+                    manifest.append({
+                        "source_id": "world_bank_wdi",
+                        "asset": code,
+                        "url": f"https://api.worldbank.org/v2/country/all/indicator/{code}",
+                        "rows": 0,
+                        "status": "indicator_not_found",
+                    })
+                else:
+                    errors.append(f"{code}: {exc}")
             except Exception as exc:
                 errors.append(f"{code}: {exc}")
     if errors:
