@@ -238,7 +238,9 @@ def score_window(predictions: pd.DataFrame, observed: pd.DataFrame, weights: pd.
             "year": int(year),
             "has_abm_forecast": available["ABM"],
             "has_neuraltfr_forecast": available["NeuralTFR"],
+            "has_pooled_spline_qr_forecast": available["PooledSplineQR"],
             "has_bayestfr_forecast": available["BayesTFR"],
+            "has_ihme_gbd_forecast": available["IHME GBD 2021"],
             "missing_models": ";".join(model for model in MODELS if not available[model]),
             "in_common_cohort": (iso3, year) in common,
         })
@@ -273,15 +275,17 @@ def score_window(predictions: pd.DataFrame, observed: pd.DataFrame, weights: pd.
 def pairwise(country: pd.DataFrame) -> pd.DataFrame:
     rng = np.random.default_rng(20261229)
     rows = []
+    metrics_to_compare = ("MAE", "RMSE", "sMAPE_pct", "winkler80", "winkler95")
     for window, part in country.groupby("window"):
-        for metric in ("MAE", "RMSE", "winkler80", "winkler95"):
-            wide = part.pivot(index="iso3", columns="model", values=metric).dropna(subset=MODELS)
-            for model_a, model_b in (
-                ("ABM", "NeuralTFR"), ("ABM", "BayesTFR"), ("NeuralTFR", "BayesTFR")
-            ):
-                difference = (wide[model_a] - wide[model_b]).to_numpy(float)
-                if len(difference) < 2:
+        for metric in metrics_to_compare:
+            wide = part.pivot(index="iso3", columns="model", values=metric)
+            for model_a, model_b in combinations(MODELS, 2):
+                if model_a not in wide or model_b not in wide:
                     continue
+                paired = wide[[model_a, model_b]].dropna()
+                if len(paired) < 2:
+                    continue
+                difference = (paired[model_a] - paired[model_b]).to_numpy(float)
                 samples = rng.integers(0, len(difference), size=(5000, len(difference)))
                 bootstrap = difference[samples].mean(axis=1)
                 try:
@@ -308,7 +312,6 @@ def pairwise(country: pd.DataFrame) -> pd.DataFrame:
             adjusted[index] = min(1.0, running)
         result["p_holm"] = adjusted
     return result
-
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
