@@ -4,11 +4,11 @@
 
 The builder converts the source-aware DuckDB store into supervised forecast examples. One row represents:
 
-\`ISO3 × WPP location ID × forecast origin year × forecast horizon\`.
+`ISO3 × WPP location ID × forecast origin year × forecast horizon`.
 
 The target is the project's **observed empirical annual-median TFR** at:
 
-\`target_year = origin_year + horizon\`.
+`target_year = origin_year + horizon`.
 
 Only target rows marked as empirical observations are eligible. WPP scenario/projection values are never used as labels.
 
@@ -32,30 +32,32 @@ python scripts/build_training_panel.py \
   --start-origin-year 1960 \
   --end-origin-year 2024 \
   --horizons 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 \
-  --feature-lag-years 1
+  --feature-lag-years 1 \
+  --cohort-lookback-years 10
 ~~~
 
 The output directory contains:
 
-- \`ffn_training_panel.parquet\`: model-ready rows and target TFR;
-- \`ffn_feature_catalog.csv\`: feature names, source, units, roles and transformations;
-- \`ffn_feature_provenance.parquet\`: country/origin-level source years and source coverage;
-- \`ffn_training_manifest.json\`: parameters, counts, validation results and known vintage limitations.
+- `ffn_training_panel.parquet`: model-ready rows and target TFR;
+- `ffn_feature_catalog.csv`: feature names, source, units, roles and transformations;
+- `ffn_feature_provenance.parquet`: country/origin-level source years and source coverage;
+- `ffn_cohort_sequences.parquet`: long-form cohort histories for the FFN cohort encoder;
+- `ffn_training_manifest.json`: parameters, counts, validation results and known vintage limitations.
 
-Generated files under \`data/training/\` are ignored by Git. The scheduled/manual GitHub Actions workflow publishes the same files as a run-specific artifact; it does not place the derived panel in Git history.
+Generated files under `data/training/` are ignored by Git. The scheduled/manual GitHub Actions workflow publishes the same files as a run-specific artifact; it does not place the derived panel in Git history.
 
 ## Temporal and leakage contract
 
 For an example with origin year \(o\), configured feature lag \(L\), and horizon \(h\):
 
-- \`feature_year = o - L\`;
-- \`target_year = o + h\);
-- every observation used as an input must have a source year no later than \`feature_year\`;
-- demographic features must be historical WPP rows with \`is_projection = false\`;
+- `feature_year = o - L`;
+- `target_year = o + h\);
+- every observation used as an input must have a source year no later than `feature_year`;
+- demographic features must be historical WPP rows with `is_projection = false`;
 - predictor/target-proxy/target-component observations are selected only from non-projection rows;
-- empirical TFR inputs are explicitly lagged; the future target is kept in \`target_tfr\` and is never pivoted into a predictor column.
+- empirical TFR inputs are explicitly lagged; the future target is kept in `target_tfr` and is never pivoted into a predictor column.
 
-The default \`feature_lag_years=1\` is conservative: inputs are cut off at the year before the forecast origin. TFR lag features whose exact lag year is later than that cutoff are left missing. The builder asserts both target-year and source-year ordering and writes a source-provenance table.
+The default `feature_lag_years=1` is conservative: inputs are cut off at the year before the forecast origin. TFR lag features whose exact lag year is later than that cutoff are left missing. The builder asserts both target-year and source-year ordering and writes a source-provenance table.
 
 The database currently uses the latest WPP2024 retrospective historical estimates through 2023. A temporal cutoff stops year-level look-ahead but **does not** make this a genuine historical-vintage backtest: later WPP revisions may embody information unavailable at the original forecast origin. The manifest states this limitation explicitly. WDI values are likewise downloaded from the current API vintage, not from archived annual releases.
 
@@ -84,6 +86,22 @@ ASFRs are retained as age-specific values. The summaries do not replace the full
 - empirical TFR history includes the latest available value, its source year/age, and exact 1-, 2-, 3- and 5-year lags (subject to the feature cutoff).
 
 Missing values remain null. The builder does not silently replace unreported values with zero or impute them using future data. Imputation/scaling must be fitted inside each training fold.
+
+
+## Cohort trajectory stream
+
+The static wide panel is accompanied by a separate sequence file built from the database's `cohort_population` table. For each country/origin, it selects cohorts that are 15–49 years old at `feature_year` and retains their population trajectory over the preceding `cohort_lookback_years` (default: 10 years).
+
+Each sequence row is keyed by country, location ID, origin, birth cohort and source year. It records:
+
+- birth cohort and age at the feature cutoff;
+- age at the historical source year and years before feature cutoff (zero at the latest input step);
+- female, male and both-sex cohort population counts;
+- log1p population values, female share of the cohort, and female-to-male ratio.
+
+Only `cohort_population` rows with `is_projection=false` and source years no later than `feature_year` are retained. The sequence file is keyed by `ISO3 × loc_id × origin_year` and is shared by all forecast horizons for that origin; join the static training labels on those keys. This representation allows a TCN/attention cohort encoder to follow the same birth cohort across time rather than treating every age band as an unrelated cross-section.
+
+Cohort sequence fields are described in the same feature catalog. The manifest records sequence row counts, cohort counts, lookback length and the cohort source-year leakage check.
 
 ## HFD/HFC policy
 
