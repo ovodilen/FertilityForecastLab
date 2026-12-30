@@ -70,7 +70,8 @@ def test_static_only_ablation_does_not_require_cohort_encoder():
     predictions = model(*inputs)
     assert predictions.shape == (2, 15, 5)
     assert torch.isfinite(predictions).all()
-    assert model.cohort_encoder is None
+    assert model.cohort_encoder is not None
+    assert model.use_cohort is False
 
 
 def test_masked_quantile_loss_ignores_missing_targets_and_backpropagates():
@@ -97,3 +98,30 @@ def test_quantile_loss_rejects_empty_observation_mask():
     mask = torch.zeros((2, 15), dtype=torch.bool)
     with pytest.raises(ValueError, match="no observed target"):
         quantile_pinball_loss(predictions, targets, mask)
+
+
+
+def test_full_and_static_ablation_share_initial_weights_for_common_branches():
+    torch.manual_seed(321)
+    full = FertilityFusionNet(pyramid_input_dim=18, context_input_dim=24, horizon_count=15)
+    torch.manual_seed(321)
+    static = FertilityFusionNet(
+        pyramid_input_dim=18,
+        context_input_dim=24,
+        horizon_count=15,
+        use_cohort=False,
+    )
+    for module_name in (
+        "profile_encoder",
+        "pyramid_encoder",
+        "context_encoder",
+        "cohort_encoder",
+        "fusion",
+        "horizon_embedding",
+        "decoder",
+    ):
+        full_state = getattr(full, module_name).state_dict()
+        static_state = getattr(static, module_name).state_dict()
+        assert full_state.keys() == static_state.keys()
+        for name in full_state:
+            assert torch.equal(full_state[name], static_state[name])
