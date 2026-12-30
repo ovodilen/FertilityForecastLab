@@ -306,9 +306,6 @@ def wpp_age_demography(
 
     age = measures["population"]
     for output in ("deaths", "exposure"):
-        fields = [
-            f"{output}_male", f"{output}_female", f"{output}_both"
-        ]
         other = measures[output].drop(columns=["geo_name"])
         age = age.merge(other, on=["iso3", "year", "age"], how="left", validate="one_to_one")
 
@@ -342,6 +339,11 @@ def wpp_age_demography(
     else:
         age["asfr_female"] = np.nan
     age["asfr_feature_role"] = np.where(age["is_projection"], "scenario_only", "target_component")
+    age["births_age_female"] = age["asfr_female"] * age["exposure_female"]
+    age["births_age_feature_role"] = np.where(
+        age["is_projection"], "scenario_only", "target_component"
+    )
+    age["births_age_unit"] = "births"
     age["source_id"] = "un_wpp2024"
     age["source_release"] = "WPP2024 Medium; Togo 2026 exposure update applied where supplied"
     age["population_unit"] = "persons"
@@ -596,8 +598,12 @@ def population_age_tables(age_demography: pd.DataFrame) -> tuple[pd.DataFrame, p
     if age_demography.empty:
         return pd.DataFrame(), pd.DataFrame()
     pop_columns = ["population_male", "population_female", "population_both"]
+    metadata_columns = [
+        column for column in ("is_projection", "observation_status", "feature_role")
+        if column in age_demography.columns
+    ]
     pop = age_demography[
-        ["iso3", "geo_name", "year", "age", "birth_cohort", *pop_columns]
+        ["iso3", "geo_name", "year", "age", "birth_cohort", *pop_columns, *metadata_columns]
     ].copy()
     pop["age_group_start"] = (pop["age"].astype(int) // 5) * 5
     pop.loc[pop["age"].astype(int) >= 100, "age_group_start"] = 100
@@ -605,19 +611,21 @@ def population_age_tables(age_demography: pd.DataFrame) -> tuple[pd.DataFrame, p
         lambda value: "100+" if value == 100 else f"{int(value):02d}-{int(value) + 4:02d}"
     )
     cohort = (
-        pop.groupby(["iso3", "geo_name", "year", "birth_cohort"], as_index=False,
-                    dropna=False)[pop_columns]
+        pop.groupby(
+            ["iso3", "geo_name", "year", "birth_cohort", *metadata_columns],
+            as_index=False, dropna=False,
+        )[pop_columns]
         .sum()
     )
     pyramid = (
         pop.groupby(
-            ["iso3", "geo_name", "year", "age_group_start", "age_group"],
+            ["iso3", "geo_name", "year", "age_group_start", "age_group", *metadata_columns],
             as_index=False, dropna=False,
         )[pop_columns].sum()
     )
     for sex in ("male", "female", "both"):
         column = f"population_{sex}"
-        denominator = pyramid.groupby(["iso3", "year"])[column].transform("sum")
+        denominator = pyramid.groupby(["iso3", "year", *metadata_columns])[column].transform("sum")
         pyramid[f"share_{sex}"] = np.divide(
             pyramid[column].to_numpy(float),
             denominator.to_numpy(float),
