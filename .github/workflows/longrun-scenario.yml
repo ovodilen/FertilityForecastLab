@@ -7,7 +7,6 @@ on:
       - ".github/workflows/longrun-scenario.yml"
       - ".github/actions/setup-bayestfr/action.yml"
       - "R/run_bayestfr_chunk.R"
-      - "configs/bayestfr_mcmc_chunks.json"
       - "src/fertility_lab/**"
       - "configs/**"
       - "scripts/run_abm_scenarios.py"
