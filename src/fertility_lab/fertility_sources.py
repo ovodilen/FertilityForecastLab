@@ -440,7 +440,9 @@ def _normalise_hfc_file(
     )
     long["age_scale"] = age_scale
     long["dataset_variant"] = source_variant
-    long["birth_order_scope"] = "by_order" if order_specific else "all_orders_combined"
+    long["birth_order_scope"] = np.where(
+        long["birth_order"].notna(), "by_order", "all_orders_combined"
+    )
     long["birth_cohort"] = None
     long["cohort_int"] = None
     long["birth_order_interval"] = None
