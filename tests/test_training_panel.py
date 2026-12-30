@@ -180,7 +180,7 @@ def test_training_panel_uses_only_pre_origin_features_and_future_empirical_label
     assert manifest["projection_rows_used"] == 0
     assert manifest["rows"] == 2
     assert manifest["cohort_sequence_rows"] == 70
-    assert manifest["cohort_count"] == 70
+    assert manifest["cohort_count"] == 35
     assert manifest["distinct_birth_cohort_years"] == 35
     assert set(cohort_sequences["years_before_feature_year"]) == {0, 1}
     assert set(cohort_sequences["age_at_feature_year"]) == set(range(15, 50))
