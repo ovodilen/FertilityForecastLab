@@ -139,3 +139,15 @@ See [STATUS.md](STATUS.md), [docs/model_specification.md](docs/model_specificati
 - IHME GBD 2021 fertility study: https://doi.org/10.1016/S0140-6736(24)00550-6
 
 Project-authored software is MIT-licensed. NeuralTFR is referenced as an external Apache-2.0 dependency; its upstream code is not copied into this repository. WPP data and other third-party datasets remain subject to provider terms. IHME GBD data are subject to IHME's non-commercial user agreement and cannot be redistributed as raw or country-year data files; see LICENSE and docs/data_sources.md.
+
+
+## Global demographic and social database for FertilityFusionNet
+
+The first FFN data-engine implementation builds a source-aware DuckDB database from UN WPP2024 single-age population, births, deaths, exposure, mortality and fertility indicators; the project's empirical TFR panel; and a curated set of annual World Bank social/economic/health indicators. It also produces five-year age pyramids and longitudinal birth-cohort population tables.
+
+- Data-source inventory, current implementation status, schema, licence controls and build instructions: [docs/demographic_database.md](docs/demographic_database.md).
+- Machine-readable source register: [configs/demographic_source_catalog.json](configs/demographic_source_catalog.json).
+- Build locally with python scripts/build_demographic_database.py.
+- The monthly GitHub Actions workflow publishes the DuckDB database and source manifest as a 90-day artifact; the binary database is not committed to Git.
+
+The intake preserves model-estimate versus projection status and separates direct predictors from fertility target proxies that must be lagged. WHO, UNICEF, UNESCO, ILOSTAT, family-planning, UNDP, OECD, WIID, Eurostat and registered microdata sources are catalogued for subsequent adapters; they are not represented as already downloaded.
