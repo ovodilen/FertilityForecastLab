@@ -20,3 +20,8 @@ reports/
 # NES data-use terms prohibit publishing or transferring raw observations.
 data/raw/russia_nes/
 data/local/russia_nes/
+
+# Generated DuckDB is published as a GitHub Release asset; keep download instructions tracked.
+data/database/*.duckdb
+data/database/*.manifest.json
+*.duckdb

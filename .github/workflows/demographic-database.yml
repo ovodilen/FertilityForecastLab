@@ -1,0 +1,136 @@
+name: Build demographic database
+
+on:
+  push:
+    branches:
+      - main
+      - codex/ffn-demographic-database-2026-12-30
+    paths:
+      - ".github/workflows/demographic-database.yml"
+      - "configs/demographic_source_catalog.json"
+      - "scripts/build_demographic_database.py"
+      - "src/fertility_lab/demographic_database.py"
+  workflow_dispatch:
+    inputs:
+      start_year:
+        description: First World Bank data year
+        required: true
+        default: "1960"
+      end_year:
+        description: Last World Bank data year
+        required: true
+        default: "2026"
+  schedule:
+    - cron: "23 4 1 * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: demographic-database
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install project
+        run: python -m pip install -e ".[dev]"
+      - name: Build demographic database
+        env:
+          START_YEAR: ${{ inputs.start_year || '1960' }}
+          END_YEAR: ${{ inputs.end_year || '2026' }}
+        run: |
+          python scripts/build_demographic_database.py \
+            --start-year "$START_YEAR" \
+            --end-year "$END_YEAR"
+      - name: Validate database tables
+        run: |
+          python - <<'PY'
+          import duckdb
+          db = duckdb.connect("data/database/fertility_demography.duckdb", read_only=True)
+          required = {
+              "observations", "indicator_catalog", "source_catalog",
+              "source_manifest", "geo_dimension", "age_demography", "age_pyramid",
+              "cohort_population",
+          }
+          found = {row[0] for row in db.execute("SHOW TABLES").fetchall()}
+          missing = required - found
+          if missing:
+              raise SystemExit(f"Missing database tables: {sorted(missing)}")
+          row_count = db.execute("SELECT COUNT(*) FROM observations").fetchone()[0]
+          if row_count <= 0:
+              raise SystemExit("Demographic database is empty")
+          qx_rows = db.execute(
+              "SELECT COUNT(*) FROM age_demography WHERE year <= 2023 AND female_qx IS NOT NULL"
+          ).fetchone()[0]
+          qx_out_of_range = db.execute(
+              """
+              SELECT COUNT(*) FROM age_demography
+              WHERE female_qx IS NOT NULL AND (female_qx < 0 OR female_qx > 1)
+              """
+          ).fetchone()[0]
+          if qx_rows <= 0 or qx_out_of_range:
+              raise SystemExit(f"Invalid female qx coverage/range: rows={qx_rows}, invalid={qx_out_of_range}")
+          bad_pyramids = db.execute(
+              """
+              SELECT COUNT(*) FROM (
+                  SELECT loc_id, iso3, year, is_projection,
+                         SUM(share_female) AS female_share,
+                         SUM(share_male) AS male_share,
+                         SUM(share_both) AS total_share
+                  FROM age_pyramid
+                  GROUP BY loc_id, iso3, year, is_projection
+                  HAVING ABS(female_share - 1) > 0.0001
+                      OR ABS(male_share - 1) > 0.0001
+                      OR ABS(total_share - 1) > 0.0001
+              )
+              """
+          ).fetchone()[0]
+          if bad_pyramids:
+              raise SystemExit(f"Age-pyramid sex shares fail normalization in {bad_pyramids} groups")
+          leaked = db.execute(
+              "SELECT COUNT(*) FROM historical_predictors WHERE is_projection"
+          ).fetchone()[0]
+          if leaked:
+              raise SystemExit(f"Historical predictor view contains {leaked} WPP projection rows")
+          print(
+              f"Validated {len(found)} tables, {row_count:,} observations, "
+              f"{qx_rows:,} historical female qx values and normalized age pyramids"
+          )
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fertility-demography-db-${{ github.run_number }}
+          path: |
+            data/database/fertility_demography.duckdb
+            data/database/fertility_demography.manifest.json
+            data/raw/demographic_database/wpp_download_manifest.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish durable project release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="fertility-demography-latest"
+          title="Fertility Demography Database"
+          notes="Latest reproducible DuckDB database for FertilityForecastLab. Rebuilt from the official source manifest; see docs/demographic_database.md for schema, provenance, coverage and limitations. The Actions artifact is also retained for 90 days."
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "$title" --notes "$notes"
+          else
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "$title" --notes "$notes"
+          fi
+          gh release upload "$tag" \
+            data/database/fertility_demography.duckdb \
+            data/database/fertility_demography.manifest.json \
+            data/raw/demographic_database/wpp_download_manifest.json \
+            --repo "$GITHUB_REPOSITORY" --clobber
