@@ -41,37 +41,46 @@ jobs:
         with:
           name: fertilityforecastlab-global-historical-backtest
           path: input-artifact
-          github-token: \${{ secrets.GITHUB_TOKEN }}
-          repository: \${{ github.repository }}
-          run-id: \${{ github.event.workflow_run.id || github.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.event.workflow_run.id || github.run_id }}
 
-      - name: Validate artifact inputs
+      - name: Locate and validate downloaded artifact inputs
+        id: inputs
         run: |
-          test -s input-artifact/data/processed/empirical_tfr.csv
-          test -s input-artifact/data/processed/wpp2024_fertility_age.csv.gz
-          test -s input-artifact/forecasts/all_models_global.csv
-          python - <<'PY'
+          observed="$(find input-artifact -type f -name empirical_tfr.csv -print -quit)"
+          forecasts="$(find input-artifact -type f -name all_models_global.csv -print -quit)"
+          wpp="$(find input-artifact -type f -name wpp2024_fertility_age.csv.gz -print -quit)"
+          test -n "$observed" && test -s "$observed"
+          test -n "$forecasts" && test -s "$forecasts"
+          test -n "$wpp" && test -s "$wpp"
+          echo "observed=$observed" >> "$GITHUB_OUTPUT"
+          echo "forecasts=$forecasts" >> "$GITHUB_OUTPUT"
+          echo "wpp=$wpp" >> "$GITHUB_OUTPUT"
+          python - "$observed" "$forecasts" "$wpp" <<'PY'
+          import sys
           import pandas as pd
-          observed = pd.read_csv("input-artifact/data/processed/empirical_tfr.csv", nrows=1)
-          forecasts = pd.read_csv("input-artifact/forecasts/all_models_global.csv", nrows=1)
-          wpp = pd.read_csv("input-artifact/data/processed/wpp2024_fertility_age.csv.gz", nrows=1)
-          assert {"iso3", "year", "tfr"} <= set(observed.columns), observed.columns.tolist()
-          assert {"model", "iso3", "origin", "year", "q025", "q10", "median", "q90", "q975"} <= set(forecasts.columns), forecasts.columns.tolist()
-          assert {"iso3", "year", "age", "female_exposure_thousands"} <= set(wpp.columns), wpp.columns.tolist()
+          observed, forecasts, wpp = sys.argv[1:]
+          observed_frame = pd.read_csv(observed, nrows=1)
+          forecast_frame = pd.read_csv(forecasts, nrows=1)
+          wpp_frame = pd.read_csv(wpp, nrows=1)
+          assert {"iso3", "year", "tfr"} <= set(observed_frame.columns)
+          assert {"model", "iso3", "origin", "year", "q025", "q10", "median", "q90", "q975"} <= set(forecast_frame.columns)
+          assert {"iso3", "year", "age", "female_exposure_thousands"} <= set(wpp_frame.columns)
           PY
 
       - name: Run detailed weighted, lead-wise and quantile-calibration analysis
         run: |
           python scripts/analyze_global_backtest_detail.py \
-            --observed input-artifact/data/processed/empirical_tfr.csv \
-            --forecasts input-artifact/forecasts/all_models_global.csv \
-            --wpp-panel input-artifact/data/processed/wpp2024_fertility_age.csv.gz \
+            --observed "${{ steps.inputs.outputs.observed }}" \
+            --forecasts "${{ steps.inputs.outputs.forecasts }}" \
+            --wpp-panel "${{ steps.inputs.outputs.wpp }}" \
             --out-dir reports/global-backtest-detailed
 
       - name: Upload detailed analysis only
         uses: actions/upload-artifact@v4
         with:
-          name: fertilityforecastlab-global-historical-detailed-\${{ github.event.workflow_run.id || github.run_id }}
+          name: fertilityforecastlab-global-historical-detailed-${{ github.event.workflow_run.id || github.run_id }}
           path: reports/global-backtest-detailed/**
           if-no-files-found: error
           compression-level: 6
