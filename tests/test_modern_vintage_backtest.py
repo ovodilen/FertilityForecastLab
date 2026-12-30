@@ -94,7 +94,7 @@ def test_score_window_uses_one_common_country_year_cohort():
     assert "has_ihme_gbd_forecast" not in coverage.columns
     assert excluded.missing_models == "NeuralTFR;PooledSplineQR;BayesTFR"
     assert "IHME GBD 2021" not in excluded.missing_models
-    assert not bool(excluded.in_common_cohort)
+    assert not bool(excluded.in_non_ihme_common_cohort)
     ihme = scores.loc[scores.model.eq("IHME GBD 2021")].iloc[0]
     assert pd.isna(ihme.coverage80_pct)
     assert pd.isna(ihme.winkler80)
@@ -204,7 +204,7 @@ def test_public_outputs_do_not_export_ihme_country_rows(tmp_path):
         "has_pooled_spline_qr_forecast": [True],
         "has_bayestfr_forecast": [True],
         "missing_models": [""],
-        "in_common_cohort": [True],
+        "in_non_ihme_common_cohort": [True],
     })
     pairs = pd.DataFrame({"model_a": ["ABM"], "model_b": ["IHME GBD 2021"], "difference": [0.1]})
     counts = pd.DataFrame({"year": [2024], "countries": [69], "rows": [69]})
