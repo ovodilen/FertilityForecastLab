@@ -150,13 +150,22 @@ def import_ihme(path: Path, wpp_panel_file: Path) -> pd.DataFrame:
 
 def import_abm(path: Path, origin: int) -> pd.DataFrame:
     frame = pd.read_csv(path)
-    required = {"iso3", "loc_id", "origin", "year", "q025", "q10", "median", "q90", "q975"}
+    required = {"iso3", "loc_id", "origin", "year", "q025", "q10", "median", "q90", "q975", "tfr_calibration_source"}
     if required - set(frame.columns):
         raise ValueError(f"ABM columns missing: {sorted(required - set(frame.columns))}")
     frame = frame.loc[frame.origin == origin].copy().rename(columns={"median": "central"})
+    if frame.empty:
+        raise ValueError(f"No ABM forecasts for origin={origin}")
+    frame["abm_calibration_source"] = frame["tfr_calibration_source"].astype("string").str.strip()
+    allowed_sources = {"empirical_tfr", "wpp_asfr_fallback"}
+    sources = set(frame["abm_calibration_source"].dropna().unique())
+    if not sources or not sources <= allowed_sources or frame["abm_calibration_source"].isna().any():
+        raise ValueError(f"Unknown or missing ABM calibration source: {sorted(sources)}")
+    if frame.duplicated(["iso3", "loc_id", "origin", "year"]).any():
+        raise ValueError("Duplicate ABM country-year forecast rows")
     frame["model"] = "ABM"
     frame["release"] = f"ABM v0.2; history clipped at origin={origin}"
-    return frame[["model", "release", "iso3", "loc_id", "origin", "year", *QCOLS]]
+    return frame[["model", "release", "abm_calibration_source", "iso3", "loc_id", "origin", "year", *QCOLS]]
 
 
 def metrics(frame: pd.DataFrame) -> dict:
@@ -205,6 +214,9 @@ def metrics(frame: pd.DataFrame) -> dict:
             raise ValueError(f"{column} is only partially available in {frame.model.iloc[0]}")
         return float(np.mean(actual <= prediction))
 
+    model_name = str(frame["model"].iloc[0])
+    has_median_quantile = model_name in {"ABM", "NeuralTFR", "PooledSplineQR"}
+
     return {
         "n_cells": len(frame),
         "n_countries": frame.iso3.nunique(),
@@ -214,7 +226,7 @@ def metrics(frame: pd.DataFrame) -> dict:
         "bias": error.mean(),
         "pinball025": pinball("q025", .025),
         "pinball10": pinball("q10", .10),
-        "pinball50": pinball("central", .50),
+        "pinball50": pinball("central", .50) if has_median_quantile else float("nan"),
         "pinball90": pinball("q90", .90),
         "pinball975": pinball("q975", .975),
         "coverage80_pct": coverage80,
@@ -223,7 +235,7 @@ def metrics(frame: pd.DataFrame) -> dict:
         "winkler95": winkler("q025", "q975", .05),
         "calibration025": empirical_fraction_below("q025"),
         "calibration10": empirical_fraction_below("q10"),
-        "calibration50": empirical_fraction_below("central"),
+        "calibration50": empirical_fraction_below("central") if has_median_quantile else float("nan"),
         "calibration90": empirical_fraction_below("q90"),
         "calibration975": empirical_fraction_below("q975"),
     }
@@ -244,14 +256,22 @@ def score_window(predictions: pd.DataFrame, observed: pd.DataFrame, weights: pd.
         raise ValueError(f"No common country-year cohort for {name}")
     non_ihme_models = [model for model in MODELS if model != "IHME GBD 2021"]
     non_ihme_common = set.intersection(*(keys[model] for model in non_ihme_models))
+    abm_sources = {
+        (row.iso3, int(row.year)): row.abm_calibration_source
+        for row in part.loc[part.model.eq("ABM"), ["iso3", "year", "abm_calibration_source"]]
+        .drop_duplicates(["iso3", "year"]).itertuples(index=False)
+    }
     coverage_rows = []
     for iso3, year in sorted(observed_keys):
         available = {model: (iso3, year) in keys[model] for model in non_ihme_models}
+        abm_source = abm_sources.get((iso3, int(year)), "no_abm_forecast")
         coverage_rows.append({
             "window": name,
             "iso3": iso3,
             "year": int(year),
             "has_abm_forecast": available["ABM"],
+            "abm_calibration_source": abm_source,
+            "abm_wpp_asfr_fallback": abm_source == "wpp_asfr_fallback",
             "has_neuraltfr_forecast": available["NeuralTFR"],
             "has_pooled_spline_qr_forecast": available["PooledSplineQR"],
             "has_bayestfr_forecast": available["BayesTFR"],
@@ -267,6 +287,12 @@ def score_window(predictions: pd.DataFrame, observed: pd.DataFrame, weights: pd.
     for model in MODELS:
         block = part.loc[part.model == model].copy()
         row = metrics(block) | {"model": model, "window": name}
+        if model == "ABM":
+            row["abm_empirical_calibration_cells"] = int(block.abm_calibration_source.eq("empirical_tfr").sum())
+            row["abm_wpp_fallback_cells"] = int(block.abm_calibration_source.eq("wpp_asfr_fallback").sum())
+            row["abm_wpp_fallback_countries"] = int(
+                block.loc[block.abm_calibration_source.eq("wpp_asfr_fallback"), "iso3"].nunique()
+            )
         block = block.merge(weights, on="iso3", how="left", validate="many_to_one")
         if block.exposure_weight.isna().any():
             raise ValueError("Missing female population exposure weights for evaluated countries")
@@ -274,7 +300,12 @@ def score_window(predictions: pd.DataFrame, observed: pd.DataFrame, weights: pd.
             np.abs(block["central"] - block.tfr), weights=block.exposure_weight)
         score_rows.append(row)
         for iso3, country in block.groupby("iso3"):
-            country_rows.append(metrics(country) | {"model": model, "window": name, "iso3": iso3})
+            country_record = metrics(country) | {"model": model, "window": name, "iso3": iso3}
+            country_record["abm_calibration_source"] = (
+                str(country.abm_calibration_source.iloc[0]) if model == "ABM" else "not_applicable"
+            )
+            country_rows.append(country_record)
+    abm_common = part.loc[part.model.eq("ABM")]
     summary = {
         "window": name,
         "years": years,
@@ -284,6 +315,15 @@ def score_window(predictions: pd.DataFrame, observed: pd.DataFrame, weights: pd.
         "n_countries": cohort.iso3.nunique(),
         "available_cells_by_model": {model: len(keys[model]) for model in MODELS},
         "countries_by_year": cohort.groupby("year").iso3.nunique().to_dict(),
+        "abm_calibration_source_cells": {
+            str(key): int(value)
+            for key, value in abm_common.abm_calibration_source.value_counts().items()
+        },
+        "abm_wpp_fallback_countries_in_common_cohort": int(
+            abm_common.loc[
+                abm_common.abm_calibration_source.eq("wpp_asfr_fallback"), "iso3"
+            ].nunique()
+        ),
     }
     return pd.DataFrame(score_rows), pd.DataFrame(country_rows), summary, coverage
 
@@ -531,6 +571,13 @@ def main() -> None:
         "ABM_replicates": args.abm_replicates,
         "ABM_agents_per_age": 32,
         "ABM_central_functional": "median of stochastic simulation replicates",
+        "ABM_calibration_source_counts_by_window": {
+            summary["window"]: {
+                "cells": summary["abm_calibration_source_cells"],
+                "wpp_fallback_countries_in_five_model_cohort": summary["abm_wpp_fallback_countries_in_common_cohort"],
+            }
+            for summary in summaries
+        },
         "observed_countries_by_year": counts.set_index("year").countries.to_dict(),
         "cohorts": summaries,
         "vintage_note": (
@@ -554,6 +601,7 @@ def main() -> None:
         f"PooledSplineQR: {forecasts.loc[forecasts.model == 'PooledSplineQR', 'release'].iloc[0]}.",
         f"BayesTFR: published {args.release} vintage; central functional is the mean trajectory for WPP2024.",
         "IHME GBD: published Reference scenario; central value is the source val field, with 95% bounds only.",
+        "ABM calibration source is tracked per country-year. WPP-ASFR fallback trajectories are distinguished from empirical-TFR calibrated trajectories and their counts in the five-model cohort are shown below.",
         "",
         "## Метрики на общей выборке пяти моделей",
         "",
@@ -574,7 +622,7 @@ def main() -> None:
         "",
         "## Pinball loss and quantile calibration — primary 2024 cohort",
         "",
-        "For nominal quantile q, the empirical fraction of observed TFR values at or below the predicted q-quantile should be close to q. Lower pinball loss is better. These are aggregate unconditional calibration diagnostics.",
+        "For nominal quantile q, the empirical fraction of observed TFR values at or below the predicted q-quantile should be close to q. Lower pinball loss is better. Median (50%) pinball/calibration is reported only for methods whose central forecast is the 50th quantile (ABM, NeuralTFR and PooledSplineQR); it is n/a for WPP2024 BayesTFR's mean trajectory and IHME's source val.",
         "",
         "| Модель | PB 2.5% | PB 10% | PB 50% | PB 90% | PB 97.5% | Below Q2.5 | Below Q10 | Below Q50 | Below Q90 | Below Q97.5 |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
@@ -596,8 +644,8 @@ def main() -> None:
         "",
         "## Аудит общей выборки",
         "",
-        "| Окно | Фактических ячеек | ABM | NeuralTFR | PooledSplineQR | BayesTFR | IHME GBD | Общих ячеек | Исключено |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| Окно | Фактических ячеек | ABM | NeuralTFR | PooledSplineQR | BayesTFR | IHME GBD | Общих ячеек | Исключено | ABM WPP fallback стран |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for summary in summaries:
         available_cells = summary["available_cells_by_model"]
@@ -606,11 +654,12 @@ def main() -> None:
             f"{available_cells['ABM']} | {available_cells['NeuralTFR']} | "
             f"{available_cells['PooledSplineQR']} | {available_cells['BayesTFR']} | "
             f"{available_cells['IHME GBD 2021']} | {summary['n_cells']} | "
-            f"{summary['n_excluded_observed_cells']} |"
+            f"{summary['n_excluded_observed_cells']} | "
+            f"{summary['abm_wpp_fallback_countries_in_common_cohort']} |"
         )
     lines += [
         "",
-        "coverage_by_country_year.csv records observed country-year rows and non-IHME model availability only. It does not expose country-level IHME forecast availability or values.",
+        "coverage_by_country_year.csv records observed country-year rows, non-IHME model availability and ABM calibration source. It does not expose country-level IHME forecast availability or values.",
         "",
         "## Доступные фактические данные",
         "",

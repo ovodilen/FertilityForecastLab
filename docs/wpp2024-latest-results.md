@@ -37,7 +37,9 @@ not an exact historical-vintage reconstruction.
 The central values also have different statistical meanings: ABM's simulation median,
 NeuralTFR's median across trained seeds, PooledSplineQR's 50th quantile, WPP2024
 BayesTFR's mean trajectory, and IHME's source `val`. The IHME value must not be
-relabeled as a posterior median.
+relabeled as a posterior median. The 50th-quantile pinball loss and median calibration
+are therefore reported only for ABM, NeuralTFR and PooledSplineQR; they are `n/a`
+for BayesTFR and IHME. MAE, RMSE, sMAPE and bias remain valid for all central forecasts.
 
 IHME publishes 95% bounds only. Its 80% coverage, 80% interval score and 10%/90%
 pinball losses are intentionally reported as not available; they are not derived from
