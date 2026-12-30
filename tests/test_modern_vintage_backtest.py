@@ -2,6 +2,7 @@ import importlib.util
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 SCRIPT = Path(__file__).parents[1] / "scripts" / "run_modern_vintage_backtest.py"
 spec = importlib.util.spec_from_file_location("modern_backtest", SCRIPT)
@@ -224,3 +225,40 @@ def test_public_outputs_do_not_export_ihme_country_rows(tmp_path):
     assert "has_ihme_gbd_forecast" not in coverage_rows.columns
     assert set(pd.read_csv(tmp_path / "scores_by_window.csv").model) == set(models)
     assert "IHME GBD 2021" in set(pd.read_csv(tmp_path / "paired_country_bootstrap.csv").model_b)
+
+
+def _valid_five_model_forecasts():
+    rows = []
+    for model in modern.MODELS:
+        origin = 2021 if model == "IHME GBD 2021" else 2023
+        rows.append({
+            "model": model,
+            "iso3": "USA",
+            "origin": origin,
+            "year": 2024,
+            "q025": 1.0,
+            "q10": float("nan") if model == "IHME GBD 2021" else 1.2,
+            "central": 1.5,
+            "q90": float("nan") if model == "IHME GBD 2021" else 1.8,
+            "q975": 2.0,
+        })
+    return pd.DataFrame(rows)
+
+
+def test_validate_five_model_forecasts_allows_ihme_95_percent_only():
+    frame = _valid_five_model_forecasts()
+    modern.validate_five_model_forecasts(frame, 2023)
+
+
+def test_validate_five_model_forecasts_rejects_crossed_spline_quantiles():
+    frame = _valid_five_model_forecasts()
+    frame.loc[frame.model.eq("PooledSplineQR"), "q90"] = 1.1
+    with pytest.raises(ValueError, match="quantiles cross"):
+        modern.validate_five_model_forecasts(frame, 2023)
+
+
+def test_validate_five_model_forecasts_rejects_wrong_ihme_origin():
+    frame = _valid_five_model_forecasts()
+    frame.loc[frame.model.eq("IHME GBD 2021"), "origin"] = 2023
+    with pytest.raises(ValueError, match="must use origin=2021"):
+        modern.validate_five_model_forecasts(frame, 2023)
