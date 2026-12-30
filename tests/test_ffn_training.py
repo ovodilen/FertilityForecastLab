@@ -102,6 +102,14 @@ def make_training_artifacts(directory):
     manifest_path.write_text(json.dumps({
         "numeric_feature_columns": FEATURES,
         "cohort_lookback_years": 2,
+        "projection_rows_used": 0,
+        "validation": {
+            "feature_year_strictly_before_target_year": True,
+            "source_year_never_after_feature_year": True,
+            "future_projection_rows_excluded": True,
+            "target_uses_empirical_observations_only": True,
+            "cohort_sequence_source_year_never_after_feature_year": True,
+        },
     }), encoding="utf-8")
     return panel_path, cohort_path, manifest_path
 
