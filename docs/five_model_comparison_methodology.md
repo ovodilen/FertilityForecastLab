@@ -25,7 +25,9 @@ version, so its tail quantiles are less stable than the 100-replicate modern run
 
 Observed empirical TFR is used to calibrate country fertility schedules when a valid
 history is available; seven WPP areas fall back to WPP age-specific fertility schedules
-in the all-area runs. The current model still uses explicit latent priors for some
+in the all-area runs. The modern benchmark records the calibration source per ABM
+country-year and reports how many fallback cells/countries enter the five-model common
+cohort; a fallback must never be described as empirically calibrated. The current model still uses explicit latent priors for some
 education, income, housing and reproductive-behaviour attributes. It does not yet
 represent the complete partner-formation, kinship, migration and socio-economic
 transition system described in the agent-based digital-twin paper.
