@@ -48,6 +48,32 @@ Weights for each test origin were trained only on targets before that origin. Al
 
 Five-thousand-replicate paired bootstrap resampling uses whole ISO3 countries as clusters. At origin 2006, the stack's country-macro MAE difference versus PooledSplineQR is −0.0052 TFR (95% interval −0.0097 to −0.0006). Versus NeuralTFR it is −0.0042 (−0.0092 to +0.0006), so the interval includes zero. At origin 2000, the stack is better than NeuralTFR in the same clustered comparison, but its difference versus PooledSplineQR is not conclusive. This is encouraging but remains only two rolling test origins.
 
+### Strict country-held-out validation
+
+A deterministic 20% ISO3 holdout excludes 43 of the 214 countries from weight fitting; weights are fitted on the other 171 countries. Forecast scoring uses only the exact common country-year cohort across the stack and all three component methods. The same held-out split is evaluated at origins 2000 and 2006.
+
+| Test origin | Held-out countries | Cells | Method | MAE | RMSE |
+|---:|---:|---:|---|---:|---:|
+| 2000 | 36 | 540 | FertilityForecastStack | 0.1820 | 0.2615 |
+| 2000 | 36 | 540 | NeuralTFR | 0.1864 | 0.2683 |
+| 2000 | 36 | 540 | PooledSplineQR | **0.1793** | **0.2587** |
+| 2000 | 36 | 540 | ABM | 0.2111 | 0.2882 |
+| 2006 | 29 | 435 | FertilityForecastStack | **0.1694** | **0.2465** |
+| 2006 | 29 | 435 | NeuralTFR | 0.1734 | 0.2563 |
+| 2006 | 29 | 435 | PooledSplineQR | 0.1737 | 0.2531 |
+| 2006 | 29 | 435 | ABM | 0.2025 | 0.2749 |
+
+Five-thousand-replicate paired country-cluster bootstrap intervals for the stack-minus-baseline country-macro MAE differences are:
+
+| Origin | Baseline | Difference | 95% CI |
+|---:|---|---:|---:|
+| 2000 | NeuralTFR | −0.0045 | [−0.0117; +0.0025] |
+| 2000 | PooledSplineQR | +0.0027 | [−0.0067; +0.0125] |
+| 2006 | NeuralTFR | −0.0041 | [−0.0149; +0.0066] |
+| 2006 | PooledSplineQR | −0.0043 | [−0.0121; +0.0036] |
+
+None of these intervals establishes a significant country-held-out advantage over NeuralTFR or PooledSplineQR. At origin 2006 the stack is better than ABM, but that is not enough to claim it is the best model. Full country lists, scores and bootstrap results are written to the six-method workflow artifact.
+
 ### Modern 2024 check (non-IHME cohort)
 
 On the 69-country cohort shared by ABM, NeuralTFR, PooledSplineQR and BayesTFR (IHME is not included in this particular diagnostic), the stack produced MAE 0.0981 and RMSE 0.1787. NeuralTFR produced 0.0986 / 0.1843; PooledSplineQR 0.1020 / 0.1788; ABM 0.1068 / 0.1770. The stack's point-error advantage over NeuralTFR is tiny and not established by the country bootstrap; the paired 95% interval for the country-macro MAE difference is −0.0065 to +0.0052. Its 95% Winkler score is 0.927, compared with 1.023 for NeuralTFR and 0.932 for PooledSplineQR.
@@ -80,11 +106,12 @@ The workflow artifact includes ensemble_weights.json, ensemble_coverage.json, en
 
 ## Known limitations and acceptance rule
 
-- Only two independent historical test origins currently have out-of-time stack comparisons.
+- Only two independent historical test origins currently have out-of-time stack comparisons; both temporal and country-held-out tests have limited power.
 - Historical source vintages are revised data clipped by year; they are not immutable 2000/2006 data releases.
 - ABM stochastic quantiles remain sensitive to replicate count; the current origin-2023 workflow uses 50 replicates.
 - The 2024 sample is one-year-ahead and relatively small. It does not establish long-horizon performance.
 - Weighted quantile curves do not automatically guarantee calibrated prediction intervals. Coverage, pinball loss and Winkler scores must be checked separately.
 - A single-model fallback is a routed base forecast, not an ensemble gain.
+- The current 20% country-held-out test does not establish a statistically significant improvement over NeuralTFR or PooledSplineQR; repeated holdout splits and additional origins are still needed.
 
 Do not declare the stack the best fertility model from these pilot results. Retain it as the candidate only if the six-method common-cohort benchmark, additional rolling origins, country-held-out checks and country-cluster uncertainty analysis show a stable improvement over NeuralTFR and PooledSplineQR.
