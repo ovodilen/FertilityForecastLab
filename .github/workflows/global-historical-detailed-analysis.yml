@@ -1,0 +1,73 @@
+name: global-historical-detailed-analysis
+
+on:
+  workflow_run:
+    workflows: ["global-historical-backtest"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  analyze:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout FertilityForecastLab
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install project
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Download completed full-country benchmark artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: fertilityforecastlab-global-historical-backtest
+          path: input-artifact
+          github-token: \${{ secrets.GITHUB_TOKEN }}
+          repository: \${{ github.repository }}
+          run-id: \${{ github.event.workflow_run.id || github.run_id }}
+
+      - name: Validate artifact inputs
+        run: |
+          test -s input-artifact/data/processed/empirical_tfr.csv
+          test -s input-artifact/data/processed/wpp2024_fertility_age.csv.gz
+          test -s input-artifact/forecasts/all_models_global.csv
+          python - <<'PY'
+          import pandas as pd
+          observed = pd.read_csv("input-artifact/data/processed/empirical_tfr.csv", nrows=1)
+          forecasts = pd.read_csv("input-artifact/forecasts/all_models_global.csv", nrows=1)
+          wpp = pd.read_csv("input-artifact/data/processed/wpp2024_fertility_age.csv.gz", nrows=1)
+          assert {"iso3", "year", "tfr"} <= set(observed.columns), observed.columns.tolist()
+          assert {"model", "iso3", "origin", "year", "q025", "q10", "median", "q90", "q975"} <= set(forecasts.columns), forecasts.columns.tolist()
+          assert {"iso3", "year", "age", "female_exposure_thousands"} <= set(wpp.columns), wpp.columns.tolist()
+          PY
+
+      - name: Run detailed weighted, lead-wise and quantile-calibration analysis
+        run: |
+          python scripts/analyze_global_backtest_detail.py \
+            --observed input-artifact/data/processed/empirical_tfr.csv \
+            --forecasts input-artifact/forecasts/all_models_global.csv \
+            --wpp-panel input-artifact/data/processed/wpp2024_fertility_age.csv.gz \
+            --out-dir reports/global-backtest-detailed
+
+      - name: Upload detailed analysis only
+        uses: actions/upload-artifact@v4
+        with:
+          name: fertilityforecastlab-global-historical-detailed-\${{ github.event.workflow_run.id || github.run_id }}
+          path: reports/global-backtest-detailed/**
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 30
