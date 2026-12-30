@@ -410,21 +410,41 @@ def _score_rows(
         q90 = group["q90"].to_numpy(dtype=float)
         q025 = group["q025"].to_numpy(dtype=float)
         q975 = group["q975"].to_numpy(dtype=float)
+        denominator = np.abs(actual) + np.abs(median)
+        smape_values = np.divide(
+            2.0 * np.abs(actual - median),
+            denominator,
+            out=np.zeros_like(actual),
+            where=denominator > 0,
+        )
+        def interval_score(lower: np.ndarray, upper: np.ndarray, alpha: float) -> float:
+            below = (2.0 / alpha) * (lower - actual) * (actual < lower)
+            above = (2.0 / alpha) * (actual - upper) * (actual > upper)
+            return float(np.mean(upper - lower + below + above))
+
+        country_mae = group.assign(abs_error=np.abs(actual - median)).groupby("iso3")["abs_error"].mean()
+        baseline_error = np.abs(actual[baseline_valid] - last[baseline_valid])
         score_rows.append({
             "split": split_name,
             "horizon": int(horizon),
             "n": int(len(group)),
             "n_countries": int(group["iso3"].nunique()),
             "MAE": float(np.mean(np.abs(actual - median))),
+            "country_macro_MAE": float(country_mae.mean()),
             "RMSE": float(np.sqrt(np.mean(np.square(actual - median)))),
-            "baseline_last_tfr_MAE": float(np.mean(np.abs(actual[baseline_valid] - last[baseline_valid])))
-            if baseline_valid.any() else np.nan,
+            "sMAPE_pct": float(100.0 * np.mean(smape_values)),
+            "baseline_last_tfr_MAE": float(np.mean(baseline_error)) if baseline_valid.any() else np.nan,
+            "baseline_last_tfr_RMSE": float(np.sqrt(np.mean(np.square(baseline_error)))) if baseline_valid.any() else np.nan,
             "baseline_last_tfr_n": int(baseline_valid.sum()),
             "coverage_80": float(np.mean((actual >= q10) & (actual <= q90))),
             "coverage_95": float(np.mean((actual >= q025) & (actual <= q975))),
+            "interval_score_80": interval_score(q10, q90, 0.20),
+            "interval_score_95": interval_score(q025, q975, 0.05),
+            "pinball_025": float(np.mean(np.maximum(0.025 * (actual - q025), -0.975 * (actual - q025)))),
             "pinball_10": float(np.mean(np.maximum(0.10 * (actual - q10), -0.90 * (actual - q10)))),
             "pinball_50": float(np.mean(np.maximum(0.50 * (actual - median), -0.50 * (actual - median)))),
             "pinball_90": float(np.mean(np.maximum(0.90 * (actual - q90), -0.10 * (actual - q90)))),
+            "pinball_975": float(np.mean(np.maximum(0.975 * (actual - q975), -0.025 * (actual - q975)))),
         })
     return forecasts, pd.DataFrame(score_rows)
 
