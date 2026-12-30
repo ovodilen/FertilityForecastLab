@@ -58,13 +58,14 @@ def test_import_neuraltfr_does_not_drop_unbalanced_forecasts(tmp_path, monkeypat
 
 def test_score_window_uses_one_common_country_year_cohort():
     records = []
-    for model, adjustment in [("ABM", 0.1), ("NeuralTFR", 0.0), ("BayesTFR", 0.2)]:
+    for model, adjustment in [("ABM", 0.1), ("NeuralTFR", 0.0), ("PooledSplineQR", 0.05), ("BayesTFR", 0.2), ("IHME GBD 2021", -0.1)]:
         for iso3, actual in [("AAA", 2.0), ("BBB", 1.8)]:
             central = actual + adjustment
             records.append({
-                "model": model, "iso3": iso3, "origin": 2021, "year": 2022,
-                "q025": central - 0.5, "q10": central - 0.2, "central": central,
-                "q90": central + 0.2, "q975": central + 0.5,
+                "model": model, "iso3": iso3, "origin": 2023 if model != "IHME GBD 2021" else 2021, "year": 2024,
+                "q025": central - 0.5, "q10": float("nan") if model == "IHME GBD 2021" else central - 0.2,
+                "central": central, "q90": float("nan") if model == "IHME GBD 2021" else central + 0.2,
+                "q975": central + 0.5,
             })
     records.append({
         "model": "ABM", "iso3": "CCC", "origin": 2021, "year": 2022,
@@ -72,16 +73,16 @@ def test_score_window_uses_one_common_country_year_cohort():
     })
     predictions = pd.DataFrame(records)
     observed = pd.DataFrame({
-        "iso3": ["AAA", "BBB", "CCC"], "year": [2022] * 3, "tfr": [2.0, 1.8, 2.1],
+        "iso3": ["AAA", "BBB", "CCC"], "year": [2024] * 3, "tfr": [2.0, 1.8, 2.1],
     })
     weights = pd.DataFrame({"iso3": ["AAA", "BBB"], "exposure_weight": [10.0, 20.0]})
     scores, countries, summary, coverage = modern.score_window(
         predictions, observed, weights, [2022], "year_2022"
     )
-    assert set(scores.model) == {"ABM", "NeuralTFR", "BayesTFR"}
+    assert set(scores.model) == set(modern.MODELS)
     assert scores.n_cells.nunique() == 1 and scores.n_cells.iloc[0] == 2
     assert scores.n_countries.nunique() == 1 and scores.n_countries.iloc[0] == 2
-    assert len(countries) == 6
+    assert len(countries) == 10
     assert summary["n_observed_cells"] == 3
     assert summary["n_cells"] == 2
     assert summary["n_excluded_observed_cells"] == 1
@@ -89,7 +90,7 @@ def test_score_window_uses_one_common_country_year_cohort():
     assert bool(excluded.has_abm_forecast)
     assert not bool(excluded.has_neuraltfr_forecast)
     assert not bool(excluded.has_bayestfr_forecast)
-    assert excluded.missing_models == "NeuralTFR;BayesTFR"
+    assert excluded.missing_models == "NeuralTFR;PooledSplineQR;BayesTFR"
     assert not bool(excluded.in_common_cohort)
 
 
