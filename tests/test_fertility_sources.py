@@ -16,6 +16,7 @@ from fertility_lab.fertility_sources import (
 
 def test_hfd_output_names_include_all_country_archives_but_exclude_input_data():
     assert _hfd_filename("AUTasfrTRbo.txt") == ("AUT", "asfr", "TRBO")
+    assert _hfd_filename("AUT_asfrTR.txt") == ("AUT", "asfr", "TR")
     assert _hfd_filename("asfrRR.txt") == ("", "asfr", "RR")
     assert _hfd_filename("AUTbirths.txt") is None
     assert _hfd_filename("AUTexpos.txt") is None
@@ -186,3 +187,36 @@ def test_local_fertility_database_is_separate_and_never_publicly_releasable(tmp_
         ).fetchone()[0] == 2
     finally:
         connection.close()
+
+
+
+def test_multiple_hfd_output_archives_combine_without_collapsing_measures(tmp_path):
+    asfr_zip = tmp_path / "hfd_asfr.zip"
+    tfr_zip = tmp_path / "hfd_tfr.zip"
+    with zipfile.ZipFile(asfr_zip, "w") as archive:
+        archive.writestr(
+            "asfrRR.txt",
+            "HFD constructed output file\n"
+            "Downloaded from Human Fertility Database\n"
+            "Country Year Age AgeInt ASFR\n"
+            "AUT 2000 25 1 0.12000\n"
+            "BEL 2000 25 1 0.13000\n",
+        )
+    with zipfile.ZipFile(tfr_zip, "w") as archive:
+        archive.writestr(
+            "tfrTR.txt",
+            "HFD constructed output file\n"
+            "Downloaded from Human Fertility Database\n"
+            "Country Year TFR\n"
+            "AUT 2000 1.50\n"
+            "BEL 2000 1.60\n",
+        )
+
+    observations, manifests = load_fertility_archives(
+        hfd_zips=[asfr_zip, tfr_zip],
+        downloaded_on="2026-12-30",
+    )
+    assert len(manifests) == 2
+    assert len(observations) == 4
+    assert set(observations["measure_family"]) == {"asfr", "tfr"}
+    assert set(observations["iso3"]) == {"AUT", "BEL"}
