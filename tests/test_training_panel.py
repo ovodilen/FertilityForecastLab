@@ -158,7 +158,7 @@ def test_training_panel_uses_only_pre_origin_features_and_future_empirical_label
     assert row["empirical_tfr_lag_1y"] == 2.0
     assert row["empirical_tfr_lag_2y"] == 2.2
     assert row["wpp_asfr_age_015"] == 0.02
-    assert row["wpp_asfr_implied_tfr"] == 0.7
+    assert np.isclose(row["wpp_asfr_implied_tfr"], 0.7, atol=1e-12)
     assert row["wpp_pyramid_log_female_population__00_04"] == np.log1p(501.0)
     assert "predictor__un_wpp2024__future_wpp_projection" not in panel.columns
     assert not any("target_tfr" == column for column in panel.columns if column.startswith("predictor"))
