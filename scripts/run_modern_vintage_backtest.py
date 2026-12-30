@@ -197,6 +197,14 @@ def metrics(frame: pd.DataFrame) -> dict:
     else:
         coverage80 = 100 * np.mean((actual >= lower80) & (actual <= upper80))
 
+    def empirical_fraction_below(column: str) -> float:
+        prediction = frame[column].to_numpy(float)
+        if np.isnan(prediction).all():
+            return float("nan")
+        if not np.isfinite(prediction).all():
+            raise ValueError(f"{column} is only partially available in {frame.model.iloc[0]}")
+        return float(np.mean(actual <= prediction))
+
     return {
         "n_cells": len(frame),
         "n_countries": frame.iso3.nunique(),
@@ -213,6 +221,11 @@ def metrics(frame: pd.DataFrame) -> dict:
         "coverage95_pct": 100 * np.mean((actual >= frame.q025) & (actual <= frame.q975)),
         "winkler80": winkler("q10", "q90", .20),
         "winkler95": winkler("q025", "q975", .05),
+        "calibration025": empirical_fraction_below("q025"),
+        "calibration10": empirical_fraction_below("q10"),
+        "calibration50": empirical_fraction_below("central"),
+        "calibration90": empirical_fraction_below("q90"),
+        "calibration975": empirical_fraction_below("q975"),
     }
 
 def score_window(predictions: pd.DataFrame, observed: pd.DataFrame, weights: pd.DataFrame,
