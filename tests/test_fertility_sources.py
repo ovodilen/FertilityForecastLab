@@ -41,7 +41,7 @@ def test_hfd_output_zip_preserves_age_cohort_and_birth_order_and_ignores_input(t
         archive.writestr("AUTbirths.txt", input_data)
 
     observations, manifests = load_fertility_archives(
-        hfd_zip=archive_path,
+        hfd_zips=[archive_path],
         downloaded_on="2026-12-30",
     )
     assert len(observations) == 2
@@ -69,7 +69,7 @@ def test_hfd_all_country_by_statistic_zip_uses_country_column(tmp_path):
         archive.writestr("tfrTR.txt", output)
 
     observations, _ = load_fertility_archives(
-        hfd_zip=archive_path,
+        hfd_zips=[archive_path],
         downloaded_on="2026-12-30",
     )
     assert set(observations["iso3"]) == {"AUT", "BEL"}
