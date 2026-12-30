@@ -45,6 +45,17 @@ def _fit_robust_scaler(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return median.astype(np.float32), scale.astype(np.float32)
 
 
+def _interval_score(
+    actual: np.ndarray,
+    lower: np.ndarray,
+    upper: np.ndarray,
+    alpha: float,
+) -> float:
+    below = (2.0 / alpha) * (lower - actual) * (actual < lower)
+    above = (2.0 / alpha) * (actual - upper) * (actual > upper)
+    return float(np.mean(upper - lower + below + above))
+
+
 def _scale_values(
     values: np.ndarray,
     median: np.ndarray,
@@ -125,7 +136,7 @@ def _make_splits(
     rng = np.random.default_rng(seed)
     shuffled = countries.copy()
     rng.shuffle(shuffled)
-    heldout_count = max(1, int(round(len(shuffled) * heldout_country_fraction)))
+    heldout_count = max(1, round(len(shuffled) * heldout_country_fraction))
     heldout_countries = sorted(shuffled[:heldout_count].tolist())
     heldout = origins["iso3"].astype(str).isin(heldout_countries).to_numpy()
     non_heldout = ~heldout
@@ -439,18 +450,13 @@ def _score_rows(
             out=np.zeros_like(actual),
             where=denominator > 0,
         )
-        def interval_score(lower: np.ndarray, upper: np.ndarray, alpha: float) -> float:
-            below = (2.0 / alpha) * (lower - actual) * (actual < lower)
-            above = (2.0 / alpha) * (actual - upper) * (actual > upper)
-            return float(np.mean(upper - lower + below + above))
-
         country_mae = group.assign(abs_error=np.abs(actual - median)).groupby("iso3")["abs_error"].mean()
         baseline_error = np.abs(actual[baseline_valid] - last[baseline_valid])
         model_error_on_baseline = np.abs(actual[baseline_valid] - median[baseline_valid])
         score_rows.append({
             "split": split_name,
             "horizon": int(horizon),
-            "n": int(len(group)),
+            "n": len(group),
             "n_countries": int(group["iso3"].nunique()),
             "MAE": float(np.mean(np.abs(actual - median))),
             "country_macro_MAE": float(country_mae.mean()),
@@ -468,8 +474,8 @@ def _score_rows(
             "baseline_last_tfr_n": int(baseline_valid.sum()),
             "coverage_80": float(np.mean((actual >= q10) & (actual <= q90))),
             "coverage_95": float(np.mean((actual >= q025) & (actual <= q975))),
-            "interval_score_80": interval_score(q10, q90, 0.20),
-            "interval_score_95": interval_score(q025, q975, 0.05),
+            "interval_score_80": _interval_score(actual, q10, q90, 0.20),
+            "interval_score_95": _interval_score(actual, q025, q975, 0.05),
             "pinball_025": float(np.mean(np.maximum(0.025 * (actual - q025), -0.975 * (actual - q025)))),
             "pinball_10": float(np.mean(np.maximum(0.10 * (actual - q10), -0.90 * (actual - q10)))),
             "pinball_50": float(np.mean(np.maximum(0.50 * (actual - median), -0.50 * (actual - median)))),
@@ -739,10 +745,10 @@ def train_fertility_fusion_net(
         "test_origin_start_year": test_origin_start_year,
         "heldout_country_fraction": heldout_country_fraction,
         "heldout_countries": heldout_countries,
-        "training_origins": int(len(train_indices)),
-        "validation_origins": int(len(validation_indices)),
-        "temporal_test_origins": int(len(temporal_test_indices)),
-        "country_holdout_test_origins": int(len(country_test_indices)),
+        "training_origins": len(train_indices),
+        "validation_origins": len(validation_indices),
+        "temporal_test_origins": len(temporal_test_indices),
+        "country_holdout_test_origins": len(country_test_indices),
         "training_target_cells": int(split_masks["train"].sum()),
         "validation_target_cells": int(split_masks["validation"].sum()),
         "temporal_test_target_cells": int(split_masks["temporal_test"].sum()),
