@@ -2,7 +2,7 @@
 
 **Reproducible fertility forecasting research: five external reference methods, FertilityFusionNet and a leakage-safe forecast ensemble.**
 
-This repository implements and compares five approaches:
+This repository implements five external reference methods, one derived ensemble, and one project-native neural architecture:
 
 1. **Agent-based model (ABM):** fertility-focused reconstruction of the high-level design in Makarov et al. (2023). It is not the authors' original simulator; the paper does not publish the exact birth-decision equations, fitted parameters, micro-population or original source code.
 2. **NeuralTFR:** published GRU encoder-decoder model and recorded forecasts, used as an external pinned reference: https://github.com/FaMori/NeuralTFR
@@ -11,7 +11,7 @@ This repository implements and compares five approaches:
 5. **IHME GBD 2021:** the Global Burden of Disease fertility model's published Reference-scenario forecast, used as an external pinned reference from the NeuralTFR source checkout. It is not re-estimated by this project: https://doi.org/10.1016/S0140-6736(24)00550-6
 6. **FertilityForecastStack:** a horizon-banded, country-balanced quantile ensemble of NeuralTFR, PooledSplineQR and ABM v0.2. It learns non-negative weights only from observed outcomes earlier than the forecast origin and records one-/two-model fallback rows separately. See [the stack specification and validation](docs/fertility_forecast_stack.md).
 
-**Methodology:** see [the five-model comparison framework](docs/five_model_comparison_methodology.md) for model definitions, origins, central forecast functionals, uncertainty interpretation and valid comparison scopes.
+**Methodology:** see [the model comparison framework](docs/five_model_comparison_methodology.md) for reference-model definitions, forecast origins, central functionals, uncertainty interpretation and valid comparison scopes; see [FertilityForecastStack](docs/fertility_forecast_stack.md) for the learned ensemble.
 
 ## Get started
 
