@@ -9,7 +9,6 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-
 KEYS = ["split", "iso3", "loc_id", "origin", "year", "horizon"]
 SPLITS = ("temporal_test", "country_holdout_test")
 
