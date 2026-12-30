@@ -282,3 +282,15 @@ def test_validate_five_model_forecasts_rejects_wrong_ihme_origin():
     frame.loc[frame.model.eq("IHME GBD 2021"), "origin"] = 2023
     with pytest.raises(ValueError, match="must use origin=2021"):
         modern.validate_five_model_forecasts(frame, 2023)
+
+
+def test_import_abm_rejects_unknown_calibration_source(tmp_path):
+    frame = pd.DataFrame({
+        "iso3": ["USA"], "loc_id": [840], "origin": [2023], "year": [2024],
+        "q025": [1.0], "q10": [1.2], "median": [1.5], "q90": [1.8], "q975": [2.0],
+        "tfr_calibration_source": ["guessed"],
+    })
+    path = tmp_path / "abm.csv"
+    frame.to_csv(path, index=False)
+    with pytest.raises(ValueError, match="Unknown or missing ABM calibration source"):
+        modern.import_abm(path, 2023)
