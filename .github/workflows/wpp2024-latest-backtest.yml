@@ -40,16 +40,37 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             results/neuraltfr/forecast_predictions.parquet
+            results/neuraltfr/eval_predictions.parquet
             results/neuraltfr/forecast_runs.csv
             results/baselines/spline/forecast_predictions.parquet
+            results/baselines/spline/eval_predictions.parquet
             data/raw/gbd2021/GBD_1950_2100_TFR.CSV
           sparse-checkout-cone-mode: false
+      - name: Prepare historical out-of-time forecasts for ensemble training
+        run: |
+          python scripts/import_neuraltfr.py \
+            --predictions external/NeuralTFR/results/neuraltfr/eval_predictions.parquet \
+            --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
+            --include-unbalanced \
+            --out forecasts/neuraltfr_global.csv
+          python scripts/import_pooled_spline.py \
+            --predictions external/NeuralTFR/results/baselines/spline/eval_predictions.parquet \
+            --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
+            --include-unbalanced \
+            --out forecasts/spline_global.csv
+          python scripts/run_abm_backtest.py \
+            --origins 1995 2000 2006 \
+            --horizon 15 \
+            --replicates 10 \
+            --agents-per-age 32 \
+            --expected-country-count 237 \
+            --out forecasts/abm_historical.csv
       - name: Run ABM v0.2 for all WPP territories from origin 2023
         run: |
           python scripts/run_abm_backtest.py \
             --origins 2023 \
-            --horizon 2 \
-            --replicates 100 \
+            --horizon 15 \
+            --replicates 50 \
             --agents-per-age 32 \
             --expected-country-count 237 \
             --out forecasts/abm_wpp2024_origin_2023.csv
@@ -64,10 +85,13 @@ jobs:
             --wpp-repository PPgp/wpp2024 \
             --wpp-commit 2da7768ae64fc74105d3f9e98f9a74d37b62f99a \
             --release WPP2024 \
-            --years 2024 2025 \
+            --years 2024 2025 2026 2027 2028 2029 2030 2031 2032 2033 2034 2035 2036 2037 2038 \
             --primary-years 2024 \
+            --history-neural forecasts/neuraltfr_global.csv \
+            --history-spline forecasts/spline_global.csv \
+            --history-abm forecasts/abm_historical.csv \
             --cache .cache/wpp2024 \
-            --abm-replicates 100 \
+            --abm-replicates 50 \
             --outdir reports/wpp2024-latest
       - name: Upload WPP2024 latest-release benchmark
         uses: actions/upload-artifact@v4
@@ -76,6 +100,9 @@ jobs:
           path: |
             reports/wpp2024-latest/**
             forecasts/abm_wpp2024_origin_2023.csv
+            forecasts/abm_historical.csv
+            forecasts/neuraltfr_global.csv
+            forecasts/spline_global.csv
             external/NeuralTFR/results/neuraltfr/forecast_predictions.parquet
             external/NeuralTFR/results/neuraltfr/forecast_runs.csv
           if-no-files-found: error
