@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Combine ABM, NeuralTFR, BayesTFR and IHME GBD forecasts."""
+"""Combine ABM, NeuralTFR, pooled spline QR, BayesTFR and optional IHME GBD forecasts."""
 from __future__ import annotations
 
 import argparse
@@ -38,7 +38,7 @@ def main() -> None:
     missing = set(COLUMNS) - set(data.columns)
     if missing:
         raise SystemExit(f"Forecast exports lack required columns: {sorted(missing)}")
-    expected_models = BASE_MODELS
+    expected_models = set(BASE_MODELS)
     if args.spline is not None:
         expected_models.add(SPLINE_MODEL)
     if args.ihme is not None:
@@ -60,7 +60,7 @@ def main() -> None:
         raise SystemExit("IHME GBD supplies 95% intervals only; q10/q90 must remain empty")
     non_ihme = ~ihme
     if data.loc[non_ihme, ["q025", "q10", "median", "q90", "q975"]].isna().any().any():
-        raise SystemExit("ABM, NeuralTFR and BayesTFR forecasts must contain all five quantiles")
+        raise SystemExit("ABM, NeuralTFR, PooledSplineQR and BayesTFR forecasts must contain all five quantiles")
 
     data = data[COLUMNS].sort_values(["year", "iso3", "model"])
     args.out.parent.mkdir(parents=True, exist_ok=True)
