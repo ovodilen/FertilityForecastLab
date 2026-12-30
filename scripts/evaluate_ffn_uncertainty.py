@@ -4,10 +4,10 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-from typing import Any
-
 import numpy as np
 import pandas as pd
+
+from typing import Any
 
 
 KEYS = ["split", "iso3", "loc_id", "origin", "year", "horizon"]
@@ -63,7 +63,7 @@ def _bootstrap_delta(
         }
 
     return {
-        "n_rows": int(len(valid)),
+        "n_rows": len(valid),
         "n_countries": country_count,
         "row_weighted": summary(row_samples, row_estimate),
         "country_macro": summary(macro_samples, macro_estimate),
@@ -174,7 +174,7 @@ def evaluate(
         if sample.empty:
             raise ValueError(f"No forecast rows for {split}")
         result["splits"][split] = {
-            "n_rows": int(len(sample)),
+            "n_rows": len(sample),
             "n_countries": int(sample["iso3"].nunique()),
             **_comparison(
                 sample,
@@ -194,7 +194,7 @@ def evaluate(
     routed = pd.concat([temporal, heldout], ignore_index=True)
     result["country_coverage_routing_diagnostic"] = {
         "policy": "full model for trained-country temporal forecasts; static-only fallback for unseen-country forecasts",
-        "n_rows": int(len(routed)),
+        "n_rows": len(routed),
         "n_countries": int(routed["iso3"].nunique()),
         "routed_minus_persistence": _bootstrap_delta(
             routed, "routed_error", "persistence_error",
