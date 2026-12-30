@@ -45,6 +45,8 @@ def import_predictions(
     mapping = mapping.dropna()
     if mapping.groupby("loc_id")["iso3"].nunique().gt(1).any():
         raise ValueError("WPP loc_id maps to more than one ISO3 code")
+    if mapping.groupby("iso3")["loc_id"].nunique().gt(1).any():
+        raise ValueError("WPP ISO3 code maps to more than one loc_id")
     mapping = mapping.drop_duplicates("loc_id")
 
     predictions["loc_id"] = pd.to_numeric(predictions["id"], errors="raise").astype(int)
