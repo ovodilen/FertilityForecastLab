@@ -100,7 +100,7 @@ def main() -> None:
     )
     parser.add_argument("--timeout", type=int, default=45)
     parser.add_argument("--retries", type=int, default=3)
-    parser.add_argument("--workers", type=int, default=4, help="Maximum concurrent source downloads.")
+    parser.add_argument("--workers", type=int, default=1, help="Maximum concurrent source downloads (default 1 to avoid rate limiting).")
     parser.add_argument(
         "--refresh", action="store_true",
         help="Re-download selected archives even when a valid local ZIP already exists.",
