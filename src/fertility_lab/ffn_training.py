@@ -14,9 +14,9 @@ import torch
 from .fertility_fusion_net import (
     ASFR_AGE_FEATURES,
     COHORT_INPUT_FIELDS,
+    QUANTILES,
     QX_AGE_FEATURES,
     FertilityFusionNet,
-    QUANTILES,
     quantile_pinball_loss,
 )
 
