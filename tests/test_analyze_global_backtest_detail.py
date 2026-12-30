@@ -91,7 +91,7 @@ def test_population_weighting_uses_target_year_age_15_to_49_exposure(tmp_path):
 
     assert equal["MAE"] == pytest.approx(0.3)
     assert weighted["MAE"] == pytest.approx(0.38)
-    assert weighted["total_female_exposure_millions"] == pytest.approx(0.35)
+    assert weighted["female_exposure_weight_sum_millions"] == pytest.approx(0.35)
 
 
 def test_detailed_analysis_writes_lead_fertility_and_quantile_tables(tmp_path):
