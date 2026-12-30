@@ -7,6 +7,7 @@ Expected layout:
 - full/: full model with age-profile, population-pyramid, country-context and cohort/Lexis encoders;
 - static-only/: matched ablation without the cohort input branch;
 - ffn_ablation_comparison.csv: per-horizon comparison against the static-only and last-observed-TFR baselines;
+- ffn_statistical_comparison.json: paired country-cluster bootstrap confidence intervals and an unseen-country routing diagnostic;
 - SHA-256 manifest: checksums for committed checkpoints and model manifests.
 
 The training code and reproducibility contract are documented in docs/fertility_fusion_net.md.

@@ -11,6 +11,7 @@ on:
       - "src/fertility_lab/ffn_training.py"
       - "scripts/train_fertility_fusion_net.py"
       - "scripts/compare_ffn_ablation.py"
+      - "scripts/evaluate_ffn_uncertainty.py"
       - "scripts/build_training_panel.py"
       - "src/fertility_lab/training_panel.py"
   workflow_dispatch:
@@ -151,6 +152,14 @@ jobs:
             --full models/fertility-fusion-net/full/ffn_test_metrics_by_horizon.csv \
             --static-only models/fertility-fusion-net/static-only/ffn_test_metrics_by_horizon.csv \
             --out models/fertility-fusion-net/ffn_ablation_comparison.csv
+      - name: Estimate uncertainty with paired country-cluster bootstrap
+        run: |
+          python scripts/evaluate_ffn_uncertainty.py \
+            --full models/fertility-fusion-net/full/ffn_test_forecasts.csv \
+            --static-only models/fertility-fusion-net/static-only/ffn_test_forecasts.csv \
+            --out models/fertility-fusion-net/ffn_statistical_comparison.json \
+            --bootstrap-replicates 5000 \
+            --seed 1234
       - name: Validate checkpoints and matched data splits
         run: |
           python - <<'PY'
@@ -191,6 +200,7 @@ jobs:
             models/fertility-fusion-net/ffn_ablation_comparison.csv
             data/training/ffn_training_manifest.json
             data/training/ffn_feature_catalog.csv
+            models/fertility-fusion-net/ffn_statistical_comparison.json
           if-no-files-found: error
           retention-days: 90
       - name: Commit trained model weights and reports to main
@@ -203,7 +213,8 @@ jobs:
           git add \
             models/fertility-fusion-net/full/ \
             models/fertility-fusion-net/static-only/ \
-            models/fertility-fusion-net/ffn_ablation_comparison.csv
+            models/fertility-fusion-net/ffn_ablation_comparison.csv \
+            models/fertility-fusion-net/ffn_statistical_comparison.json
           if git diff --cached --quiet; then
             echo "Model artifacts are unchanged; no commit is needed."
             exit 0

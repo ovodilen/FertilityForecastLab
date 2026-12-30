@@ -128,6 +128,18 @@ Each output directory receives:
 
 The weights are intended to be committed to models/fertility-fusion-net/ after the first validated training run. Panel binaries and licensed source data remain build artifacts and are not committed.
 
+## Uncertainty of the test comparison
+
+The training workflow runs a paired country-cluster bootstrap (5,000 replicates, fixed seed) over the held-out forecast files. A country and all its forecast origins/horizons are sampled together, so overlapping horizons are not incorrectly treated as independent clusters. It reports percentile 95% confidence intervals for:
+
+- full FFN minus last-observed-TFR persistence;
+- static-only FFN minus persistence;
+- full FFN minus static-only FFN.
+
+Both row-weighted MAE differences and country-macro MAE differences are reported. Negative differences favour the first model. A confidence interval crossing zero is not evidence of a reliable improvement.
+
+The workflow also reports a country-coverage routing diagnostic: full FFN for countries represented in the training split and static-only as a fallback for entirely unseen countries. This is a validation of a deployment hypothesis, not an automatic production router; an inference component must use the model manifest's training-country coverage before applying such a policy.
+
 ## Limitations of the first version
 
 - Country-year social predictors are sparse; missingness is surfaced, not silently imputed from future years.
