@@ -67,6 +67,7 @@ HFD_MEASURE_TOKENS = (
     "parityexp",
     "adjtfr",
     "sdmab",
+    "pmab",
     "ftables",
     "casfr",
     "patfr",
@@ -185,7 +186,7 @@ def _hfd_filename(name: str) -> tuple[str, str, str] | None:
         index = folded.find(token)
         if index < 0:
             continue
-        location = stem[:index].upper()
+        location = stem[:index].rstrip("_").upper()
         suffix = stem[index + len(token):]
         # A nonempty suffix identifies an HFD output table (TR/RR/VV/VH/BO).
         # Files such as AUTbirths.txt belong to the restricted Input Data layer.
