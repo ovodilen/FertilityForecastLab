@@ -2,14 +2,29 @@
 
 This directory contains download instructions and a local-only HFD/HFC DuckDB overlay. It is intentionally not populated with source archives or database binaries in Git.
 
-## Import
+## Download and import
+
+Download all nine public HFC ZIPs into this ignored local directory:
+
+~~~bash
+python scripts/download_fertility_sources.py --all-hfc
+~~~
+
+Import multiple HFD output archives (after registration) and HFC ZIPs:
 
 ~~~bash
 python scripts/import_fertility_sources.py \
-  --hfd-zip /path/to/HFD_output.zip \
-  --hfc-zip /path/to/HFC_ASFRstand_TOT.zip \
-  --hfc-zip /path/to/HFC_ASFRstand_BO.zip \
-  --hfc-zip /path/to/HFC_TFRMAB_TOT.zip
+  --hfd-zip /path/to/HFD_asfr_output.zip \
+  --hfd-zip /path/to/HFD_tfr_output.zip \
+  --hfc-zip data/local/hfc/HFC_ASFRstand_TOT.zip \
+  --hfc-zip data/local/hfc/HFC_ASFRstand_BO.zip \
+  --hfc-zip data/local/hfc/m_HFC_ASFRstand_TOT.zip \
+  --hfc-zip data/local/hfc/HFC_ASFR_TOT.zip \
+  --hfc-zip data/local/hfc/HFC_ASFR_BO.zip \
+  --hfc-zip data/local/hfc/m_HFC_ASFR_TOT.zip \
+  --hfc-zip data/local/hfc/HFC_TFRMAB_TOT.zip \
+  --hfc-zip data/local/hfc/HFC_TFRMAB_BO.zip \
+  --hfc-zip data/local/hfc/m_HFC_TFRMAB_TOT.zip
 ~~~
 
 Output paths:
