@@ -59,12 +59,12 @@ Default temporal boundaries:
 
 | Partition | Target years | Forecast-origin years | Use |
 |---|---:|---:|---|
-| Train | through 2000 | earlier than target; derived from the horizon | Fit weights and all preprocessing |
-| Validation | 2001–2005 | 2000–2004 | Early stopping and model selection |
+| Train | through 1990 | 1980–1989 in the current data panel | Fit weights and all preprocessing |
+| Validation | 1991–2005 | 1990–2004 | Early stopping and model selection |
 | Temporal test | 2006 onward | 2005 onward | Final later-period evaluation |
 | Country-held-out test | 2006 onward | 2005 onward | Generalization to 20% of ISO3 areas never used for fit or validation |
 
-Because every horizon is positive, validation origins end in 2004 and do not overlap temporal-test origins starting in 2005. Country-held-out areas are excluded entirely from training and validation; their historical inputs are still available at each forecast cutoff, as they would be in a real deployment.
+Because every horizon is positive, validation origins end in 2004 and do not overlap temporal-test origins starting in 2005. The 15-year horizon receives validation examples from origin 1990 / target 2005; shorter horizons have progressively broader validation-origin coverage. Country-held-out areas are excluded entirely from training and validation; their historical inputs are still available at each forecast cutoff, as they would be in a real deployment.
 
 All transformations that learn parameters (imputation medians, robust scales) are fitted using training origins only. The validation partition is used for early stopping. The test partitions are not used for model selection.
 
@@ -97,9 +97,9 @@ python -m pip install -e ".[dev,training]"
 python scripts/train_fertility_fusion_net.py \
   --panel-dir data/training \
   --output-dir models/fertility-fusion-net/full \
-  --train-target-end-year 2000 \
+  --train-target-end-year 1990 \
   --validation-target-end-year 2005 \
-  --validation-origin-start-year 2000 \
+  --validation-origin-start-year 1990 \
   --test-origin-start-year 2005 \
   --epochs 30 \
   --batch-size 128 \
@@ -108,9 +108,9 @@ python scripts/train_fertility_fusion_net.py \
 python scripts/train_fertility_fusion_net.py \
   --panel-dir data/training \
   --output-dir models/fertility-fusion-net/static-only \
-  --train-target-end-year 2000 \
+  --train-target-end-year 1990 \
   --validation-target-end-year 2005 \
-  --validation-origin-start-year 2000 \
+  --validation-origin-start-year 1990 \
   --test-origin-start-year 2005 \
   --epochs 30 \
   --batch-size 128 \
