@@ -576,9 +576,9 @@ def train_fertility_fusion_net(
     output_dir: Path,
     *,
     seed: int = 1234,
-    train_target_end_year: int = 2000,
+    train_target_end_year: int = 1990,
     validation_target_end_year: int = 2005,
-    validation_origin_start_year: int = 2000,
+    validation_origin_start_year: int = 1990,
     test_origin_start_year: int = 2005,
     heldout_country_fraction: float = 0.20,
     epochs: int = 30,
@@ -889,10 +889,11 @@ def train_fertility_fusion_net(
         "metrics": str(scores_path),
         "checkpoint": str(checkpoint_path),
         "validation_protocol": (
-            "Training labels target_year<=2000; validation uses forecast origins>=2000 "
-            "and target_year 2001-2005; temporal test uses forecast origins>=2005 and "
+            "Training labels target_year<=1990; validation uses forecast origins>=1990 "
+            "and target_year 1991-2005; temporal test uses forecast origins>=2005 and "
             "target_year>=2006. Since all horizons are positive, validation origins end "
-            "in 2004 and do not overlap temporal-test origins. Twenty percent of ISO3 "
+            "in 2004 and do not overlap temporal-test origins. Validation supplies at least "
+            "one calibration example for each 1-15 year horizon. Twenty percent of ISO3 "
             "countries are excluded from all training/validation and reported as a "
             "separate country-held-out test."
         ),
