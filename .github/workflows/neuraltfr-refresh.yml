@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - "codex/neuraltfr-refresh-*"
+      - "codex/neuraltfr-checkpoints-in-repo-*"
     paths:
       - "scripts/prepare_neuraltfr_refresh.py"
       - "scripts/summarize_neuraltfr_refresh.py"
@@ -14,7 +15,7 @@ on:
       - "data/sources/fertility_national_2025_tfr.csv"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: neuraltfr-refresh-${{ github.ref }}
@@ -117,6 +118,21 @@ jobs:
             --old-predictions external/NeuralTFR/results/neuraltfr/forecast_predictions.parquet \
             --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
             --outdir reports/neuraltfr-refresh
+      - name: Commit trained checkpoints into the project repository
+        run: |
+          mkdir -p models/neuraltfr-2025
+          cp external/NeuralTFR/results/neuraltfr_refresh_2025/models/forecast_2025_s*.pt models/neuraltfr-2025/
+          cp reports/neuraltfr-refresh/checkpoint_sha256.json models/neuraltfr-2025/
+          test "$(find models/neuraltfr-2025 -maxdepth 1 -name 'forecast_2025_s*.pt' | wc -l)" -eq 10
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add models/neuraltfr-2025
+          if git diff --cached --quiet; then
+            echo "NeuralTFR checkpoints are already committed."
+          else
+            git commit -m "Add NeuralTFR origin-2025 trained checkpoints"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
       - name: Upload model outputs and aggregate source audit (not source data)
         uses: actions/upload-artifact@v4
         with:

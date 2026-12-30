@@ -67,14 +67,15 @@ The Actions artifact retains model checkpoints, country forecast outputs, aggreg
 
 ## Model checkpoints and result storage
 
-The ten trained state dictionaries are not committed to the source repository. On a successful run they are published in the Actions artifact `neuraltfr-refresh-2025-<commit SHA>`, retained for 90 days. The checkpoint paths inside the artifact are:
+The ten trained state dictionaries are committed directly to the project repository under `models/neuraltfr-2025/`:
 
-- `external/NeuralTFR/results/neuraltfr_refresh_2025/models/forecast_2025_s1234.pt`
-- through `forecast_2025_s1243.pt`.
+- `models/neuraltfr-2025/forecast_2025_s1234.pt`
+- through `models/neuraltfr-2025/forecast_2025_s1243.pt`;
+- `models/neuraltfr-2025/checkpoint_sha256.json` records the SHA-256 digest of every checkpoint.
 
-A SHA-256 manifest is written to `reports/neuraltfr-refresh/checkpoint_sha256.json`. The same artifact contains forecast paths, run metadata, and the aggregate source audit. It excludes the raw HFC archive, individual HFC records, and the merged training panel.
+After all ten files are verified, the training workflow copies them from the isolated NeuralTFR checkout into this tracked project directory and commits them to the same PR branch. Merging that PR puts the weights in `main`. A second copy remains in the Actions artifact `neuraltfr-refresh-2025-<commit SHA>` for 90 days. The artifact and repository both contain trained model outputs, not the restricted HFC archive, individual HFC records, or merged training panel.
 
-The first HFC-only training attempt completed all ten fits but artifact upload failed because the artifact name contained an unintended backslash. Those files were only in the temporary runner and were not persisted. The corrected workflow validates that all ten checkpoint files exist before upload. Until the corrected run finishes and its artifact appears, the weights should not be treated as published or archived.
+The original HFC-only training attempts did not persist their weights. The corrected workflow checks the exact set of ten filenames and writes the checksum manifest before copying the checkpoints into the repository.
 
 ## Sources and required attribution
 
