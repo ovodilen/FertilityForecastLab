@@ -6,7 +6,7 @@ This repository implements and compares five approaches:
 
 1. **Agent-based model (ABM):** fertility-focused reconstruction of the high-level design in Makarov et al. (2023). It is not the authors' original simulator; the paper does not publish the exact birth-decision equations, fitted parameters, micro-population or original source code.
 2. **NeuralTFR:** published GRU encoder-decoder model and recorded forecasts, used as an external pinned reference: https://github.com/FaMori/NeuralTFR
-3. **PooledSplineQR:** the authors' pooled spline quantile-regression baseline, using shared coefficients across countries. Historical and 2023-origin forecasts are imported from the pinned NeuralTFR repository; its direct horizon ends in 2038. It is not refitted by FertilityForecastLab: https://arxiv.org/abs/2605.23858
+3. **PooledSplineQR:** the authors' pooled spline quantile-regression baseline, using shared coefficients across countries. Historical and 2023-origin forecasts are imported from the pinned NeuralTFR repository; the direct origin-2023 horizon ends in 2038. The 2025 refresh workflow also fits the same pinned implementation on the exact refreshed panel used by NeuralTFR-2025, producing a same-origin forecast for 2026–2040: https://arxiv.org/abs/2605.23858
 4. **BayesTFR:** Bayesian hierarchical fertility forecasting model implemented by the R package used in the UN projection framework: https://cran.r-project.org/package=bayesTFR
 5. **IHME GBD 2021:** the Global Burden of Disease fertility model's published Reference-scenario forecast, used as an external pinned reference from the NeuralTFR source checkout. It is not re-estimated by this project: https://doi.org/10.1016/S0140-6736(24)00550-6
 
@@ -51,7 +51,7 @@ PR [#24](https://github.com/ovodilen/FertilityForecastLab/pull/24) принят 
 - Описание источников, ограничений, фильтров и воспроизведения: [docs/neuraltfr_data_refresh.md](docs/neuraltfr_data_refresh.md).
 - Национальные годовые TFR за 2024–2025: [data/sources/fertility_national_2025_tfr.csv](data/sources/fertility_national_2025_tfr.csv).
 - Частичные оперативные индикаторы 2026 года: [data/sources/fertility_2026_partial.csv](data/sources/fertility_2026_partial.csv). Они не подменяют полный календарный TFR.
-- Полный обучающий запуск с HFC и национальными дополнениями завершился успешно: [GitHub Actions run 52635216029](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52635216029). Все десять seed обучены, checkpoint-файлы проверены, прогнозы 2026–2040 и сводка построены.
+- Полный обучающий запуск с HFC и национальными дополнениями завершился успешно: [GitHub Actions run 52635216029](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52635216029). Обновление в PR #30 дополнительно обучает PooledSplineQR кодом авторов на той же панели origin=2025 и сравнивает две прямые траектории 2026–2040; этот запуск ещё предстоит выполнить.
 
 **Где хранятся веса.** Десять обученных checkpoint-файлов находятся непосредственно в Git-репозитории в каталоге [`models/neuraltfr-2025/`](models/neuraltfr-2025/):
 `forecast_2025_s1234.pt` … `forecast_2025_s1243.pt`. Каждый файл имеет размер 12,357 байт. Рядом расположен `checkpoint_sha256.json` с SHA-256 всех десяти файлов. Контрольные суммы проверены сравнением с файлами обучающего артефакта: все десять совпали. Резервный Actions Artifact: [neuraltfr-refresh-2025-91ce3af…](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52635216029/artifacts/18193732339), срок хранения 90 дней.
