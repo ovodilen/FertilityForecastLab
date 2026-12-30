@@ -36,7 +36,7 @@ Show each published/modelled horizon with its actual forecast origin:
 
 The five-way comparison is calendar-year aligned for 2024–2038 and must use the exact intersection of country/territory coverage for all five methods. It is **not** a same-origin comparison: IHME GBD has a two-year-earlier information cutoff. Record this caveat alongside all summary results. From 2039 to 2100 compare only ABM, BayesTFR and IHME GBD because neither NeuralTFR nor PooledSplineQR has a published direct forecast beyond 2038.
 
-Do not present a single 2100 ranking as if all methods were validated over equal horizons. Report the five-way common-horizon scenario comparison separately from the three-method post-2038 scenario comparison. Do not construct recursive NeuralTFR values after 2038 and treat them as published forecasts.
+Do not present a single 2100 ranking as if all methods were validated over equal horizons. Report the five-way common-horizon scenario comparison separately from the three-method post-2038 scenario comparison. Do not construct recursive NeuralTFR or PooledSplineQR values after 2038 and treat them as published forecasts.
 
 The GBD 2021 historical estimates through 2021 must not be inserted into the 1995/2000/2006 historical backtests. Those are retrospective GBD estimates built with data through 2021, not forecasts that could have been issued at those earlier origins.
 
