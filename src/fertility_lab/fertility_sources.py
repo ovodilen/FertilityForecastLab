@@ -336,24 +336,42 @@ def _hfc_filename(name: str) -> tuple[str, bool, str, str, str, str] | None:
     sex = "male" if folded.startswith("m_") else "female"
     clean = stem[2:] if sex == "male" else stem
     token_match = re.search(r"_(ASFR|TFRMAB)", clean, flags=re.IGNORECASE)
-    if not token_match:
-        return None
-    location = clean[:token_match.start()].upper()
-    rest = clean[token_match.start() + 1:].upper()
-    parts = rest.split("_")
-    family = parts[0]
-    variant = parts[1] if len(parts) > 1 else "UNKNOWN"
-    order_specific = variant == "BO"
-    if "STAND" in family:
-        age_scale = "standardized"
-    elif family.startswith("ASFR"):
-        age_scale = "original"
-    else:
-        age_scale = "not_applicable"
-    # SourceType in each HFC record is authoritative; do not infer pooling from
-    # the filename or confuse age scale with how the underlying source was built.
-    source_variant = "official_archive"
-    return location, order_specific, family.casefold(), sex, age_scale, source_variant
+    if token_match:
+        location = clean[:token_match.start()].upper()
+        rest = clean[token_match.start() + 1:].upper()
+        parts = rest.split("_")
+        family = parts[0]
+        variant = parts[1] if len(parts) > 1 else "UNKNOWN"
+        order_specific = variant == "BO"
+        if "STAND" in family:
+            age_scale = "standardized"
+        elif family.startswith("ASFR"):
+            age_scale = "original"
+        else:
+            age_scale = "not_applicable"
+        # SourceType in each HFC record is authoritative; do not infer pooling
+        # from a standardized/pooled-looking filename.
+        source_variant = "official_archive"
+        return location, order_specific, family.casefold(), sex, age_scale, source_variant
+
+    # HFC original-age-scale ASFR archives use source-specific names such as
+    # AUT_01_TOT and AUT_01_BO. The source reference is also retained in
+    # source_file and the row's RefCode/SourceType metadata.
+    source_match = re.fullmatch(
+        r"(?P<country>[A-Z0-9-]+)_(?P<reference>[A-Z0-9.-]+)_(?P<scope>TOT|BO)",
+        clean,
+        flags=re.IGNORECASE,
+    )
+    if source_match:
+        return (
+            source_match.group("country").upper(),
+            source_match.group("scope").upper() == "BO",
+            "asfr_source_specific",
+            sex,
+            "original",
+            "source_specific",
+        )
+    return None
 
 
 def _hfc_value_columns(frame: pd.DataFrame) -> list[str]:
@@ -510,9 +528,15 @@ def load_fertility_archives(
                         "sha256": _sha256_bytes(raw),
                     })
         if not source_rows:
+            member_names = []
+            with zipfile.ZipFile(path) as archive:
+                member_names = [
+                    name for name in archive.namelist()
+                    if not name.endswith("/") and not name.startswith("__MACOSX/")
+                ][:20]
             raise ValueError(
                 f"No supported {source_id} output tables found in {path.name}. "
-                "HFD Input Data files are not accepted; provide HFD output ZIPs."
+                f"Sample archive members: {member_names}"
             )
         manifests.append({
             "source_id": source_id,
