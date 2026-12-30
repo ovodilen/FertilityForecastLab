@@ -37,9 +37,9 @@ def test_longrun_summary_accepts_abm_reconstruction_and_ihme_95_percent_only(tmp
     wpp.to_csv(wpp_path, index=False)
     summary, pairwise, coverage = module.summarize_milestones(forecasts, wpp_path)
 
-    assert set(summary.model) == {"ABM-reconstruction", "BayesTFR", "NeuralTFR", "IHME GBD 2021"}
-    assert set(summary.loc[summary.year == 2038, "comparison"]) == {"four-way"}
+    assert set(summary.model) == {"ABM-reconstruction", "BayesTFR", "NeuralTFR", "PooledSplineQR", "IHME GBD 2021"}
+    assert set(summary.loc[summary.year == 2038, "comparison"]) == {"five-way"}
     assert set(summary.loc[summary.year > 2038, "comparison"]) == {"three-way"}
-    assert len(pairwise) == 15
+    assert len(pairwise) == 19
     assert coverage.common_countries.tolist() == [2, 2, 2, 2]
     assert summary.loc[summary.model == "ABM-reconstruction", "origin"].eq(2023).all()

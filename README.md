@@ -1,13 +1,14 @@
 # Fertility Forecast Lab
 
-**Reproducible comparison of agent-based fertility microsimulation, NeuralTFR, BayesTFR and IHME GBD 2021.**
+**Reproducible comparison of agent-based fertility microsimulation, pooled spline quantile regression, NeuralTFR, BayesTFR and IHME GBD 2021.**
 
-This repository implements and compares four approaches:
+This repository implements and compares five approaches:
 
 1. **Agent-based model (ABM):** fertility-focused reconstruction of the high-level design in Makarov et al. (2023). It is not the authors' original simulator; the paper does not publish the exact birth-decision equations, fitted parameters, micro-population or original source code.
 2. **NeuralTFR:** published GRU encoder-decoder model and recorded forecasts, used as an external pinned reference: https://github.com/FaMori/NeuralTFR
-3. **BayesTFR:** Bayesian hierarchical fertility forecasting model implemented by the R package used in the UN projection framework: https://cran.r-project.org/package=bayesTFR
-4. **IHME GBD 2021:** the Global Burden of Disease fertility model's published Reference-scenario forecast, used as an external pinned reference from the NeuralTFR source checkout. It is not re-estimated by this project: https://doi.org/10.1016/S0140-6736(24)00550-6
+3. **PooledSplineQR:** the authors' pooled spline quantile-regression baseline, using shared coefficients across countries. Historical and 2023-origin forecasts are imported from the pinned NeuralTFR repository; the direct origin-2023 horizon ends in 2038. The 2025 refresh workflow also fits the same pinned implementation on the exact refreshed panel used by NeuralTFR-2025, producing a same-origin forecast for 2026–2040: https://arxiv.org/abs/2605.23858
+4. **BayesTFR:** Bayesian hierarchical fertility forecasting model implemented by the R package used in the UN projection framework: https://cran.r-project.org/package=bayesTFR
+5. **IHME GBD 2021:** the Global Burden of Disease fertility model's published Reference-scenario forecast, used as an external pinned reference from the NeuralTFR source checkout. It is not re-estimated by this project: https://doi.org/10.1016/S0140-6736(24)00550-6
 
 ## Get started
 
@@ -50,7 +51,7 @@ PR [#24](https://github.com/ovodilen/FertilityForecastLab/pull/24) принят 
 - Описание источников, ограничений, фильтров и воспроизведения: [docs/neuraltfr_data_refresh.md](docs/neuraltfr_data_refresh.md).
 - Национальные годовые TFR за 2024–2025: [data/sources/fertility_national_2025_tfr.csv](data/sources/fertility_national_2025_tfr.csv).
 - Частичные оперативные индикаторы 2026 года: [data/sources/fertility_2026_partial.csv](data/sources/fertility_2026_partial.csv). Они не подменяют полный календарный TFR.
-- Полный обучающий запуск с HFC и национальными дополнениями завершился успешно: [GitHub Actions run 52635216029](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52635216029). Все десять seed обучены, checkpoint-файлы проверены, прогнозы 2026–2040 и сводка построены.
+- Полный обучающий запуск с HFC и национальными дополнениями завершился успешно: [GitHub Actions run 52635216029](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52635216029). Обновление в PR #30 дополнительно обучает PooledSplineQR кодом авторов на той же панели origin=2025 и сравнивает две прямые траектории 2026–2040; этот запуск ещё предстоит выполнить.
 
 **Где хранятся веса.** Десять обученных checkpoint-файлов находятся непосредственно в Git-репозитории в каталоге [`models/neuraltfr-2025/`](models/neuraltfr-2025/):
 `forecast_2025_s1234.pt` … `forecast_2025_s1243.pt`. Каждый файл имеет размер 12,357 байт. Рядом расположен `checkpoint_sha256.json` с SHA-256 всех десяти файлов. Контрольные суммы проверены сравнением с файлами обучающего артефакта: все десять совпали. Резервный Actions Artifact: [neuraltfr-refresh-2025-91ce3af…](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52635216029/artifacts/18193732339), срок хранения 90 дней.
@@ -96,7 +97,7 @@ This is a three-method modern-vintage benchmark, not the four-method global hist
 
 ## Full-country historical backtest — prior shared-seed baseline; rerun in progress
 
-The previous global ABM v0.2 backtest (run 52604584496) completed successfully for all 237 WPP areas using the former shared-seed allocation. A rerun with independent country-origin-replicate streams is now in progress at [run 52615346422](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346422). The metrics below remain the archived pre-change baseline and will be superseded when the rerun completes. The strict three-model intersection contains **210 ISO3 areas and 8,100 observed country-origin-year cells** across origins 1995, 2000 and 2006 (15-year horizons). All three methods are scored on the same cells.
+The previous global ABM v0.2 backtest (run 52604584496) completed successfully for all 237 WPP areas using the former shared-seed allocation. A rerun with independent country-origin-replicate streams is now in progress at [run 52615346422](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346422). The metrics below remain the archived pre-change, three-model baseline and will be superseded when the rerun completes. The strict three-model intersection contains **210 ISO3 areas and 8,100 observed country-origin-year cells** across origins 1995, 2000 and 2006 (15-year horizons). All three methods were scored on the same cells. The updated workflow now adds PooledSplineQR as a fourth historical method; the new four-model common cohort and scores are pending its rerun.
 
 On the pooled common cohort, NeuralTFR leads with MAE **0.2494**, RMSE **0.3734** and sMAPE **9.72%**. BayesTFR and ABM have nearly identical MAE (0.2847 vs 0.2849), but BayesTFR has lower sMAPE and substantially better interval coverage. ABM's 80% and 95% intervals cover only **61.3%** and **72.3%** of observed outcomes, respectively. NeuralTFR has coverage of 81.2% and 95.6%; BayesTFR 80.1% and 94.1%.
 
@@ -104,15 +105,15 @@ The country-paired analysis also favours NeuralTFR over both alternatives. It do
 
 Detailed results and limitations: [archived full-country historical benchmark](docs/global-historical-results.md). Prior shared-seed run and artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496. Current independent-seed rerun: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346422.
 
-This is an origin-cut pseudo-real-time backtest, not a fully vintage-matched evaluation: current revised WPP2024 and empirical histories are clipped at each origin; NeuralTFR and BayesTFR are recorded upstream forecasts. IHME GBD 2021 is excluded because its published forecast origin is 2021, so it cannot be fairly inserted into the 1995/2000/2006 backtest; it is assessed separately in the long-run multi-origin scenario. The ABM uses only 10 stochastic replicates, and its intervals omit behavioural-parameter and structural uncertainty. The results do not establish parity with NeuralTFR.
+This is an origin-cut pseudo-real-time backtest, not a fully vintage-matched evaluation: current revised WPP2024 and empirical histories are clipped at each origin; NeuralTFR, PooledSplineQR and BayesTFR are recorded upstream forecasts. IHME GBD 2021 is excluded because its published forecast origin is 2021, so it cannot be fairly inserted into the 1995/2000/2006 backtest; it is assessed separately in the long-run multi-origin scenario. The ABM uses only 10 stochastic replicates, and its intervals omit behavioural-parameter and structural uncertainty. The results do not establish parity with NeuralTFR.
 
 ## Long-run scenario: forecast years 2022–2100 (origins 2021 and 2023)
 
-The long-run workflow compares four published/modelled paths: ABM and BayesTFR from origin 2023, the published NeuralTFR direct forecast through 2038 (origin 2023), and the IHME GBD 2021 Reference forecast from origin 2021 through 2100. Because GBD has a different information cutoff, the four-way comparison is calendar-year aligned for 2024–2038 but is not a same-origin backtest. From 2039 onward, only ABM, BayesTFR and GBD have direct forecasts; NeuralTFR is not silently extrapolated.
+The long-run workflow compares five published/modelled paths through 2038: ABM and BayesTFR from origin 2023, the published NeuralTFR and PooledSplineQR direct forecasts through 2038 (origin 2023), and the IHME GBD 2021 Reference forecast from origin 2021 through 2100. Because GBD has a different information cutoff, the five-way comparison is calendar-year aligned for 2024–2038 but is not a same-origin backtest. From 2039 onward, only ABM, BayesTFR and GBD have direct forecasts; NeuralTFR and PooledSplineQR are not silently extrapolated.
 
 The IHME source and country-year forecast rows remain in the pinned external checkout and ephemeral workflow files. IHME-derived public report content and artifacts are limited to aggregate comparisons under IHME's non-commercial use and attribution terms; the source file and country-year GBD forecast table are not redistributed. The same artifact may separately contain the other methods' own forecast outputs.
 
-The current long-run workflow on the independent-seed main revision is https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346534; the separate all-territory ABM scenario is https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346492. The former pre-change runs are retained in Actions history. Final 2100 quantiles and the four-/three-method aggregate comparisons are not yet available. The long-run workflow and aggregate report are reproducible from the pinned sources. See [the long-run scenario protocol](docs/long_run_scenario.md) and [the data-source/licensing notes](docs/data_sources.md).
+The earlier independent-seed long-run run [52615346534](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346534) failed before producing final posterior diagnostics. The current resumable main-branch run is [52698202272](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52698202272): preparation passed and the first Phase-II BayesTFR chunk is running. PR #30 adds the five-way method integration but is not merged while this expensive MCMC run remains active. Final 2100 quantiles and the five-/three-method aggregate comparisons are not yet available. The long-run workflow and aggregate report are reproducible from the pinned sources. See [the long-run scenario protocol](docs/long_run_scenario.md) and [the data-source/licensing notes](docs/data_sources.md).
 
 ## Evaluation limits
 

@@ -2,6 +2,7 @@ name: global-historical-backtest
 
 on:
   push:
+    branches: [main]
     paths:
       - '.github/workflows/global-historical-backtest.yml'
       - 'src/fertility_lab/**'
@@ -11,6 +12,7 @@ on:
       - 'scripts/prepare_wpp.py'
       - 'scripts/prepare_empirical_tfr.py'
       - 'scripts/import_neuraltfr.py'
+      - 'scripts/import_pooled_spline.py'
       - 'scripts/import_bayestfr.py'
       - 'scripts/run_abm_backtest.py'
       - 'scripts/combine_forecasts.py'
@@ -53,6 +55,7 @@ jobs:
           sparse-checkout: |
             data/empirical_tfr.csv
             results/neuraltfr/eval_predictions.parquet
+            results/baselines/spline/eval_predictions.parquet
             results/bayestfr/summary_1995.csv
             results/bayestfr/summary_2000.csv
             results/bayestfr/summary_2006.csv
@@ -82,6 +85,13 @@ jobs:
             --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
             --out forecasts/neuraltfr_global.csv
 
+      - name: Import recorded pooled spline quantile-regression forecasts
+        run: |
+          python scripts/import_pooled_spline.py \
+            --predictions external/NeuralTFR/results/baselines/spline/eval_predictions.parquet \
+            --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
+            --out forecasts/spline_global.csv
+
       - name: Import recorded BayesTFR historical re-estimations
         run: |
           python scripts/import_bayestfr.py \
@@ -108,6 +118,7 @@ jobs:
           python scripts/combine_forecasts.py \
             --abm forecasts/abm_global.csv \
             --neural forecasts/neuraltfr_global.csv \
+            --spline forecasts/spline_global.csv \
             --bayes forecasts/bayestfr_global.csv \
             --out forecasts/all_models_global.csv
           python scripts/evaluate.py \
@@ -128,10 +139,12 @@ jobs:
               data/processed/empirical_tfr.csv \
               external/NeuralTFR/data/empirical_tfr.csv \
               external/NeuralTFR/results/neuraltfr/eval_predictions.parquet \
+              external/NeuralTFR/results/baselines/spline/eval_predictions.parquet \
               external/NeuralTFR/results/bayestfr/summary_1995.csv \
               external/NeuralTFR/results/bayestfr/summary_2000.csv \
               external/NeuralTFR/results/bayestfr/summary_2006.csv \
               forecasts/abm_global.csv \
+              forecasts/spline_global.csv \
             --out reports/global-backtest/run_manifest.json
           python scripts/summarize_global.py \
             --observed data/processed/empirical_tfr.csv \

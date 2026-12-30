@@ -12,6 +12,7 @@ on:
       - "scripts/run_abm_scenarios.py"
       - "scripts/import_ihme_gbd.py"
       - "scripts/import_neuraltfr.py"
+      - "scripts/import_pooled_spline.py"
       - "scripts/combine_forecasts.py"
       - "scripts/summarize_longrun.py"
       - "scripts/bayestfr_chunk.py"
@@ -446,6 +447,7 @@ jobs:
             data/empirical_tfr.csv
             data/raw/gbd2021/GBD_1950_2100_TFR.CSV
             results/neuraltfr/forecast_predictions.parquet
+            results/baselines/spline/forecast_predictions.parquet
           sparse-checkout-cone-mode: false
       - uses: ./.github/actions/setup-bayestfr
       - name: Finalize BayesTFR diagnostics and posterior forecasts
@@ -466,6 +468,13 @@ jobs:
             --include-unbalanced \
             --wpp-panel processed/wpp2024_fertility_age.csv.gz \
             --out forecasts/longrun/neuraltfr_2023.csv
+      - name: Import pinned pooled spline QR direct forecast (2024–2038)
+        run: |
+          python scripts/import_pooled_spline.py \
+            --predictions external/NeuralTFR/results/baselines/spline/forecast_predictions.parquet \
+            --include-unbalanced \
+            --wpp-panel processed/wpp2024_fertility_age.csv.gz \
+            --out forecasts/longrun/spline_2023.csv
       - name: Import IHME GBD 2021 Reference forecast (origin 2021)
         run: |
           python scripts/import_ihme_gbd.py \
@@ -490,6 +499,7 @@ jobs:
           python scripts/combine_forecasts.py \
             --abm forecasts/longrun/abm_2023.csv \
             --neural forecasts/longrun/neuraltfr_2023.csv \
+            --spline forecasts/longrun/spline_2023.csv \
             --bayes forecasts/longrun/bayestfr_2023.csv \
             --ihme forecasts/longrun/ihme_gbd2021_2021.csv \
             --out forecasts/longrun/all_models_multi_origin.csv
@@ -504,9 +514,11 @@ jobs:
               processed/russia_hse_rfd_period.csv.xz \
               external/NeuralTFR/data/empirical_tfr.csv \
               external/NeuralTFR/results/neuraltfr/forecast_predictions.parquet \
+              external/NeuralTFR/results/baselines/spline/forecast_predictions.parquet \
               external/NeuralTFR/data/raw/gbd2021/GBD_1950_2100_TFR.CSV \
               forecasts/longrun/abm_2023.csv \
               forecasts/longrun/neuraltfr_2023.csv \
+              forecasts/longrun/spline_2023.csv \
               forecasts/longrun/bayestfr_2023.csv \
               forecasts/longrun/ihme_gbd2021_2021.csv \
               forecasts/longrun/all_models_multi_origin.csv \
@@ -536,6 +548,7 @@ jobs:
             processed/russia_hse_rfd_*.csv.xz
             forecasts/longrun/abm_2023.csv
             forecasts/longrun/neuraltfr_2023.csv
+            forecasts/longrun/spline_2023.csv
             forecasts/longrun/bayestfr_2023.csv
             reports/longrun/README.md
             reports/longrun/run_manifest.json

@@ -1,6 +1,9 @@
 import zipfile
+from pathlib import Path
 
 import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
 
 from scripts.prepare_neuraltfr_refresh import build_refresh_panel, read_hfc_tfr_archive
 
@@ -116,3 +119,14 @@ def test_national_2025_tfr_supplement_is_mapped_and_appended():
     assert recent.loc[410, "TFR"] == 0.80
     assert recent.loc[392, "source"] == "NATIONAL:MHLW:final"
     assert audit["national_tfr_rows_added_after_exact_deduplication"] == 2
+
+
+def test_refresh_workflow_runs_origin_2025_pooled_spline_on_refreshed_panel():
+    workflow = (ROOT / ".github" / "workflows" / "neuraltfr-refresh.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "scripts/run_pooled_spline_refresh.py" in workflow
+    assert "PYTHONPATH: external/NeuralTFR" in workflow
+    assert "--origin 2025" in workflow
+    assert "--spline-predictions external/NeuralTFR/results/baselines/spline_refresh_2025/forecast_predictions.parquet" in workflow
+    assert "models/pooled-spline-2025/forecast_2025.npz" in workflow

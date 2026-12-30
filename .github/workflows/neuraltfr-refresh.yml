@@ -9,6 +9,8 @@ on:
     paths:
       - "scripts/prepare_neuraltfr_refresh.py"
       - "scripts/summarize_neuraltfr_refresh.py"
+      - "scripts/run_pooled_spline_refresh.py"
+      - "scripts/import_pooled_spline.py"
       - "tests/test_neuraltfr_refresh.py"
       - ".github/workflows/neuraltfr-refresh.yml"
       - "data/sources/fertility_2026_partial.csv"
@@ -88,6 +90,24 @@ jobs:
             --seeds 1234 1235 1236 1237 1238 1239 1240 1241 1242 1243 \
             --jobs 10 \
             --out results/neuraltfr_refresh_2025
+      - name: Train pooled spline QR at origin 2025 on the same refreshed panel
+        env:
+          PYTHONPATH: external/NeuralTFR
+        run: |
+          python scripts/run_pooled_spline_refresh.py \
+            --upstream-root external/NeuralTFR \
+            --origin 2025 \
+            --jobs 1 \
+            --out external/NeuralTFR/results/baselines/spline_refresh_2025
+
+      - name: Import standardized origin-2025 spline forecasts
+        run: |
+          python scripts/import_pooled_spline.py \
+            --predictions external/NeuralTFR/results/baselines/spline_refresh_2025/forecast_predictions.parquet \
+            --include-unbalanced \
+            --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
+            --out reports/neuraltfr-refresh/pooled_spline_forecast_2025.csv
+
       - name: Verify ten checkpoints and write checkpoint checksums
         working-directory: external/NeuralTFR
         run: |
@@ -117,7 +137,8 @@ jobs:
             --new-predictions external/NeuralTFR/results/neuraltfr_refresh_2025/forecast_predictions.parquet \
             --old-predictions external/NeuralTFR/results/neuraltfr/forecast_predictions.parquet \
             --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
-            --outdir reports/neuraltfr-refresh
+            --outdir reports/neuraltfr-refresh \
+            --spline-predictions external/NeuralTFR/results/baselines/spline_refresh_2025/forecast_predictions.parquet
       - name: Commit trained checkpoints into the project repository
         run: |
           mkdir -p models/neuraltfr-2025
@@ -126,7 +147,10 @@ jobs:
           test "$(find models/neuraltfr-2025 -maxdepth 1 -name 'forecast_2025_s*.pt' | wc -l)" -eq 10
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add models/neuraltfr-2025
+          mkdir -p models/pooled-spline-2025
+          cp external/NeuralTFR/results/baselines/spline_refresh_2025/models/forecast_2025.npz models/pooled-spline-2025/forecast_2025.npz
+          cp external/NeuralTFR/results/baselines/spline_refresh_2025/manifest.json models/pooled-spline-2025/
+          git add models/neuraltfr-2025 models/pooled-spline-2025
           if git diff --cached --quiet; then
             echo "NeuralTFR checkpoints are already committed."
           else
@@ -141,6 +165,7 @@ jobs:
             data/sources/fertility_2026_partial.csv
             data/sources/fertility_national_2025_tfr.csv
             external/NeuralTFR/results/neuraltfr_refresh_2025/
+            external/NeuralTFR/results/baselines/spline_refresh_2025/
             reports/neuraltfr-refresh/
             reports/neuraltfr-refresh/source_audit.json
           if-no-files-found: error

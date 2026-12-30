@@ -73,6 +73,10 @@ Its README reports a recurrent GRU encoder-decoder trained on 12-year histories 
 
 The upstream source is Apache-2.0, but its underlying external data retain their providers' terms. The project therefore clones/pins upstream code and data rather than copying and relicensing them.
 
+## Pooled spline quantile regression
+
+The NeuralTFR paper also evaluates a pooled spline quantile-regression baseline. Its reference implementation is `baselines/regression.py` in the same pinned upstream repository; its recorded historical and 2023 forecast outputs are stored under `results/baselines/spline/`. The predictors are the current TFR level and the three most recent annual changes, with shared coefficients across countries, spline hinges at predictor deciles, non-crossing 2.5/10/50/90/97.5% quantiles, and a second-difference penalty across forecast years. For the historical backtest and the direct origin-2023 scenario, FertilityForecastLab imports the authors’ recorded Parquet forecasts rather than re-fitting the model; this published direct horizon ends in 2038. Separately, the NeuralTFR refresh workflow uses the same pinned author implementation to fit an origin-2025 spline model on exactly the refreshed panel used by NeuralTFR-2025. That forecast ends in 2040; its coefficient file, source/panel hashes and forecast summary are retained as model artifacts. Neither spline forecast is extrapolated to 2100. Article: Ciganda et al. (2026), https://arxiv.org/abs/2605.23858.
+
 ## BayesTFR
 
 CRAN package: https://cran.r-project.org/package=bayesTFR  
@@ -90,7 +94,7 @@ The main comparison uses the GBD Reference scenario only. Other GBD scenarios ar
 
 GBD and WPP territory labels are not fully identical. The adapter maps all 204 GBD country/territory forecast locations to WPP ISO3 areas by normalized location name and explicit location-name overrides (the six aliases in pinned upstream NeuralTFR plus five additional names for DPRK, Sri Lanka, Palestine, Sudan and Tanzania). It fails the import if fewer than 204 country/territory locations map; regional aggregates are excluded. Only successfully matched WPP areas enter the common cohort. This name reconciliation is an integration step, not a claim that IHME and WPP use identical boundary definitions.
 
-**Origin/vintage caveat:** the GBD forecast originates in 2021, while the project's ABM, BayesTFR and NeuralTFR direct scenario files originate in 2023. The four-method comparison for 2024–2038 is aligned by calendar year and common countries but is not a same-origin comparison. From 2039 onward NeuralTFR is outside its published direct horizon; only ABM, BayesTFR and GBD are compared.
+**Origin/vintage caveat:** the GBD forecast originates in 2021, while the project's ABM, BayesTFR, NeuralTFR and PooledSplineQR direct scenario files originate in 2023. The five-method comparison for 2024–2038 is aligned by calendar year and common countries but is not a same-origin comparison. From 2039 onward NeuralTFR and PooledSplineQR are outside their published direct horizons; only ABM, BayesTFR and GBD are compared.
 
 ### IHME terms and redistribution
 

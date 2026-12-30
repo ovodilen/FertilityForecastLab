@@ -28,6 +28,10 @@ def test_longrun_jobs_use_artifact_root_paths_after_download() -> None:
     assert "processed/wpp2024_fertility_age.csv.gz" in final_job
     assert "processed/empirical_tfr.csv" in final_job
     assert "processed/russia_hse_rfd_asfr.csv.xz" in final_job
+    assert "results/baselines/spline/forecast_predictions.parquet" in final_job
+    assert "python scripts/import_pooled_spline.py" in final_job
+    assert "--out forecasts/longrun/spline_2023.csv" in final_job
+    assert "--spline forecasts/longrun/spline_2023.csv" in final_job
     assert "raw/wpp2024/wpp_manifest_retrieval.json" in final_job
     assert "raw/russia_rfd/manifest.json" in final_job
     assert "data/processed/" not in final_job
@@ -43,6 +47,7 @@ def test_longrun_final_artifact_includes_restored_inputs_and_results() -> None:
     assert "raw/wpp2024/wpp_manifest_retrieval.json" in final_artifact
     assert "raw/russia_rfd/*.xlsx" in final_artifact
     assert "forecasts/longrun/bayestfr_2023.csv" in final_artifact
+    assert "forecasts/longrun/spline_2023.csv" in final_artifact
 
 
 def test_longrun_workflow_replaces_previous_run_on_same_ref() -> None:

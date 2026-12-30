@@ -2,11 +2,12 @@
 
 ## Purpose
 
-This scenario compares four published/modelled paths; it is deliberately **not** a same-origin validated forecast contest to 2100:
+This scenario compares five published/modelled paths through 2038; it is deliberately **not** a same-origin validated forecast contest to 2100:
 
 - BayesTFR is fitted with the official R package and produces posterior trajectories from origin 2023 through 2100.
 - The fertility-focused ABM reconstruction produces stochastic trajectories from origin 2023 through 2100 and uses WPP2024 Medium female mortality after 2023.
 - The published NeuralTFR model has a 15-year horizon. Its recorded 2023 forecast is imported directly and ends in 2038. No extrapolated NeuralTFR path is fabricated after 2038.
+- **PooledSplineQR** is the pooled spline quantile-regression baseline from the NeuralTFR paper. Its recorded direct forecast from origin 2023 is imported from the same pinned upstream revision and ends in 2038. It uses shared country-level coefficients, the current TFR level and recent annual changes, spline hinges at predictor deciles, and a second-difference penalty across forecast years. The 2023-origin scenario imports the authors’ recorded output without refitting it; the separate origin-2025 same-panel refit is documented in `docs/neuraltfr_data_refresh.md` and is not substituted into this scenario.
 - IHME GBD 2021 supplies its published Reference-scenario forecast from origin 2021 through 2100. It is not re-estimated by this project.
 
 ## Inputs and vintage
@@ -52,7 +53,11 @@ Intermediate chain artifacts are retained for seven days to support workflow rec
 
 The workflow uses the recorded 2023 direct forecast from the pinned upstream commit 376fb7611a368f9e79d739a36612981cc35e77d7, file results/neuraltfr/forecast_predictions.parquet. The original ten-seed ensemble is preserved by the upstream output. The importer takes the test rows, balanced country cohort and five reported quantiles. Its direct output is 2024–2038.
 
-An optional recursive NeuralTFR extension could be a separate sensitivity analysis, but must be labelled as recursive extrapolation outside the published/trained horizon and is not included in the model comparison.
+PooledSplineQR is imported only for its direct 2023–2038 forecast; it is not extrapolated beyond the 15-year horizon. Any recursive extension would be a separate sensitivity analysis and is not included in the model comparison.
+
+## Pooled spline quantile regression
+
+The imported output is the authors’ recorded spline baseline at the pinned NeuralTFR revision `376fb7611a368f9e79d739a36612981cc35e77d7`. The reference implementation uses `k=3` recent annual changes, nine knots per predictor at the 10th–90th deciles, five non-crossing quantiles, and a second-difference penalty `lambda=0.1` across forecast years. This project imports the stored Parquet predictions; it does not add a second implementation or retrain the upstream model. See https://arxiv.org/abs/2605.23858.
 
 ## IHME GBD 2021
 
@@ -62,7 +67,7 @@ The workflow reads `data/raw/gbd2021/GBD_1950_2100_TFR.CSV` from the external Ne
 - Reference scenario only; alternative GBD scenarios are not mixed into the baseline.
 - Central estimate: IHME `val`; 95% uncertainty interval: `lower`–`upper`.
 - The GBD adapter provides the 2.5% and 97.5% bounds only. It leaves 10% and 90% quantiles empty rather than inventing an 80% interval.
-- The four-way comparison in 2024–2038 is aligned by calendar year and common-country intersection, but it is not origin-vintage matched: GBD has a two-year-earlier information cutoff than the 2023-origin ABM, BayesTFR and NeuralTFR runs.
+- The five-way comparison in 2024–2038 is aligned by calendar year and common-country intersection, but it is not origin-vintage matched: GBD has a two-year-earlier information cutoff than the 2023-origin ABM, BayesTFR, NeuralTFR and PooledSplineQR runs.
 
 IHME use is governed by its non-commercial user agreement, not a permissive open-data licence. The raw source and country-year GBD forecast rows are not committed or uploaded as public workflow artifacts. IHME-derived public report outputs are aggregate cross-country summaries only. Artifacts may separately contain the other methods' own forecast files; no country-year GBD rows are published. Required attribution: **“Source: Institute for Health Metrics and Evaluation. Used with permission. All rights reserved.”** Do not redistribute IHME source data or imply IHME endorsement. See [data sources and licensing](data_sources.md).
 
@@ -88,14 +93,15 @@ The workflow creates:
 - forecasts/longrun/abm_2023.csv
 - forecasts/longrun/bayestfr_2023.csv
 - forecasts/longrun/neuraltfr_2023.csv (ends in 2038)
+- forecasts/longrun/spline_2023.csv (PooledSplineQR; ends in 2038)
 - forecasts/longrun/ihme_gbd2021_2021.csv (origin 2021; internal workflow file only)
 - forecasts/longrun/all_models_multi_origin.csv (combined internally; not published as a raw country-year GBD table)
 - aggregate, common-country milestone summaries and pairwise scenario differences at 2038, 2050, 2075 and 2100;
 - WPP and empirical input hashes;
 - BayesTFR phase diagnostics, version and R session details.
 
-The ABM produces trajectories for all 237 WPP areas. At 2038, compare all four methods on the exact common country cohort. At 2050, 2075 and 2100, compare ABM, BayesTFR and IHME GBD on their shared country cohort. The NeuralTFR column is intentionally absent after 2038; do not extend it silently. The seven WPP-ASFR fallback trajectories must be identified separately and must not be described as empirically calibrated. Public report files contain aggregate summaries rather than country-level IHME rows.
+The ABM produces trajectories for all 237 WPP areas. At 2038, compare all five methods on the exact common country cohort. At 2050, 2075 and 2100, compare ABM, BayesTFR and IHME GBD on their shared country cohort. The NeuralTFR and PooledSplineQR columns are intentionally absent after 2038; do not extend either silently. The seven WPP-ASFR fallback trajectories must be identified separately and must not be described as empirically calibrated. Public report files contain aggregate summaries rather than country-level IHME rows.
 
 ## Interpretation
 
-This is a scenario comparison with different forecast origins and uncertainty constructions, not a validated 77-year accuracy test. GBD starts from 2021 while ABM, BayesTFR and NeuralTFR start from 2023; all four are calendar-year comparable through 2038 but not information-set matched. After 2038 NeuralTFR is out of horizon. A long-run comparison should focus on scenario divergence, plausibility, sensitivity to assumptions and uncertainty width—not a winner label based on the 2100 median.
+This is a scenario comparison with different forecast origins and uncertainty constructions, not a validated 77-year accuracy test. GBD starts from 2021 while ABM, BayesTFR, NeuralTFR and PooledSplineQR start from 2023; all five are calendar-year comparable through 2038 but not information-set matched. After 2038 NeuralTFR and PooledSplineQR are out of horizon. A long-run comparison should focus on scenario divergence, plausibility, sensitivity to assumptions and uncertainty width—not a winner label based on the 2100 median.

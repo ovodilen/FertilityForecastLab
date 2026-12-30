@@ -70,3 +70,31 @@ def test_combine_forecasts_adds_ihme_only_when_explicitly_requested(tmp_path):
     gbd = result.loc[result["model"] == "IHME GBD 2021"].iloc[0]
     assert pd.isna(gbd["q10"])
     assert pd.isna(gbd["q90"])
+
+
+
+def test_combine_forecasts_adds_pooled_spline_when_explicitly_requested(tmp_path):
+    abm = tmp_path / "abm.csv"
+    neural = tmp_path / "neural.csv"
+    bayes = tmp_path / "bayes.csv"
+    spline = tmp_path / "spline.csv"
+    out = tmp_path / "four_models.csv"
+    write_forecast(abm, "ABM-reconstruction")
+    write_forecast(neural, "NeuralTFR")
+    write_forecast(bayes, "BayesTFR")
+    write_forecast(spline, "PooledSplineQR")
+
+    subprocess.run([
+        sys.executable, str(SCRIPT),
+        "--abm", str(abm),
+        "--neural", str(neural),
+        "--bayes", str(bayes),
+        "--spline", str(spline),
+        "--out", str(out),
+    ], check=True)
+
+    result = pd.read_csv(out)
+    assert set(result["model"]) == {
+        "ABM-reconstruction", "NeuralTFR", "BayesTFR", "PooledSplineQR"
+    }
+    assert len(result) == 4

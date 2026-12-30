@@ -32,7 +32,7 @@ def test_pooled_metrics_supports_common_global_cohort():
 
 def _global_forecasts():
     rows = []
-    for model in ("ABM-reconstruction", "NeuralTFR", "BayesTFR"):
+    for model in ("ABM-reconstruction", "NeuralTFR", "PooledSplineQR", "BayesTFR"):
         for origin in (1995, 2000, 2006):
             rows.append({
                 "model": model, "iso3": "RUS", "origin": origin,
@@ -42,7 +42,7 @@ def _global_forecasts():
     return pd.DataFrame(rows)
 
 
-def test_global_cohort_requires_all_three_models_and_all_origins():
+def test_global_cohort_requires_all_four_models_and_all_origins():
     module = load_module()
     forecasts = _global_forecasts()
     observed = pd.DataFrame({
@@ -51,9 +51,9 @@ def test_global_cohort_requires_all_three_models_and_all_origins():
 
     matched = module.matched_forecasts(observed, forecasts)
 
-    assert set(matched.model) == {"ABM-reconstruction", "NeuralTFR", "BayesTFR"}
+    assert set(matched.model) == {"ABM-reconstruction", "NeuralTFR", "PooledSplineQR", "BayesTFR"}
     assert set(matched.origin) == {1995, 2000, 2006}
-    assert len(matched) == 9
+    assert len(matched) == 12
 
 
 def test_global_cohort_rejects_missing_model_even_if_other_models_match():
