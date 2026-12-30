@@ -224,14 +224,31 @@ Official sources: https://www.fertilitydata.org/Data/ZippedDataFiles and https:/
 
 ### Import locally
 
-Place the archive ZIP files outside Git-tracked folders, then run:
+Download the public HFC archive set directly into the ignored local folder:
+
+~~~bash
+python scripts/download_fertility_sources.py --all-hfc
+~~~
+
+This retrieves the nine official ZIPs: standardized and original-age-scale ASFR (all orders, by order, and male where available) plus TFR/MAB (all orders, by order, and male). The script writes a local SHA-256 retrieval manifest. No HFC data are committed or uploaded.
+
+For HFD, register at the HFD site, accept its current user agreement, and download the constructed output ZIPs for the data types required by the model. The importer accepts multiple HFD ZIPs in a single run.
+
+Then import all downloaded HFC ZIPs and any HFD output ZIPs:
 
 ~~~bash
 python scripts/import_fertility_sources.py \
-  --hfd-zip /path/to/HFD_output.zip \
-  --hfc-zip /path/to/HFC_ASFRstand_TOT.zip \
-  --hfc-zip /path/to/HFC_ASFRstand_BO.zip \
-  --hfc-zip /path/to/HFC_TFRMAB_TOT.zip
+  --hfd-zip /path/to/HFD_asfr_output.zip \
+  --hfd-zip /path/to/HFD_tfr_output.zip \
+  --hfc-zip data/local/hfc/HFC_ASFRstand_TOT.zip \
+  --hfc-zip data/local/hfc/HFC_ASFRstand_BO.zip \
+  --hfc-zip data/local/hfc/m_HFC_ASFRstand_TOT.zip \
+  --hfc-zip data/local/hfc/HFC_ASFR_TOT.zip \
+  --hfc-zip data/local/hfc/HFC_ASFR_BO.zip \
+  --hfc-zip data/local/hfc/m_HFC_ASFR_TOT.zip \
+  --hfc-zip data/local/hfc/HFC_TFRMAB_TOT.zip \
+  --hfc-zip data/local/hfc/HFC_TFRMAB_BO.zip \
+  --hfc-zip data/local/hfc/m_HFC_TFRMAB_TOT.zip
 ~~~
 
 The output is data/local/fertility_sources.duckdb, with fertility_observations, source_manifest and source_catalog tables. A sidecar manifest records archive hashes, file hashes, source, retrieval date and row counts. The manifest includes public_release_allowed=false; neither the HFD/HFC archives nor the local overlay are published by GitHub Actions.
