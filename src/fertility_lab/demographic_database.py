@@ -700,7 +700,6 @@ def build_database(raw_dir: Path, db_path: Path, empirical_tfr_path: Path,
         ["iso3", "year", "indicator_code", "age", "sex"], na_position="last"
     ).reset_index(drop=True)
 
-    age_pyramid, cohort_population = population_age_tables(population)
     indicator_catalog = pd.concat([
         wpp_catalog,
         pd.DataFrame([{
@@ -717,13 +716,6 @@ def build_database(raw_dir: Path, db_path: Path, empirical_tfr_path: Path,
             "category": "fertility",
             "source_id": "fertility_lab_empirical_panel",
             "default_feature_role": "target",
-        }, {
-            "indicator_code": "asfr_wpp2024_per_woman_year",
-            "indicator_name": "Age-specific fertility rate (WPP2024)",
-            "unit": "births_per_woman_year",
-            "category": "fertility",
-            "source_id": "un_wpp2024",
-            "default_feature_role": "target_component",
         }, {
             "indicator_code": "age_specific_death_rate_per_1000_person_years",
             "indicator_name": "Age-specific mortality rate derived from deaths/exposure",
