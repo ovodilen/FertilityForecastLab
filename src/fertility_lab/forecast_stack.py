@@ -435,3 +435,149 @@ def historical_country_bootstrap(
                 "bootstrap_probability_stack_lower_rmse": float(np.mean(rmse_samples < 0)),
             })
     return pd.DataFrame(rows)
+
+
+
+def historical_country_holdout_validation(
+    historical_forecasts: pd.DataFrame,
+    observed: pd.DataFrame,
+    origins: Iterable[int] = (2000, 2006),
+    *,
+    holdout_fraction: float = 0.20,
+    seed: int = 1234,
+    bootstrap_replicates: int = 5000,
+) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+    """Validate global stack weights on countries excluded from weight fitting."""
+    if not 0.0 < holdout_fraction < 1.0:
+        raise ValueError("holdout_fraction must be between zero and one")
+    if bootstrap_replicates < 100:
+        raise ValueError("at least 100 bootstrap replicates are required")
+    origins = tuple(int(origin) for origin in origins)
+
+    wide = historical_forecast_wide(historical_forecasts, observed)
+    countries = np.asarray(sorted(wide.iso3.unique()))
+    if len(countries) < 3:
+        raise ValueError("country holdout validation requires at least three countries")
+    rng = np.random.default_rng(seed)
+    holdout_count = max(1, int(round(len(countries) * holdout_fraction)))
+    holdout_countries = sorted(rng.permutation(countries)[:holdout_count].tolist())
+    training_countries = sorted(set(countries) - set(holdout_countries))
+    training = wide.loc[wide.iso3.isin(training_countries)].copy()
+
+    source = _canonical_model_names(historical_forecasts)
+    source["origin"] = pd.to_numeric(source.origin, errors="raise").astype(int)
+    truth = observed.copy()
+    if "is_observed" in truth:
+        truth = truth.loc[
+            truth.is_observed.astype(str).str.lower().isin({"true", "1"})
+        ]
+    truth["year"] = pd.to_numeric(truth.year, errors="raise").astype(int)
+    truth["tfr"] = pd.to_numeric(truth.tfr, errors="coerce")
+    truth = truth.dropna(subset=["tfr"]).groupby(
+        ["iso3", "year"], as_index=False
+    ).tfr.median()
+    truth = truth.loc[truth.iso3.isin(holdout_countries)]
+
+    score_rows: list[dict] = []
+    comparison_rows: list[dict] = []
+    for origin in origins:
+        weight_manifest = fit_horizon_weights(training, origin)
+        current = source.loc[
+            source.model.isin(BASE_MODELS)
+            & source.origin.eq(origin)
+            & source.iso3.isin(holdout_countries)
+        ].copy()
+        current = current.rename(columns={"median": "central"})
+        stack, _ = blend_forecasts(current, weight_manifest)
+        base = current[["model", "iso3", "year", "central"]].copy()
+        combined = pd.concat(
+            [base, stack[["model", "iso3", "year", "central"]]],
+            ignore_index=True,
+        )
+        model_keys = [
+            set(map(tuple, block[["iso3", "year"]].to_numpy()))
+            for _, block in combined.groupby("model")
+        ]
+        common = set.intersection(*model_keys)
+        if not common:
+            raise ValueError(f"no common country-held-out cohort at origin={origin}")
+        cohort = pd.DataFrame(sorted(common), columns=["iso3", "year"])
+        scored = combined.merge(cohort, on=["iso3", "year"], validate="many_to_one")
+        scored = scored.merge(
+            truth.loc[truth.year.gt(origin)],
+            on=["iso3", "year"],
+            how="inner",
+            validate="many_to_one",
+        )
+        if scored.empty:
+            raise ValueError(f"no observed country-held-out outcomes at origin={origin}")
+        scored["error"] = scored.central - scored.tfr
+        scored["abs_error"] = scored.error.abs()
+        scored["squared_error"] = scored.error.pow(2)
+        country = scored.groupby(["model", "iso3"]).agg(
+            country_mae=("abs_error", "mean"),
+            country_rmse=(
+                "squared_error", lambda values: float(np.sqrt(values.mean()))
+            ),
+        ).reset_index()
+        for model, block in scored.groupby("model"):
+            country_block = country.loc[country.model.eq(model)]
+            score_rows.append({
+                "origin": origin,
+                "model": model,
+                "n_cells": int(len(block)),
+                "n_countries": int(block.iso3.nunique()),
+                "MAE": float(block.abs_error.mean()),
+                "RMSE": float(np.sqrt(block.squared_error.mean())),
+                "bias": float(block.error.mean()),
+                "country_macro_MAE": float(country_block.country_mae.mean()),
+                "country_macro_RMSE": float(country_block.country_rmse.mean()),
+            })
+
+        mae_wide = country.pivot(index="iso3", columns="model", values="country_mae")
+        rmse_wide = country.pivot(index="iso3", columns="model", values="country_rmse")
+        required_models = [STACK_MODEL, *BASE_MODELS]
+        paired_countries = mae_wide.dropna(subset=required_models).index
+        mae_wide = mae_wide.loc[paired_countries]
+        rmse_wide = rmse_wide.loc[paired_countries]
+        if len(paired_countries) < 2:
+            raise ValueError(f"fewer than two paired held-out countries at origin={origin}")
+        boot_rng = np.random.default_rng(seed + origin)
+        for model in BASE_MODELS:
+            mae_delta = (mae_wide[STACK_MODEL] - mae_wide[model]).to_numpy(float)
+            rmse_delta = (rmse_wide[STACK_MODEL] - rmse_wide[model]).to_numpy(float)
+            mae_samples = mae_delta[
+                boot_rng.integers(
+                    0, len(mae_delta), size=(bootstrap_replicates, len(mae_delta))
+                )
+            ].mean(axis=1)
+            rmse_samples = rmse_delta[
+                boot_rng.integers(
+                    0, len(rmse_delta), size=(bootstrap_replicates, len(rmse_delta))
+                )
+            ].mean(axis=1)
+            comparison_rows.append({
+                "origin": origin,
+                "baseline_model": model,
+                "n_countries": int(len(mae_delta)),
+                "stack_minus_baseline_country_macro_mae": float(mae_delta.mean()),
+                "mae_ci95_low": float(np.quantile(mae_samples, 0.025)),
+                "mae_ci95_high": float(np.quantile(mae_samples, 0.975)),
+                "bootstrap_probability_stack_lower_mae": float(np.mean(mae_samples < 0)),
+                "stack_minus_baseline_country_macro_rmse": float(rmse_delta.mean()),
+                "rmse_ci95_low": float(np.quantile(rmse_samples, 0.025)),
+                "rmse_ci95_high": float(np.quantile(rmse_samples, 0.975)),
+                "bootstrap_probability_stack_lower_rmse": float(np.mean(rmse_samples < 0)),
+            })
+
+    split_manifest = {
+        "holdout_fraction_requested": float(holdout_fraction),
+        "holdout_seed": int(seed),
+        "training_countries": training_countries,
+        "holdout_countries": holdout_countries,
+        "training_country_count": int(len(training_countries)),
+        "holdout_country_count": int(len(holdout_countries)),
+        "bootstrap_replicates": int(bootstrap_replicates),
+        "origins": list(origins),
+    }
+    return pd.DataFrame(score_rows), pd.DataFrame(comparison_rows), split_manifest
