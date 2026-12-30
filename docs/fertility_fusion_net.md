@@ -41,13 +41,15 @@ A GRU encodes each cohort trajectory through time. An attention layer then pools
 
 ### Fusion and forecast decoder
 
-The four 64-dimensional representations are concatenated and fused through an MLP. A learned embedding for each lead year (1–15) is added before decoding. The decoder emits five ordered quantiles:
+The four 64-dimensional representations are concatenated and fused through an MLP. A learned embedding for each lead year (1–15) is added before decoding. The decoder emits five ordered quantiles for the *change* in TFR:
 
-\(q_{0.025}, q_{0.10}, q_{0.50}, q_{0.90}, q_{0.975}\).
+`delta_TFR(h) = TFR(origin + h) - latest_observed_TFR_at_origin`.
 
-The median is constrained positive by softplus. Lower quantiles are positive sigmoid fractions of the median, and upper quantiles are formed by adding positive softplus increments. This enforces nonnegative, non-crossing TFR quantiles by construction. The loss is the masked, country-balanced sum of quantile pinball losses.
+The latest empirical TFR is the last value available at the feature cutoff. The trainer adds that persistence level to each residual quantile and clips the reconstructed TFR at zero. Thus a zero residual is exactly the last-observed-TFR baseline, not an arbitrary level prediction. The quantile head uses an unconstrained median residual and positive softplus increments below/above it to enforce non-crossing residual quantiles; adding the common persistence level and clipping preserves their order and guarantees nonnegative TFR forecasts. If no empirical TFR is available at the cutoff, the baseline defaults to zero and the model predicts the level for that example; missingness remains present in the context branch.
 
-The initial version predicts total fertility rate directly. It does not yet predict ASFR curves as a coupled decoder or impose the identity \(\mathrm{TFR}=\sum_a\mathrm{ASFR}_a\) on the final forecast. Those should be evaluated as a second model version after the direct-TFR baseline is trained and scored.
+The loss is the masked, country-balanced sum of quantile pinball losses in residual space. Early stopping selects the best validation residual pinball loss. Test metrics are calculated after reconstructing absolute TFR forecasts and are compared with the persistence baseline on exactly the same rows.
+
+This first version forecasts period TFR changes directly. It does not yet predict ASFR curves as a coupled decoder or impose the identity `TFR = sum(ASFR by age)` on the final forecast.
 
 ## Training protocol
 
@@ -81,7 +83,7 @@ The evaluation also scores a last-observed-TFR persistence baseline. This measur
 - 80% and 95% interval coverage and interval score;
 - pinball loss at all five quantiles.
 
-The cohort branch is useful only if it improves held-out performance against the static-only model and persistence baseline. Its additional complexity is not justified by architecture alone.
+The cohort branch is useful only if it improves held-out performance against the static-only model. The residual formulation provides persistence as an explicit zero-change reference, so the full model must also improve on that baseline on comparable rows. Its additional complexity is not justified by architecture alone.
 
 ## Reproduce training
 
@@ -131,5 +133,5 @@ The weights are intended to be committed to models/fertility-fusion-net/ after t
 - WPP age-specific ASFR and empirical TFR targets are separate sources and are not guaranteed to be identical; they are aligned by country/origin/cutoff and the source is preserved.
 - The cohort stream describes population size and fertility/mortality schedules for each birth cohort but has no individual parity/progression state.
 - The first model predicts period TFR, not completed cohort fertility and not separate tempo/quantum components.
-- Predictive intervals are quantile-model outputs; calibration must be judged on the held-out time and country tests.
+- Predictive intervals are quantiles of TFR changes reconstructed around persistence; calibration must be judged on the held-out time and country tests.
 - No training result should be treated as an improvement until it beats the persistence baseline and is compared with the matched static-only ablation.
