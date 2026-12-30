@@ -28,7 +28,7 @@ def test_hfd_output_zip_preserves_age_cohort_and_birth_order_and_ignores_input(t
         "Downloaded from Human Fertility Database\n"
         "Country Year Age AgeInt Cohort CohInt BirthOrder OrderInt Lexis ASFR RefCode Note1\n"
         "AUT 2000 25 1 1975 1 1 1 TR 0.12000 12 0\n"
-        "AUT 2001 26 1 1975 1 1 TR 1 0.13000 12 0\n"
+        "AUT 2001 26 1 1975 1 1 1 TR 0.13000 12 0\n"
     )
     input_data = (
         "HFD input data file\n"
