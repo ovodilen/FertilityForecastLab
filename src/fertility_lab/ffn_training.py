@@ -10,7 +10,6 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import torch
-from torch.utils.data import DataLoader, TensorDataset
 
 from .fertility_fusion_net import (
     ASFR_AGE_FEATURES,
@@ -369,7 +368,7 @@ def _score_rows(
     model_name: str,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     rows = []
-    n_origins, horizons = target_values.shape
+    n_origins = target_values.shape[0]
     for origin_index in range(n_origins):
         if not target_mask[origin_index].any():
             continue
@@ -485,8 +484,7 @@ def train_fertility_fusion_net(
     lookback_years = int(panel_manifest["cohort_lookback_years"])
     panel = pd.read_parquet(panel_path)
     origins, targets, target_years = _build_origins(panel, feature_names)
-    target_mask_all = np.isfinite(targets)
-    split_masks, heldout, heldout_countries = _make_splits(
+    split_masks, _, heldout_countries = _make_splits(
         origins, target_years, targets,
         train_target_end_year=train_target_end_year,
         validation_target_end_year=validation_target_end_year,
