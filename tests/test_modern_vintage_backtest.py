@@ -68,7 +68,7 @@ def test_score_window_uses_one_common_country_year_cohort():
                 "q975": central + 0.5,
             })
     records.append({
-        "model": "ABM", "iso3": "CCC", "origin": 2021, "year": 2022,
+        "model": "ABM", "iso3": "CCC", "origin": 2023, "year": 2024,
         "q025": 1.7, "q10": 1.9, "central": 2.2, "q90": 2.4, "q975": 2.7,
     })
     predictions = pd.DataFrame(records)
@@ -77,7 +77,7 @@ def test_score_window_uses_one_common_country_year_cohort():
     })
     weights = pd.DataFrame({"iso3": ["AAA", "BBB"], "exposure_weight": [10.0, 20.0]})
     scores, countries, summary, coverage = modern.score_window(
-        predictions, observed, weights, [2022], "year_2022"
+        predictions, observed, weights, [2024], "year_2024"
     )
     assert set(scores.model) == set(modern.MODELS)
     assert scores.n_cells.nunique() == 1 and scores.n_cells.iloc[0] == 2
@@ -90,8 +90,14 @@ def test_score_window_uses_one_common_country_year_cohort():
     assert bool(excluded.has_abm_forecast)
     assert not bool(excluded.has_neuraltfr_forecast)
     assert not bool(excluded.has_bayestfr_forecast)
+    assert "has_ihme_gbd_forecast" not in coverage.columns
     assert excluded.missing_models == "NeuralTFR;PooledSplineQR;BayesTFR"
+    assert "IHME GBD 2021" not in excluded.missing_models
     assert not bool(excluded.in_common_cohort)
+    ihme = scores.loc[scores.model.eq("IHME GBD 2021")].iloc[0]
+    assert pd.isna(ihme.coverage80_pct)
+    assert pd.isna(ihme.winkler80)
+    assert ihme.coverage95_pct == 100.0
 
 
 def test_import_wpp2024_accepts_annual_origin_2023_forecasts(tmp_path):
