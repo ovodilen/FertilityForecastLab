@@ -78,31 +78,31 @@ jobs:
         run: |
           python scripts/prepare_wpp.py \
             --input data/raw/wpp2024 \
-            --out processed/wpp2024_fertility_age.csv.gz
+            --out data/processed/wpp2024_fertility_age.csv.gz
       - name: Build empirical observed TFR panel
         run: |
           python scripts/prepare_empirical_tfr.py \
             --input external/NeuralTFR/data/empirical_tfr.csv \
-            --wpp processed/wpp2024_fertility_age.csv.gz \
+            --wpp data/processed/wpp2024_fertility_age.csv.gz \
             --raw-out data/processed/empirical_tfr_raw.csv \
-            --out processed/empirical_tfr.csv
+            --out data/processed/empirical_tfr.csv
       - name: Build BayesTFR annual input through 2023
         run: |
           python scripts/build_bayestfr_input.py \
-            --panel processed/empirical_tfr.csv \
+            --panel data/processed/empirical_tfr.csv \
             --origin 2023 \
             --start-year 1950 \
-            --out processed/bayestfr_empirical_2023.txt
+            --out data/processed/bayestfr_empirical_2023.txt
       - name: Save prepared inputs for resumable MCMC jobs
         uses: actions/upload-artifact@v4
         with:
           name: longrun-inputs
           path: |
             data/processed/**
-            raw/wpp2024/wpp_manifest_retrieval.json
-            raw/russia_rfd/*.xlsx
-            raw/russia_rfd/manifest.json
-            raw/russia_rfd/ATTRIBUTION.txt
+            data/raw/wpp2024/wpp_manifest_retrieval.json
+            data/raw/russia_rfd/*.xlsx
+            data/raw/russia_rfd/manifest.json
+            data/raw/russia_rfd/ATTRIBUTION.txt
           if-no-files-found: error
           compression-level: 6
           retention-days: 7
