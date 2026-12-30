@@ -1,13 +1,14 @@
 # Fertility Forecast Lab
 
-**Reproducible comparison of agent-based fertility microsimulation, NeuralTFR, BayesTFR and IHME GBD 2021.**
+**Reproducible comparison of agent-based fertility microsimulation, pooled spline quantile regression, NeuralTFR, BayesTFR and IHME GBD 2021.**
 
-This repository implements and compares four approaches:
+This repository implements and compares five approaches:
 
 1. **Agent-based model (ABM):** fertility-focused reconstruction of the high-level design in Makarov et al. (2023). It is not the authors' original simulator; the paper does not publish the exact birth-decision equations, fitted parameters, micro-population or original source code.
 2. **NeuralTFR:** published GRU encoder-decoder model and recorded forecasts, used as an external pinned reference: https://github.com/FaMori/NeuralTFR
-3. **BayesTFR:** Bayesian hierarchical fertility forecasting model implemented by the R package used in the UN projection framework: https://cran.r-project.org/package=bayesTFR
-4. **IHME GBD 2021:** the Global Burden of Disease fertility model's published Reference-scenario forecast, used as an external pinned reference from the NeuralTFR source checkout. It is not re-estimated by this project: https://doi.org/10.1016/S0140-6736(24)00550-6
+3. **PooledSplineQR:** the authors' pooled spline quantile-regression baseline, using shared coefficients across countries. Historical and 2023-origin forecasts are imported from the pinned NeuralTFR repository; its direct horizon ends in 2038. It is not refitted by FertilityForecastLab: https://arxiv.org/abs/2605.23858
+4. **BayesTFR:** Bayesian hierarchical fertility forecasting model implemented by the R package used in the UN projection framework: https://cran.r-project.org/package=bayesTFR
+5. **IHME GBD 2021:** the Global Burden of Disease fertility model's published Reference-scenario forecast, used as an external pinned reference from the NeuralTFR source checkout. It is not re-estimated by this project: https://doi.org/10.1016/S0140-6736(24)00550-6
 
 ## Get started
 
@@ -108,11 +109,11 @@ This is an origin-cut pseudo-real-time backtest, not a fully vintage-matched eva
 
 ## Long-run scenario: forecast years 2022–2100 (origins 2021 and 2023)
 
-The long-run workflow compares four published/modelled paths: ABM and BayesTFR from origin 2023, the published NeuralTFR direct forecast through 2038 (origin 2023), and the IHME GBD 2021 Reference forecast from origin 2021 through 2100. Because GBD has a different information cutoff, the four-way comparison is calendar-year aligned for 2024–2038 but is not a same-origin backtest. From 2039 onward, only ABM, BayesTFR and GBD have direct forecasts; NeuralTFR is not silently extrapolated.
+The long-run workflow compares four published/modelled paths: ABM and BayesTFR from origin 2023, the published NeuralTFR direct forecast through 2038 (origin 2023), and the IHME GBD 2021 Reference forecast from origin 2021 through 2100. Because GBD has a different information cutoff, the five-way comparison is calendar-year aligned for 2024–2038 but is not a same-origin backtest. From 2039 onward, only ABM, BayesTFR and GBD have direct forecasts; NeuralTFR and PooledSplineQR are not silently extrapolated.
 
 The IHME source and country-year forecast rows remain in the pinned external checkout and ephemeral workflow files. IHME-derived public report content and artifacts are limited to aggregate comparisons under IHME's non-commercial use and attribution terms; the source file and country-year GBD forecast table are not redistributed. The same artifact may separately contain the other methods' own forecast outputs.
 
-The current long-run workflow on the independent-seed main revision is https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346534; the separate all-territory ABM scenario is https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346492. The former pre-change runs are retained in Actions history. Final 2100 quantiles and the four-/three-method aggregate comparisons are not yet available. The long-run workflow and aggregate report are reproducible from the pinned sources. See [the long-run scenario protocol](docs/long_run_scenario.md) and [the data-source/licensing notes](docs/data_sources.md).
+The current long-run workflow on the independent-seed main revision is https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346534; the separate all-territory ABM scenario is https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346492. The former pre-change runs are retained in Actions history. Final 2100 quantiles and the five-/three-method aggregate comparisons are not yet available. The long-run workflow and aggregate report are reproducible from the pinned sources. See [the long-run scenario protocol](docs/long_run_scenario.md) and [the data-source/licensing notes](docs/data_sources.md).
 
 ## Evaluation limits
 
