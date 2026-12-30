@@ -471,8 +471,8 @@ def train_fertility_fusion_net(
         raise ValueError("learning_rate must be positive and weight_decay non-negative")
     if not (
         train_target_end_year < validation_target_end_year
-        and validation_origin_start_year > train_target_end_year
-        and test_origin_start_year > validation_origin_end_year(validation_target_end_year)
+        and validation_origin_start_year >= train_target_end_year
+        and test_origin_start_year >= validation_target_end_year
     ):
         raise ValueError("training, validation and test time boundaries are not ordered")
 
