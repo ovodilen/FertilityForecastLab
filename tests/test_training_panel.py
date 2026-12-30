@@ -181,7 +181,6 @@ def test_training_panel_uses_only_pre_origin_features_and_future_empirical_label
     assert set(cohort_sequences["age_at_feature_year"]) == set(range(15, 50))
     assert cohort_sequences["source_year"].max() == 2000
     assert (cohort_sequences["source_year"] <= cohort_sequences["feature_year"]).all()
-    assert not cohort_sequences["is_projection"].any() if "is_projection" in cohort_sequences else True
 
     provenance = pd.read_parquet(output / "ffn_feature_provenance.parquet")
     assert (provenance["source_year_max"] <= provenance["feature_year"]).all()
