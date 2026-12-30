@@ -230,7 +230,7 @@ Download the public HFC archive set directly into the ignored local folder:
 python scripts/download_fertility_sources.py --all-hfc
 ~~~
 
-This requests the nine official ZIPs: standardized and original-age-scale ASFR (all orders, by order, and male where available) plus TFR/MAB (all orders, by order, and male). The downloader retries transient network errors, reuses valid cached files, and writes successes and failures with SHA-256 values to a local retrieval manifest. If one file is temporarily unavailable, the other archives are retained and can be imported; rerun the same command later to retry the missing file. Use --refresh to replace valid cached ZIPs, or --require-all to fail unless every selected archive downloads. No HFC data are committed or uploaded.
+This requests the nine official ZIPs: standardized and original-age-scale ASFR (all orders, by order, and male where available) plus TFR/MAB (all orders, by order, and male). The downloader defaults to sequential requests to avoid source rate limits, retries transient network errors, reuses valid cached files, supports bounded concurrency when explicitly requested, and writes successes and failures with SHA-256 values to a local retrieval manifest. If one file is temporarily unavailable, the other archives are retained and can be imported; rerun the same command later to retry the missing file. Use --refresh to replace valid cached ZIPs, or --require-all to fail unless every selected archive downloads. No HFC data are committed or uploaded.
 
 For HFD, register at the HFD site, accept its current user agreement, and download the constructed output ZIPs for the data types required by the model. The importer accepts multiple HFD ZIPs in a single run.
 
