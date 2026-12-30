@@ -67,7 +67,11 @@ jobs:
           manifest = json.loads(
               Path("data/database/fertility_demography.manifest.json").read_text()
           )
-          digest = hashlib.sha256(database.read_bytes()).hexdigest()
+          sha = hashlib.sha256()
+          with database.open("rb") as stream:
+              for block in iter(lambda: stream.read(1024 * 1024), b""):
+                  sha.update(block)
+          digest = sha.hexdigest()
           expected = manifest["database_sha256"]
           if digest != expected:
               raise SystemExit(f"Database SHA-256 mismatch: {digest} != {expected}")
