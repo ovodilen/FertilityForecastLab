@@ -1,25 +1,70 @@
-# WPP2024 latest-release benchmark: ABM vs NeuralTFR vs BayesTFR
+# Modern-vintage WPP2024 benchmark: five fertility forecasting methods
 
-**Status:** archived pre-independent-seed baseline; a rerun with the current seed scheme is in progress.  
-**Workflow run:** [52599369534](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369534)  
-**Artifact:** [fertilityforecastlab-wpp2024-latest-backtest](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369534/artifacts/18182765267)
+**Current design:** a five-model evaluation of observed TFR for 2024–2025 is wired into
+[workflow `wpp2024-latest-backtest`](../.github/workflows/wpp2024-latest-backtest.yml).
+The run is started by the merge of the five-model integration; numerical results are
+pending the new workflow artifact. The tables later in this document are retained as
+an **archived three-model baseline** and must not be interpreted as the new result.
 
-**Benchmark code revision:** `b2aa50637ac84f5b66f063a51d1b5b0a1a239c63`.  
-**Current rerun:** [workflow 52615346311](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346311) on main commit `fb936c1da62bc18fefa5e77917b2a91f0d677340`, using independent deterministic country-origin-replicate streams. The results below are retained for the prior seed allocation.
+## New five-model comparison design
 
-## Scope and reproducibility
+The new comparison includes:
 
-This is a modern-vintage forecast evaluation with origin year 2023 and observed target years 2024–2025. It compares three directly aligned forecasts:
+- **ABM v0.2**, origin 2023; 100 stochastic replicates and 32 representatives per age.
+- **NeuralTFR**, published origin-2023 forecasts, with ten-seed aggregation.
+- **PooledSplineQR**, published direct origin-2023 forecasts from the pinned NeuralTFR paper repository.
+- **BayesTFR / WPP2024**, published WPP2024 forecasts from origin 2023; the central estimate is the mean trajectory.
+- **IHME GBD 2021 Reference**, published from origin 2021; its source `val` is the central estimate, with 95% uncertainty bounds only.
 
-- **ABM v0.2:** 100 stochastic simulation replicates, 32 representative agents per single age; the median across simulation replicates is the central forecast.
-- **NeuralTFR:** published origin-2023 forecasts from the pinned upstream run; quantiles are aggregated by the elementwise median across 10 seeds.
-- **BayesTFR / WPP2024:** published WPP2024 forecast quantiles; the point forecast is the mean trajectory.
+The primary evaluation window is calendar year 2024. The extended window includes 2024–2025,
+with 2025 treated as a sparse secondary diagnostic. The current empirical panel contains
+very few 2025 observations; the primary conclusion must not be driven by that year.
 
-Sources are pinned to `PPgp/wpp2024@2da7768ae64fc74105d3f9e98f9a74d37b62f99a` and `FaMori/NeuralTFR@376fb7611a368f9e79d739a36612981cc35e77d7`. The WPP file hashes are stored in the workflow artifact's `manifest.json`.
+The common cohort is the exact intersection of country-year cells with an observed TFR and
+forecasts from **all five methods**. Each model is scored on the same cells. The report
+includes MAE, RMSE, sMAPE, forecast bias, pinball loss at available quantiles, 80% and 95%
+coverage where defined, Winkler interval scores where defined, exposure-weighted MAE,
+country-cluster bootstrap intervals, Wilcoxon tests and Holm correction. Coverage audit
+rows explain missing forecasts for ABM, NeuralTFR, PooledSplineQR and BayesTFR.
 
-Observed TFR comes from the project's processed empirical panel. Values after origin 2023 are filtered to observed records only; projection-flagged rows are excluded by the source preparation pipeline.
+### Information-vintage and uncertainty caveats
 
-## Primary results: 2024
+This is calendar-year aligned but **not a same-origin comparison**: ABM, NeuralTFR,
+PooledSplineQR and BayesTFR use origin 2023, while IHME GBD 2021 uses origin 2021.
+Historical inputs are current/revised source series clipped at the stated origin; this is
+not an exact historical-vintage reconstruction.
+
+The central values also have different statistical meanings: ABM's simulation median,
+NeuralTFR's median across trained seeds, PooledSplineQR's 50th quantile, WPP2024
+BayesTFR's mean trajectory, and IHME's source `val`. The IHME value must not be
+relabeled as a posterior median.
+
+IHME publishes 95% bounds only. Its 80% coverage, 80% interval score and 10%/90%
+pinball losses are intentionally reported as not available; they are not derived from
+the 95% interval. IHME country-year forecast rows and country-level IHME scores are kept
+inside the ephemeral workflow memory and are **not uploaded**. The public artifact contains
+only aggregate IHME model metrics, paired aggregate comparisons and model-availability
+counts. Required attribution is:
+**“Source: Institute for Health Metrics and Evaluation. Used with permission. All rights reserved.”**
+
+## Archived prior three-model result (not the five-model benchmark)
+
+**Archive:** prior seed-allocation baseline and three-model common cohort only.
+The old run [52599369534](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369534)
+and the later independent-seed three-model rerun [52615346311](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346311)
+predate the five-model modern-vintage integration. Their numerical values are historical
+reference points, not scores for PooledSplineQR or IHME GBD.
+
+The archived comparison was ABM v0.2, NeuralTFR and WPP2024 BayesTFR at origin 2023,
+using observed target years 2024–2025. Its source pins were
+`PPgp/wpp2024@2da7768ae64fc74105d3f9e98f9a74d37b62f99a` and
+`FaMori/NeuralTFR@376fb7611a368f9e79d739a36612981cc35e77d7`.
+
+Observed TFR comes from the processed empirical panel. Values after origin 2023 are filtered
+to observed records only; projection-flagged rows are excluded by the source preparation
+pipeline.
+
+## Archived three-model primary results: 2024 (not a five-model result)
 
 All three models are evaluated on the same 69 country-year cells.
 
@@ -55,7 +100,7 @@ Nominal 80% and 95% coverages are 80% and 95%. In the primary cohort:
 
 The 80% Winkler scores are 0.6995 (ABM), 0.6048 (NeuralTFR) and 0.8682 (BayesTFR); lower is better. These interval results should not be read as a clean ranking of uncertainty quality because the intervals have different constructions. ABM intervals represent simulation variation conditional on fixed behavioural priors; they omit parameter and structural uncertainty. NeuralTFR's quantile columns are medians over ten seed forecasts. WPP2024 supplies its published BayesTFR projection intervals.
 
-## Coverage and cohort composition
+## Archived three-model coverage and cohort composition
 
 | Window | Observed country-year records | Common records | Countries in common cohort |
 |---|---:|---:|---:|
@@ -67,7 +112,7 @@ The primary analysis is consequently a 69-country subset, not a global score ove
 
 The first successful artifact predates the new explicit cohort-audit output. The benchmark code now adds `coverage_by_country_year.csv`: one record per observed country-year in each evaluation window, booleans for whether each model has a matched forecast, the list of missing models, and a common-cohort flag. The regression test constructs an observed country-year with an ABM forecast but no NeuralTFR or BayesTFR forecasts and verifies that the row is excluded and the cause is visible. The next WPP2024 workflow artifact after merge will contain this file.
 
-## Interpretation and limitations
+## Archived three-model interpretation and limitations
 
 1. **This is pseudo-real-time, not strict real-time.** ABM and NeuralTFR are cut off at origin 2023, but their historical inputs come from current revised datasets. They are not frozen 2023 data vintages. BayesTFR is the published WPP2024 vintage.
 2. **Observed coverage is selective.** Only 70 country records are available for 2024 and 10 for 2025 in the current empirical panel. The common 69-country subset cannot be assumed representative of all 237 WPP areas.

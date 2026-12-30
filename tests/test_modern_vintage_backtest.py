@@ -2,6 +2,7 @@ import importlib.util
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 SCRIPT = Path(__file__).parents[1] / "scripts" / "run_modern_vintage_backtest.py"
 spec = importlib.util.spec_from_file_location("modern_backtest", SCRIPT)
@@ -58,30 +59,31 @@ def test_import_neuraltfr_does_not_drop_unbalanced_forecasts(tmp_path, monkeypat
 
 def test_score_window_uses_one_common_country_year_cohort():
     records = []
-    for model, adjustment in [("ABM", 0.1), ("NeuralTFR", 0.0), ("BayesTFR", 0.2)]:
+    for model, adjustment in [("ABM", 0.1), ("NeuralTFR", 0.0), ("PooledSplineQR", 0.05), ("BayesTFR", 0.2), ("IHME GBD 2021", -0.1)]:
         for iso3, actual in [("AAA", 2.0), ("BBB", 1.8)]:
             central = actual + adjustment
             records.append({
-                "model": model, "iso3": iso3, "origin": 2021, "year": 2022,
-                "q025": central - 0.5, "q10": central - 0.2, "central": central,
-                "q90": central + 0.2, "q975": central + 0.5,
+                "model": model, "iso3": iso3, "origin": 2023 if model != "IHME GBD 2021" else 2021, "year": 2024,
+                "q025": central - 0.5, "q10": float("nan") if model == "IHME GBD 2021" else central - 0.2,
+                "central": central, "q90": float("nan") if model == "IHME GBD 2021" else central + 0.2,
+                "q975": central + 0.5,
             })
     records.append({
-        "model": "ABM", "iso3": "CCC", "origin": 2021, "year": 2022,
+        "model": "ABM", "iso3": "CCC", "origin": 2023, "year": 2024,
         "q025": 1.7, "q10": 1.9, "central": 2.2, "q90": 2.4, "q975": 2.7,
     })
     predictions = pd.DataFrame(records)
     observed = pd.DataFrame({
-        "iso3": ["AAA", "BBB", "CCC"], "year": [2022] * 3, "tfr": [2.0, 1.8, 2.1],
+        "iso3": ["AAA", "BBB", "CCC"], "year": [2024] * 3, "tfr": [2.0, 1.8, 2.1],
     })
     weights = pd.DataFrame({"iso3": ["AAA", "BBB"], "exposure_weight": [10.0, 20.0]})
     scores, countries, summary, coverage = modern.score_window(
-        predictions, observed, weights, [2022], "year_2022"
+        predictions, observed, weights, [2024], "year_2024"
     )
-    assert set(scores.model) == {"ABM", "NeuralTFR", "BayesTFR"}
+    assert set(scores.model) == set(modern.MODELS)
     assert scores.n_cells.nunique() == 1 and scores.n_cells.iloc[0] == 2
     assert scores.n_countries.nunique() == 1 and scores.n_countries.iloc[0] == 2
-    assert len(countries) == 6
+    assert len(countries) == 10
     assert summary["n_observed_cells"] == 3
     assert summary["n_cells"] == 2
     assert summary["n_excluded_observed_cells"] == 1
@@ -89,8 +91,14 @@ def test_score_window_uses_one_common_country_year_cohort():
     assert bool(excluded.has_abm_forecast)
     assert not bool(excluded.has_neuraltfr_forecast)
     assert not bool(excluded.has_bayestfr_forecast)
-    assert excluded.missing_models == "NeuralTFR;BayesTFR"
-    assert not bool(excluded.in_common_cohort)
+    assert "has_ihme_gbd_forecast" not in coverage.columns
+    assert excluded.missing_models == "NeuralTFR;PooledSplineQR;BayesTFR"
+    assert "IHME GBD 2021" not in excluded.missing_models
+    assert not bool(excluded.in_non_ihme_common_cohort)
+    ihme = scores.loc[scores.model.eq("IHME GBD 2021")].iloc[0]
+    assert pd.isna(ihme.coverage80_pct)
+    assert pd.isna(ihme.winkler80)
+    assert ihme.coverage95_pct == 100.0
 
 
 def test_import_wpp2024_accepts_annual_origin_2023_forecasts(tmp_path):
@@ -136,3 +144,121 @@ def test_import_neural_uses_published_origin_2023_forecasts(tmp_path, monkeypatc
     assert result.iloc[0].origin == 2023
     assert result.iloc[0].year == 2024
     assert result.iloc[0].central == 1.5
+
+
+def test_import_spline_keeps_short_horizon_rows(tmp_path, monkeypatch):
+    seen = {}
+
+    def fake_import(prediction_file, wpp_panel_file, out_file, include_unbalanced=False):
+        seen["prediction_file"] = prediction_file
+        seen["include_unbalanced"] = include_unbalanced
+        return pd.DataFrame([{
+            "model": "PooledSplineQR", "iso3": "USA", "loc_id": 840,
+            "origin": 2023, "year": 2024,
+            "q025": 1.0, "q10": 1.2, "median": 1.5, "q90": 1.8, "q975": 2.0,
+        }])
+
+    monkeypatch.setattr(modern, "import_spline_predictions", fake_import)
+    result = modern.import_spline(tmp_path / "spline.parquet", tmp_path / "wpp.csv.gz", 2023)
+
+    assert seen["prediction_file"] == tmp_path / "spline.parquet"
+    assert seen["include_unbalanced"] is True
+    assert result.iloc[0].model == "PooledSplineQR"
+    assert result.iloc[0].central == 1.5
+    assert result.iloc[0].year == 2024
+
+
+def test_import_ihme_keeps_reference_95_percent_bounds_only(tmp_path, monkeypatch):
+    def fake_import(gbd_path, wpp_path, out_file, min_mapped_locations=204):
+        assert min_mapped_locations == 204
+        return pd.DataFrame([{
+            "model": "IHME GBD 2021", "iso3": "USA", "loc_id": 840,
+            "origin": 2021, "year": 2024, "q025": 1.0, "q10": float("nan"),
+            "median": 1.5, "q90": float("nan"), "q975": 2.0,
+        }])
+
+    monkeypatch.setattr(modern, "import_gbd", fake_import)
+    result = modern.import_ihme(tmp_path / "gbd.csv", tmp_path / "wpp.csv.gz")
+
+    assert result.iloc[0].model == "IHME GBD 2021"
+    assert result.iloc[0].origin == 2021
+    assert result.iloc[0].central == 1.5
+    assert pd.isna(result.iloc[0].q10)
+    assert pd.isna(result.iloc[0].q90)
+
+
+def test_public_outputs_do_not_export_ihme_country_rows(tmp_path):
+    models = list(modern.MODELS)
+    scores = pd.DataFrame({"model": models, "window": ["primary"] * len(models)})
+    countries = pd.DataFrame({
+        "model": models,
+        "iso3": ["USA"] * 5,
+        "MAE": [0.1, 0.2, 0.3, 0.4, 0.5],
+    })
+    coverage = pd.DataFrame({
+        "window": ["primary"],
+        "iso3": ["USA"],
+        "year": [2024],
+        "has_abm_forecast": [True],
+        "has_neuraltfr_forecast": [True],
+        "has_pooled_spline_qr_forecast": [True],
+        "has_bayestfr_forecast": [True],
+        "missing_models": [""],
+        "in_non_ihme_common_cohort": [True],
+    })
+    pairs = pd.DataFrame({"model_a": ["ABM"], "model_b": ["IHME GBD 2021"], "difference": [0.1]})
+    counts = pd.DataFrame({"year": [2024], "countries": [69], "rows": [69]})
+    forecasts = pd.DataFrame({
+        "model": models,
+        "iso3": ["USA"] * 5,
+        "year": [2024] * 5,
+        "central": [1.4, 1.5, 1.6, 1.7, 1.8],
+    })
+
+    modern.write_public_outputs(tmp_path, scores, countries, coverage, pairs, counts, forecasts)
+
+    country_rows = pd.read_csv(tmp_path / "country_scores.csv")
+    forecast_rows = pd.read_csv(tmp_path / "forecasts_non_ihme.csv")
+    coverage_rows = pd.read_csv(tmp_path / "coverage_by_country_year.csv")
+    assert "IHME GBD 2021" not in set(country_rows.model)
+    assert "IHME GBD 2021" not in set(forecast_rows.model)
+    assert "has_ihme_gbd_forecast" not in coverage_rows.columns
+    assert set(pd.read_csv(tmp_path / "scores_by_window.csv").model) == set(models)
+    assert "IHME GBD 2021" in set(pd.read_csv(tmp_path / "paired_country_bootstrap.csv").model_b)
+
+
+def _valid_five_model_forecasts():
+    rows = []
+    for model in modern.MODELS:
+        origin = 2021 if model == "IHME GBD 2021" else 2023
+        rows.append({
+            "model": model,
+            "iso3": "USA",
+            "origin": origin,
+            "year": 2024,
+            "q025": 1.0,
+            "q10": float("nan") if model == "IHME GBD 2021" else 1.2,
+            "central": 1.5,
+            "q90": float("nan") if model == "IHME GBD 2021" else 1.8,
+            "q975": 2.0,
+        })
+    return pd.DataFrame(rows)
+
+
+def test_validate_five_model_forecasts_allows_ihme_95_percent_only():
+    frame = _valid_five_model_forecasts()
+    modern.validate_five_model_forecasts(frame, 2023)
+
+
+def test_validate_five_model_forecasts_rejects_crossed_spline_quantiles():
+    frame = _valid_five_model_forecasts()
+    frame.loc[frame.model.eq("PooledSplineQR"), "q90"] = 1.1
+    with pytest.raises(ValueError, match="quantiles cross"):
+        modern.validate_five_model_forecasts(frame, 2023)
+
+
+def test_validate_five_model_forecasts_rejects_wrong_ihme_origin():
+    frame = _valid_five_model_forecasts()
+    frame.loc[frame.model.eq("IHME GBD 2021"), "origin"] = 2023
+    with pytest.raises(ValueError, match="must use origin=2021"):
+        modern.validate_five_model_forecasts(frame, 2023)

@@ -41,6 +41,8 @@ jobs:
           sparse-checkout: |
             results/neuraltfr/forecast_predictions.parquet
             results/neuraltfr/forecast_runs.csv
+            results/baselines/spline/forecast_predictions.parquet
+            data/raw/gbd2021/GBD_1950_2100_TFR.CSV
           sparse-checkout-cone-mode: false
       - name: Run ABM v0.2 for all WPP territories from origin 2023
         run: |
@@ -56,6 +58,8 @@ jobs:
           python scripts/run_modern_vintage_backtest.py \
             --abm forecasts/abm_wpp2024_origin_2023.csv \
             --neural external/NeuralTFR/results/neuraltfr/forecast_predictions.parquet \
+            --spline external/NeuralTFR/results/baselines/spline/forecast_predictions.parquet \
+            --ihme-gbd external/NeuralTFR/data/raw/gbd2021/GBD_1950_2100_TFR.CSV \
             --origin 2023 \
             --wpp-repository PPgp/wpp2024 \
             --wpp-commit 2da7768ae64fc74105d3f9e98f9a74d37b62f99a \
