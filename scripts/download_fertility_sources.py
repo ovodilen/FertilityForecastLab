@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import zipfile
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -32,20 +33,38 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def download_archive(key: str, url: str, output_dir: Path, timeout: int) -> dict:
+def download_archive(
+    key: str, url: str, output_dir: Path, timeout: int, retries: int
+) -> dict:
     filename = url.rsplit("/", 1)[-1]
     destination = output_dir / filename
-    reused_cache = destination.exists()
+    reused_cache = destination.exists() and zipfile.is_zipfile(destination)
+    if destination.exists() and not reused_cache:
+        destination.unlink()
     if not reused_cache:
         temporary = destination.with_suffix(destination.suffix + ".part")
-        response = requests.get(
-            url,
-            headers={"User-Agent": "FertilityForecastLab/1.0 (HFC local research import)"},
-            timeout=timeout,
-        )
-        response.raise_for_status()
-        temporary.write_bytes(response.content)
-        temporary.replace(destination)
+        last_error = None
+        for attempt in range(retries):
+            try:
+                response = requests.get(
+                    url,
+                    headers={"User-Agent": "FertilityForecastLab/1.0 (HFC local research import)"},
+                    timeout=(min(20, timeout), timeout),
+                )
+                response.raise_for_status()
+                temporary.write_bytes(response.content)
+                if not zipfile.is_zipfile(temporary):
+                    raise ValueError(f"Downloaded response for {key} is not a ZIP archive")
+                temporary.replace(destination)
+                last_error = None
+                break
+            except (requests.RequestException, ValueError) as exc:
+                last_error = exc
+                temporary.unlink(missing_ok=True)
+                if attempt + 1 < retries:
+                    time.sleep(2 ** attempt)
+        if last_error is not None:
+            raise last_error
     if not zipfile.is_zipfile(destination):
         raise ValueError(f"{destination} is not a valid ZIP archive")
     return {
@@ -77,25 +96,46 @@ def main() -> None:
         type=Path,
         default=Path("data/local/hfc"),
     )
-    parser.add_argument("--timeout", type=int, default=120)
+    parser.add_argument("--timeout", type=int, default=45)
+    parser.add_argument("--retries", type=int, default=3)
+    parser.add_argument(
+        "--require-all",
+        action="store_true",
+        help="Exit with an error when any selected archive cannot be downloaded. By default, successful archives are retained and failures are listed in the manifest.",
+    )
     args = parser.parse_args()
-    if args.timeout <= 0:
-        parser.error("--timeout must be positive")
+    if args.timeout <= 0 or args.retries <= 0:
+        parser.error("--timeout and --retries must be positive")
     if args.all_hfc and args.archive:
         parser.error("use --all-hfc or --archive, not both")
 
     selected = list(HFC_ARCHIVES) if args.all_hfc or not args.archive else args.archive
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    records = [
-        download_archive(key, HFC_ARCHIVES[key], args.output_dir, args.timeout)
-        for key in selected
-    ]
+    records = []
+    failures = []
+    for key in selected:
+        url = HFC_ARCHIVES[key]
+        try:
+            record = download_archive(key, url, args.output_dir, args.timeout, args.retries)
+            records.append(record)
+            print(f"Downloaded {key}: {record['bytes']:,} bytes")
+        except (requests.RequestException, ValueError) as exc:
+            failures.append({
+                "key": key,
+                "url": url,
+                "error_type": type(exc).__name__,
+                "error": str(exc),
+            })
+            print(f"Could not download {key}: {exc}")
     manifest = {
         "source_id": "human_fertility_collection",
         "retrieved_utc": datetime.now(timezone.utc).isoformat(),
         "license_policy": "Local work use with attribution; written permission required before republication",
         "public_release_allowed": False,
         "archives": records,
+        "failed_archives": failures,
+        "requested_archive_count": len(selected),
+        "downloaded_archive_count": len(records),
     }
     manifest_path = args.output_dir / "download_manifest.json"
     manifest_path.write_text(
@@ -103,6 +143,8 @@ def main() -> None:
         encoding="utf-8",
     )
     print(json.dumps(manifest, ensure_ascii=False, indent=2))
+    if not records or (failures and args.require_all):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
