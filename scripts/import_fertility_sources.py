@@ -15,7 +15,9 @@ def main() -> None:
     parser.add_argument(
         "--hfd-zip",
         type=Path,
-        help="HFD output ZIP downloaded after accepting the HFD user agreement. Input Data ZIPs are rejected.",
+        action="append",
+        default=[],
+        help="HFD output ZIP downloaded after accepting the HFD user agreement. Repeat for multiple data types; Input Data ZIPs are rejected.",
     )
     parser.add_argument(
         "--hfc-zip",
@@ -35,12 +37,12 @@ def main() -> None:
         help="ISO date when the source archive was downloaded (default: today).",
     )
     args = parser.parse_args()
-    if args.hfd_zip is None and not args.hfc_zip:
+    if not args.hfd_zip and not args.hfc_zip:
         parser.error("provide at least one --hfd-zip or --hfc-zip archive")
 
     manifest = build_local_fertility_database(
         output=args.output,
-        hfd_zip=args.hfd_zip,
+        hfd_zips=args.hfd_zip,
         hfc_zips=args.hfc_zip,
         downloaded_on=args.downloaded_on,
     )
