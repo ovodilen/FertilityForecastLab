@@ -10,6 +10,8 @@ This repository implements and compares five approaches:
 4. **BayesTFR:** Bayesian hierarchical fertility forecasting model implemented by the R package used in the UN projection framework: https://cran.r-project.org/package=bayesTFR
 5. **IHME GBD 2021:** the Global Burden of Disease fertility model's published Reference-scenario forecast, used as an external pinned reference from the NeuralTFR source checkout. It is not re-estimated by this project: https://doi.org/10.1016/S0140-6736(24)00550-6
 
+**Methodology:** see [the five-model comparison framework](docs/five_model_comparison_methodology.md) for model definitions, origins, central forecast functionals, uncertainty interpretation and valid comparison scopes.
+
 ## Get started
 
 ```bash
