@@ -33,3 +33,8 @@ Verify the downloaded database against the SHA-256 value in fertility_demography
 The latest run-specific ZIP remains available as a 90-day GitHub Actions artifact. The stable Release URL above always points to the most recently successful build on main.
 
 See [the database specification](../../docs/demographic_database.md) for schema, sources, licensing and feature-leakage rules.
+
+
+## Release lifecycle
+
+The stable Release asset is updated only by a successful database build on the `main` branch. Builds on pull-request and feature branches deliberately publish only run-specific Actions artifacts; they do not overwrite the project-wide Release. This keeps experimental or unreviewed datasets from becoming the default training input.
