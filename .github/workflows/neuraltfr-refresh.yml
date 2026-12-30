@@ -170,13 +170,13 @@ jobs:
           else
             git commit -m "Add NeuralTFR and pooled spline origin-2025 checkpoints"
             for attempt in 1 2 3; do
-              git fetch origin "\${GITHUB_REF_NAME}"
-              git rebase "origin/\${GITHUB_REF_NAME}"
-              if git push origin "HEAD:\${GITHUB_REF_NAME}"; then
-                echo "Checkpoint commit pushed after rebase (attempt \${attempt})."
+              git fetch origin "${GITHUB_REF_NAME}"
+              git rebase "origin/${GITHUB_REF_NAME}"
+              if git push origin "HEAD:${GITHUB_REF_NAME}"; then
+                echo "Checkpoint commit pushed after rebase (attempt ${attempt})."
                 break
               fi
-              if [ "\${attempt}" -eq 3 ]; then
+              if [ "${attempt}" -eq 3 ]; then
                 echo "Checkpoint push failed after three attempts; the earlier model artifact remains available."
                 exit 0
               fi
