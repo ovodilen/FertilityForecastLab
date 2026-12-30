@@ -235,10 +235,9 @@ def _make_cohort_tensor(
 ) -> tuple[np.ndarray, np.ndarray, dict[str, Any]]:
     sequence_columns = list(COHORT_INPUT_FIELDS)
     keys = ORIGIN_COLUMNS
-    use_columns = keys + [
-        "birth_cohort", "age_at_feature_year", "years_before_feature_year",
-        "source_year", *sequence_columns,
-    ]
+    use_columns = list(dict.fromkeys(
+        keys + ["birth_cohort", "source_year"] + sequence_columns
+    ))
     sequences = pd.read_parquet(sequence_path, columns=use_columns)
     if sequences.empty:
         raise ValueError("cohort sequence file is empty")
