@@ -765,7 +765,36 @@ def build_database(raw_dir: Path, db_path: Path, empirical_tfr_path: Path,
             "category": "mortality",
             "source_id": "un_wpp2024",
             "default_feature_role": "predictor",
-        }]),
+        }, {
+            "indicator_code": "female_qx",
+            "indicator_name": "Female age-specific probability of death (WPP2024)",
+            "unit": "probability",
+            "category": "mortality",
+            "source_id": "un_wpp2024",
+            "default_feature_role": "predictor",
+        }, {
+            "indicator_code": "births_age_female",
+            "indicator_name": "Estimated births by maternal age from ASFR times female exposure",
+            "unit": "births",
+            "category": "fertility",
+            "source_id": "un_wpp2024",
+            "default_feature_role": "target_component",
+        }, *[
+            {
+                "indicator_code": f"{measure}_single_age_{sex}",
+                "indicator_name": f"{measure.replace('_', ' ').title()} by single age and {sex}",
+                "unit": unit,
+                "category": category,
+                "source_id": "un_wpp2024",
+                "default_feature_role": "predictor",
+            }
+            for measure, unit, category in (
+                ("population", "persons", "population"),
+                ("deaths", "persons", "mortality"),
+                ("exposure", "person_years", "population_exposure"),
+            )
+            for sex in ("male", "female", "both")
+        ]]),
         pd.DataFrame([
             {
                 "indicator_code": code,
