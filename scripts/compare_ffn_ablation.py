@@ -4,10 +4,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-import pandas as pd
-
-
-KEYS = ["split", "horizon"]
+import pandas as pd\n\nKEYS = ["split", "horizon"]
 
 
 def compare(full_path: Path, static_path: Path) -> pd.DataFrame:
