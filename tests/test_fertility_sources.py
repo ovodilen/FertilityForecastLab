@@ -100,11 +100,11 @@ def test_hfc_standardized_zip_preserves_period_age_order_and_provenance(tmp_path
     archive_path = tmp_path / "hfc_asfr_bo.zip"
     csv = (
         "Country,Region,Urban,Origin,Year1,Year2,Age,AgeInt,AgeDef,Vitality,"
-        "ASFR1,ASFR2,ASFR3P,CPFR1,Collection,SourceType,RefCode,Note,Split\n"
+        "ASFR1,ASFR2,ASFR3P,CPFR1,Collection,SourceType,RefCode,Note,Split,ExtraMethod\n"
         "AUT,All,Total,Native,2000,2000,25,1,ACY,Period,0.04,0.05,0.06,0.04,"
-        "HFC,Official,17,Reviewed,0\n"
+        "HFC,Official,17,Reviewed,0,custom\n"
         "AUT,All,Total,Native,2001,2002,26,1,ACY,Period,0.03,.,0.07,0.03,"
-        "HFC,Official,17,Reviewed,1\n"
+        "HFC,Official,17,Reviewed,1,other\n"
     )
     with zipfile.ZipFile(archive_path, "w") as archive:
         archive.writestr("AUT_ASFRstand_BO.txt", csv)
@@ -129,6 +129,7 @@ def test_hfc_standardized_zip_preserves_period_age_order_and_provenance(tmp_path
     assert manifests.iloc[0]["source_id"] == "human_fertility_collection"
     # Missing values are omitted, not converted to zero.
     assert not observations["value"].eq(0).any()
+    assert set(observations["dimensions_json"].map(json.loads).map(lambda row: row["ExtraMethod"])) == {"custom", "other"}
 
 
 def test_hfc_male_total_and_tfr_mab_archives_preserve_native_metadata(tmp_path):
