@@ -11,7 +11,7 @@ import pandas as pd
 from fertility_lab.metrics import interval_coverage, interval_score, mae, pinball_loss, rmse, smape
 
 
-EXPECTED_MODELS = {"ABM-reconstruction", "NeuralTFR", "BayesTFR"}
+EXPECTED_MODELS = {"ABM-reconstruction", "NeuralTFR", "PooledSplineQR", "BayesTFR"}
 EXPECTED_ORIGINS = {1995, 2000, 2006}
 
 
@@ -68,7 +68,7 @@ def common_evaluation_cells(merged: pd.DataFrame) -> set[tuple]:
     }
     common = set.intersection(*(model_cells[model] for model in sorted(EXPECTED_MODELS)))
     if not common:
-        raise ValueError("the three models have no common observed country-origin-year cells")
+        raise ValueError("the four models have no common observed country-origin-year cells")
     common_origins = {int(cell[1]) for cell in common}
     if common_origins != EXPECTED_ORIGINS:
         raise ValueError(
@@ -176,7 +176,7 @@ def main() -> None:
     lines = [
         '# Full-country historical fertility benchmark',
         '',
-        'This report compares the representative-agent ABM v0.2 with recorded NeuralTFR and BayesTFR forecasts. It is an origin-cut backtest using current revised historical source vintages, not a fully archived real-time-vintage backtest.',
+        'This report compares the representative-agent ABM v0.2 with the recorded NeuralTFR, pooled spline quantile-regression and BayesTFR forecasts. It is an origin-cut backtest using current revised historical source vintages, not a fully archived real-time-vintage backtest.',
         '',
         '## Experiment',
         '',
@@ -185,7 +185,7 @@ def main() -> None:
         f'- ABM runs: {len(abm_countries)} WPP ISO3 areas, {args.replicates} independent replicates, {args.agents_per_age} representatives per age.',
         f'- Common observed evaluation cohort: {len(common_countries)} countries, {len(common)} country-origin-year cells.',
         '- Only observed empirical TFR outcomes are scored; model comparisons use identical cells.',
-        '- NeuralTFR and BayesTFR are recorded upstream forecasts, not fresh re-estimations in this workflow.',
+        '- NeuralTFR, PooledSplineQR and BayesTFR are recorded upstream forecasts, not fresh re-estimations in this workflow.',
         '',
         '## Coverage by model',
         '',
@@ -229,7 +229,8 @@ def main() -> None:
         '',
         '## Provenance',
         '',
-        '- NeuralTFR pinned commit: 376fb7611a368f9e79d739a36612981cc35e77d7.',
+        '- NeuralTFR and pooled spline QR forecasts are from pinned commit 376fb7611a368f9e79d739a36612981cc35e77d7.',
+        '- Ciganda et al. (2026), NeuralTFR and pooled quantile-regression baselines: https://arxiv.org/abs/2605.23858.',
         '- WPP2024 and 19 January 2026 Togo exposure correction: https://population.un.org/wpp/',
         '- NeuralTFR: https://github.com/FaMori/NeuralTFR',
         '- BayesTFR: https://cran.r-project.org/package=bayesTFR',
