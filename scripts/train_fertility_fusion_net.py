@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Train FertilityFusionNet and its matched static-only ablation."""
 from __future__ import annotations
 
