@@ -9,7 +9,10 @@ def test_detailed_analysis_runs_from_completed_global_artifact_without_retrainin
     text = WORKFLOW.read_text(encoding="utf-8")
     assert 'workflows: ["global-historical-backtest"]' in text
     assert "types: [completed]" in text
+    assert "workflow_dispatch:" in text
+    assert "source_run_id:" in text
     assert "actions/download-artifact@v4" in text
+    assert "inputs.source_run_id || github.event.workflow_run.id" in text
     assert "name: fertilityforecastlab-global-historical-backtest" in text
     assert "scripts/analyze_global_backtest_detail.py" in text
     assert "reports/global-backtest-detailed/**" in text
