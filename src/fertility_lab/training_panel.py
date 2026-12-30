@@ -79,7 +79,7 @@ def _query_age_pyramid(
                 FROM _training_origins AS o
                 JOIN age_pyramid AS a
                   ON a.iso3 = o.iso3
-                 AND (o.loc_id IS NULL OR a.loc_id = o.loc_id)
+                 AND (o.loc_id IS NOT NULL AND a.loc_id = o.loc_id)
                  AND a.year <= o.feature_year
                  AND a.is_projection = FALSE
             )
@@ -114,7 +114,7 @@ def _query_age_profiles(
                 FROM _training_origins AS o
                 JOIN age_demography AS a
                   ON a.iso3 = o.iso3
-                 AND (o.loc_id IS NULL OR a.loc_id = o.loc_id)
+                 AND (o.loc_id IS NOT NULL AND a.loc_id = o.loc_id)
                  AND a.year <= o.feature_year
                  AND a.is_projection = FALSE
             )
@@ -182,7 +182,7 @@ def _pivot_profile(
         } for age in available_ages)
 
         source_years = (
-            subset.groupby(key_columns, as_index=False)
+            subset.groupby(ORIGIN_KEYS, as_index=False)
             .agg(
                 source_year_min=("source_year", "min"),
                 source_year_max=("source_year", "max"),
@@ -199,12 +199,14 @@ def _pivot_profile(
     ].copy()
     if not asfr.empty:
         asfr["weighted_age"] = asfr["age"] * asfr["asfr_female"]
+        asfr["teen_asfr"] = asfr["asfr_female"].where(asfr["age"].between(15, 19), 0.0)
+        asfr["age_35_plus_asfr"] = asfr["asfr_female"].where(asfr["age"].between(35, 49), 0.0)
         summary = asfr.groupby(key_columns, as_index=False).agg(
             _asfr_sum=("asfr_female", "sum"),
             _asfr_n=("age", "nunique"),
             _asfr_weighted_age=("weighted_age", "sum"),
-            _asfr_teen=("asfr_female", lambda x: float(x[asfr.loc[x.index, "age"].between(15, 19)].sum())),
-            _asfr_35plus=("asfr_female", lambda x: float(x[asfr.loc[x.index, "age"].between(35, 49)].sum())),
+            _asfr_teen=("teen_asfr", "sum"),
+            _asfr_35plus=("age_35_plus_asfr", "sum"),
         )
         valid = summary["_asfr_n"] >= 30
         summary["wpp_asfr_implied_tfr"] = summary["_asfr_sum"].where(valid)
@@ -293,23 +295,17 @@ def _pivot_pyramid(
             "transformation": transform,
             "description": f"{source_column} for age band {label}",
         } for label in age_labels)
-    return features, pd.DataFrame([{
-        "iso3": row.iso3,
-        "loc_id": row.loc_id,
-        "origin_year": row.origin_year,
-        "feature_year": row.feature_year,
-        "source_id": "un_wpp2024",
-        "feature_family": "age_pyramid",
-        "source_year_min": row.source_year_min,
-        "source_year_max": row.source_year_max,
-        "n_features": len(age_labels) * 6,
-    } for row in pyramid.groupby(JOIN_KEYS, as_index=False).agg(
-        source_year_min=("source_year", "min"),
-        source_year_max=("source_year", "max"),
-    ).itertuples(index=False)], columns=[
-        "iso3", "loc_id", "origin_year", "feature_year", "source_id",
-        "feature_family", "source_year_min", "source_year_max", "n_features",
-    ]), catalog
+    pyramid_provenance = (
+        pyramid.groupby(ORIGIN_KEYS, as_index=False)
+        .agg(
+            source_year_min=("source_year", "min"),
+            source_year_max=("source_year", "max"),
+        )
+    )
+    pyramid_provenance["source_id"] = "un_wpp2024"
+    pyramid_provenance["feature_family"] = "age_pyramid"
+    pyramid_provenance["n_features"] = len(age_labels) * 6
+    return features, pyramid_provenance, catalog
 
 
 def _query_observation_features(
@@ -334,7 +330,7 @@ def _query_observation_features(
                 FROM _training_origins AS o
                 JOIN observations AS i
                   ON i.iso3 = o.iso3
-                 AND (i.loc_id IS NULL OR o.loc_id IS NULL OR i.loc_id = o.loc_id)
+                 AND (i.loc_id IS NULL OR (o.loc_id IS NOT NULL AND i.loc_id = o.loc_id))
                  AND i.year <= o.feature_year
                  AND i.is_projection = FALSE
                  AND i.age IS NULL
@@ -395,14 +391,18 @@ def _tfr_history_features(
     targets: pd.DataFrame,
     tfr_lags: tuple[int, ...] = DEFAULT_TFR_LAGS,
 ) -> tuple[pd.DataFrame, pd.DataFrame, list[dict]]:
+    def geo_key(iso3: str, loc_id: object) -> tuple[str, int]:
+        return (str(iso3), -1 if pd.isna(loc_id) else int(loc_id))
+
     by_country = {
-        key: group.sort_values("target_year").drop_duplicates("target_year").set_index("target_year")
-        for key, group in targets.groupby(["iso3", "loc_id"], dropna=False)
+        geo_key(iso3, loc_id): group.sort_values("target_year")
+        .drop_duplicates("target_year").set_index("target_year")
+        for (iso3, loc_id), group in targets.groupby(["iso3", "loc_id"], dropna=False)
     }
     records = []
     provenance = []
     for origin in origins.itertuples(index=False):
-        key = (origin.iso3, origin.loc_id)
+        key = geo_key(origin.iso3, origin.loc_id)
         series = by_country.get(key)
         row = {
             "iso3": origin.iso3,
@@ -438,7 +438,7 @@ def _tfr_history_features(
             year = int(origin.origin_year - lag)
             value = (
                 float(series.loc[year, "target_tfr"])
-                if not series.empty and year in series.index else np.nan
+                if year <= origin.feature_year and not series.empty and year in series.index else np.nan
             )
             row[f"empirical_tfr_lag_{lag}y"] = value
         records.append(row)
