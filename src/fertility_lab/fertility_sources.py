@@ -183,11 +183,13 @@ def _hfd_filename(name: str) -> tuple[str, str, str] | None:
     folded = stem.casefold()
     for token in sorted(HFD_MEASURE_TOKENS, key=len, reverse=True):
         index = folded.find(token)
-        if index <= 0:
+        if index < 0:
             continue
         location = stem[:index].upper()
         suffix = stem[index + len(token):]
-        if not re.fullmatch(r"(?:TR|RR|VV|VH)?(?:bo)?", suffix, flags=re.IGNORECASE):
+        # A nonempty suffix identifies an HFD output table (TR/RR/VV/VH/BO).
+        # Files such as AUTbirths.txt belong to the restricted Input Data layer.
+        if not suffix or not re.fullmatch(r"(?:TR|RR|VV|VH)?(?:bo)?", suffix, flags=re.IGNORECASE):
             continue
         return location, token, suffix.upper()
     return None
@@ -242,8 +244,6 @@ def _normalise_hfd_file(
     if long.empty:
         return pd.DataFrame(columns=FERTILITY_COLUMNS)
 
-    # Align location codes with the original wide input row after melting.
-    country_map = frame[country_col] if country_col else pd.Series(location, index=frame.index)
     long["iso3"] = (
         long[country_col].fillna(location).astype(str).str.upper()
         if country_col else location
