@@ -29,7 +29,7 @@ Licence: CC BY 3.0 IGO. Required attribution: United Nations, Department of Econ
 
 ### World Development Indicators
 
-The first intake queries a curated list of 30 indicator codes through the World Bank Indicators API v2, for 1960-2026. Categories include:
+The first intake queries a curated list of 31 indicator codes through the World Bank Indicators API v2, for 1960-2026. Categories include:
 
 - population growth and urban/rural structure;
 - crude births/deaths, total fertility, adolescent fertility and mortality;
@@ -72,7 +72,7 @@ The canonical long-form observation columns are:
 
 iso3, loc_id, geo_name, year, age, sex, birth_cohort, age_group, indicator_code, value, unit, category, source_id, source_release, observation_status, is_projection, feature_role, source_note.
 
-The age_demography table has one row per WPP location ID/ISO3, year and single age, with population_male/female/both, deaths_male/female/both, exposure_male/female/both, age-specific death_rate_per_1000_person_years_male/female/both, asfr_female, and births_age_female (ASFR multiplied by female person-year exposure). The derived age-specific births are model-estimate counts, not raw registered births. The table also stores birth_cohort, units, source and projection metadata. Population and death counts are persons; exposures are person-years; age-specific births are estimated births.
+The age_demography table has one row per WPP location ID/ISO3, year and single age, with population_male/female/both, deaths_male/female/both, exposure_male/female/both, age-specific death_rate_per_1000_person_years_male/female/both, female_qx (female probability of death from the WPP life table), asfr_female, and births_age_female (ASFR multiplied by female person-year exposure). The derived age-specific births are model-estimate counts, not raw registered births. The table also stores birth_cohort, units, source and projection metadata. Population and death counts are persons; exposures are person-years; age-specific births are estimated births.
 
 The age_pyramid table aggregates 0-4, 5-9, ... 95-99 and 100+ age groups. It stores counts and within-sex shares in separate male, female and both columns. The cohort_population table records each approximate birth cohort in every calendar year by male/female/both population. Both aggregate tables carry the projection/model-estimate flag so WPP scenarios cannot be mistaken for historical estimates. For single-age rows, birth_cohort is approximated as year - age; this is an annual mid-year alignment, not an exact birth date.
 
@@ -160,3 +160,27 @@ The next highest-value integrations are:
 6. OECD family policy, WIID inequality, and local IPUMS/DHS survey aggregates.
 
 Do not add an indicator to FFN merely because it is available. It should have a plausible demographic relationship, adequate country/time coverage, a stable definition, and no leakage from the future target.
+
+
+## First successful full build — 30 December 2026
+
+The feature-branch build completed successfully on GitHub Actions run 52727473763 (commit 50db9e8f). All required tables were created and validated. The resulting 197.6 MB artifact fertility-demography-db-11 (ID 18231555659) is retained until 30 March 2027.
+
+| Measure | Rows / distinct values |
+|---|---:|
+| Long-form observations | 2,291,459 |
+| Distinct ISO3 codes across combined sources | 282 |
+| Indicator codes represented in observations | 87 |
+| Single-age demographic rows | 3,614,487 |
+| Five-year age-pyramid rows | 751,527 |
+| Birth-cohort population rows | 3,614,487 |
+| WPP annual observations | 1,926,374 |
+| World Bank WDI observations | 349,178 |
+| Empirical TFR target observations | 15,907 |
+| WDI indicators requested | 31 |
+
+The distinct-ISO3 count is the union across sources, not a count of sovereign states: WDI and empirical sources add country/area codes beyond the WPP age panel. The separate loc_id key is retained for WPP areas to avoid accidental joins where ISO3 mappings are not unique.
+
+The WPP 19 January 2026 Togo demographic-indicator and population-exposure updates were both detected and applied in this run. Database SHA-256: df7d31fd429d71fe439553d551c0bb12b79d611878c619c6f9a4e53c4b68c6c8.
+
+This build proves the initial intake and schema are reproducible. It does not mean every source in the inventory has already been ingested: WHO, UNICEF, UNESCO, ILOSTAT, family-planning, HFD/HFC, UNDP, OECD, WIID, Eurostat and registered microdata remain separate adapter milestones.
