@@ -74,6 +74,20 @@ Five-thousand-replicate paired country-cluster bootstrap intervals for the stack
 
 None of these intervals establishes a significant country-held-out advantage over NeuralTFR or PooledSplineQR. At origin 2006 the stack is better than ABM, but that is not enough to claim it is the best model. Full country lists, scores and bootstrap results are written to the six-method workflow artifact.
 
+### Comparison with the project's FertilityFusionNet
+
+The checked-in FertilityFusionNet temporal-test forecasts also contain origin-2006 predictions. On the exact cohort shared by the stack, NeuralTFR, PooledSplineQR, ABM and FFN (123 countries, 1,845 country-year cells), the point scores are:
+
+| Method | MAE | RMSE |
+|---|---:|---:|
+| FertilityForecastStack | **0.1933** | **0.2856** |
+| NeuralTFR | 0.1968 | 0.2934 |
+| PooledSplineQR | 0.1970 | 0.2965 |
+| FertilityFusionNet | 0.2318 | 0.3230 |
+| ABM | 0.2397 | 0.3321 |
+
+A paired whole-country bootstrap puts the stack-minus-FFN country-macro MAE difference at −0.0385 (95% interval −0.0635 to −0.0150). The intervals versus NeuralTFR (−0.0091 to +0.0018) and PooledSplineQR (−0.0088 to +0.0016) include zero. FFN uses its own training split ending in 1990, so this is a shared-outcome comparison, not a fully identical training-origin experiment. Still, on this available common historical cohort, FFN does not improve the point forecast over the stack or its leading external baselines.
+
 ### Modern 2024 check (non-IHME cohort)
 
 On the 69-country cohort shared by ABM, NeuralTFR, PooledSplineQR and BayesTFR (IHME is not included in this particular diagnostic), the stack produced MAE 0.0981 and RMSE 0.1787. NeuralTFR produced 0.0986 / 0.1843; PooledSplineQR 0.1020 / 0.1788; ABM 0.1068 / 0.1770. The stack's point-error advantage over NeuralTFR is tiny and not established by the country bootstrap; the paired 95% interval for the country-macro MAE difference is −0.0065 to +0.0052. Its 95% Winkler score is 0.927, compared with 1.023 for NeuralTFR and 0.932 for PooledSplineQR.
