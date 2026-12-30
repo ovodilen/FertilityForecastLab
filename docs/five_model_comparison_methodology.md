@@ -1,0 +1,165 @@
+# Methodological comparison of five fertility forecasting approaches
+
+This document defines what is compared in FertilityForecastLab. It separates forecast
+accuracy, uncertainty calibration and long-run scenario divergence. A single leaderboard
+across every origin and horizon would be statistically misleading.
+
+## Model passports
+
+| Method | Forecast mechanism | Inputs and temporal horizon | Central functional | Uncertainty represented |
+|---|---|---|---|---|
+| ABM v0.2 | Representative-agent, age-structured stochastic fertility microsimulation | WPP2024 single-age ASFR/exposure and observed empirical TFR calibration; direct forecasts from specified origin, up to 2100 | Median across stochastic simulation replicates | Variation across simulated agent events conditional on fixed behavioural priors and model structure |
+| NeuralTFR | GRU encoder–decoder recurrent neural model | 12-year country histories; direct 15-year forecast; pinned multi-country empirical TFR panel | 50th predictive quantile; refreshed version uses component-wise median across 10 trained seeds | Predictive quantile spread; seed aggregation adds model-training variability but is not a Bayesian posterior |
+| PooledSplineQR | Pooled quantile regression with a linear-spline basis and coefficients shared across countries | End-of-history TFR level plus the three most recent annual changes; direct 15-year forecast | 50th predictive quantile | Quantile spread from the fitted pooled predictive model; no separate Bayesian posterior |
+| BayesTFR | Bayesian hierarchical fertility-transition model with Phase II and Phase III | Annual or five-year TFR histories; posterior forecasts depend on input vintage and MCMC configuration | Must be identified by release: the published WPP2024 projection uses a mean trajectory; historical upstream summaries may carry an explicit median; the custom 2023–2100 run reports posterior summaries | Posterior predictive uncertainty, conditional on model, prior, data and MCMC convergence |
+| IHME GBD 2021 | Global Burden of Disease fertility model, published Reference scenario | Source origin 2021; forecasts for 2022–2100; 204 source countries/territories | Source val field; it is not relabelled as a posterior median | Published 95% uncertainty bounds only; the adapter does not invent an 80% interval |
+
+### ABM v0.2
+
+The ABM represents the population in single ages with integer representative-agent
+counts and expansion weights. Fertility and survival events are sampled at the
+representative-agent level; the weights translate events into represented population
+counts. Modern-vintage scoring used 100 stochastic replicates and 32 representatives
+per age. The 15-year historical backtest uses 10 replicates under the same structural
+version, so its tail quantiles are less stable than the 100-replicate modern run.
+
+Observed empirical TFR is used to calibrate country fertility schedules when a valid
+history is available; seven WPP areas fall back to WPP age-specific fertility schedules
+in the all-area runs. The current model still uses explicit latent priors for some
+education, income, housing and reproductive-behaviour attributes. It does not yet
+represent the complete partner-formation, kinship, migration and socio-economic
+transition system described in the agent-based digital-twin paper.
+
+Consequently, ABM intervals quantify stochastic simulation variation, not total
+forecast uncertainty. They omit uncertainty in behavioural parameters, priors,
+source vintages, migration and model structure.
+
+### NeuralTFR
+
+NeuralTFR is a recurrent GRU encoder–decoder trained on 12-year histories to predict
+the next 15 years. It produces 2.5%, 10%, 50%, 90% and 97.5% quantiles. FertilityForecastLab
+uses the recorded origin-2023 historical and modern forecasts from the pinned upstream
+repository. A separate refresh trains ten seeds from scratch on a data panel truncated
+at 2025 and reports forecasts for 2026–2040.
+
+A component-wise median across trained seeds is an ensemble summary. It should not be
+described as posterior inference or as a guarantee of calibrated uncertainty.
+
+### PooledSplineQR
+
+PooledSplineQR is the interpretable statistical baseline from the NeuralTFR paper. It
+uses the TFR level at the end of the historical input and the three most recent annual
+changes. Each predictor is expanded with linear-spline hinges at nine training deciles.
+Coefficients are shared across countries; a second-difference penalty of 0.1 smooths
+coefficients across forecast years. The reference implementation uses full-batch Adam
+for 4,000 steps, learning rate 0.05, two PyTorch threads and five non-crossing quantiles.
+
+The historical and origin-2023 modern forecasts are imported from the authors' recorded
+outputs at the same pinned revision as NeuralTFR. The origin-2025 refresh fits the same
+reference implementation on the exact refreshed panel used by NeuralTFR-2025. It is not
+extrapolated beyond its direct 15-year horizon.
+
+### BayesTFR: two distinct experimental uses
+
+1. **Published WPP2024 BayesTFR vintage:** the modern comparison uses the published
+   projection from origin 2023. Its central summary is the mean trajectory. It is scored
+   against observed TFR but is not re-estimated by the modern workflow.
+2. **Custom BayesTFR MCMC to 2100:** the long-run scenario uses a separately prepared
+   empirical panel through 2023 and a fresh two-phase posterior calculation. Phase II
+   and Phase III iteration counts, thinning, burn-in, seeds and chain checkpoints are
+   recorded in the run manifest. It is a different fit from the published WPP2024
+   projection. Posterior summaries are not considered scientifically usable until
+   chain diagnostics establish convergence.
+
+Historical origin-specific BayesTFR records imported from the pinned NeuralTFR source
+are a third recorded forecast vintage; they are used only for the historical backtest.
+
+### IHME GBD 2021
+
+The adapter selects only the GBD 2021 Total Fertility Rate, Rate metric and Reference
+scenario. Its forecast information cutoff is 2021, two years earlier than the 2023
+origin used by ABM, NeuralTFR, PooledSplineQR and BayesTFR in the modern/long-run
+comparisons. It provides lower and upper 95% bounds; q10 and q90 remain missing.
+
+IHME country-year values and country-level scores are kept in the ephemeral workflow
+only. Public artifacts expose aggregate model scores and paired aggregate comparisons,
+not country-specific GBD values or country-level GBD availability.
+
+## Comparison matrix: which models can be compared?
+
+| Experiment | Methods | Targets / horizon | Valid interpretation |
+|---|---|---|---|
+| Historical pseudo-real-time backtest | ABM, NeuralTFR, PooledSplineQR, BayesTFR | Origins 1995, 2000, 2006; 15 leads per origin; observed outcomes on exact four-model common cells | Retrospective error, interval score and quantile calibration; source data are current revisions cut at each origin, not fully frozen historical vintages |
+| Modern observed-outcome benchmark | ABM, NeuralTFR, PooledSplineQR, WPP2024 BayesTFR, IHME GBD 2021 | Observed 2024 (primary), 2024–2025 (extended; 2025 sparse) | Realized short-horizon error on the exact five-model common country-year cohort; calendar-year aligned but information cutoffs differ |
+| Long-run scenario | ABM, NeuralTFR, PooledSplineQR, custom BayesTFR, IHME GBD 2021 | 2024–2038 five-way; 2039–2100 ABM/BayesTFR/IHME only | Scenario divergence, uncertainty width and sensitivity—not 2100 forecast accuracy |
+| Same-origin refresh | NeuralTFR-2025, PooledSplineQR-2025 | Same training panel truncated at 2025; direct 2026–2040 forecast | Difference between two forecast paths and interval widths on their common country-years; not an accuracy ranking because future observed TFR is unavailable |
+
+## Metrics and their estimands
+
+### Point accuracy
+
+- **MAE** gives the average absolute TFR error and is relatively interpretable in births
+  per woman.
+- **RMSE** penalizes large misses more strongly.
+- **sMAPE** expresses a symmetric relative error; it can behave differently from MAE
+  when TFR levels are low.
+- **Bias** is forecast central value minus observed TFR. Positive values indicate
+  systematic overprediction.
+
+Equal country-year weighting gives each matched country-year equal influence.
+Female-exposure-weighted MAE gives greater influence to country-years with more women
+aged 15–49. These answer different questions and must be shown side by side.
+
+### Probabilistic accuracy and calibration
+
+For methods that publish the relevant quantile, pinball loss is calculated at 2.5%,
+10%, 50%, 90% and 97.5%. Lower loss is better. The empirical fraction of observations
+below a nominal q-quantile should be close to q. Coverage of the central 80% and 95%
+intervals should be compared with nominal 80% and 95%, but coverage alone rewards
+arbitrarily wide intervals; therefore interval widths and Winkler scores are reported.
+
+The scoring functional matters:
+
+- ABM, NeuralTFR and PooledSplineQR provide median/quantile central forecasts; median
+  pinball and median calibration are meaningful for them.
+- The published WPP2024 BayesTFR central estimate is a mean trajectory.
+- IHME val is a source central estimate, not a documented posterior median.
+
+Accordingly, median pinball loss and empirical 50% quantile calibration are n/a for
+WPP2024 BayesTFR and IHME GBD 2021. MAE, RMSE, sMAPE and bias remain valid for all
+central estimates. IHME's 80% coverage and 80% interval score are also n/a: a 95%
+interval must not be mechanically rescaled or treated as an 80% interval.
+
+### Inference
+
+Country-cluster bootstrap resampling treats countries, not individual country-years,
+as independent units. Wilcoxon signed-rank tests examine paired country-level score
+differences; Holm correction controls family-wise error within the defined comparison
+family. Effect sizes and confidence intervals matter more than a binary winner label.
+Small cohorts (especially 2025) yield unstable intervals and low power.
+
+## Interpretation rules
+
+1. The modern five-model comparison is not a same-origin tournament: IHME has origin
+   2021 and other methods origin 2023.
+2. Historical backtests use modern revised histories clipped at forecast origin. They
+   are pseudo-real-time, not exact vintage-matched backtests.
+3. Common-cohort scores apply only to country-year cells with an observed outcome and
+   valid forecasts from every included model; countries excluded by any model are not
+   represented in that score.
+4. The 2025 observed cohort is sparse and descriptive; do not make global winner claims
+   from nine or fewer countries.
+5. The 2100 comparison is a scenario comparison, not a validated accuracy contest.
+   NeuralTFR and PooledSplineQR are not extended beyond their published direct horizon.
+6. No model is declared best from one metric. A defensible synthesis considers point
+   error, quantile calibration, interval sharpness, exposure weighting, country coverage,
+   forecast horizon, source vintage and uncertainty construction together.
+
+## Pinned sources
+
+- NeuralTFR implementation, recorded forecasts and pooled spline reference implementation:
+  https://github.com/FaMori/NeuralTFR/tree/376fb7611a368f9e79d739a36612981cc35e77d7
+- Article: Ciganda et al. (2026), NeuralTFR and pooled quantile-regression baselines:
+  https://arxiv.org/abs/2605.23858
+- WPP2024 BayesTFR source: PPgp/wpp2024@2da7768ae64fc74105d3f9e98f9a74d37b62f99a
+- IHME GBD 2021 study: https://doi.org/10.1016/S0140-6736(24)00550-6
