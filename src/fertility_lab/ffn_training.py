@@ -708,7 +708,12 @@ def train_fertility_fusion_net(
         "weight_decay": weight_decay,
         "patience": patience,
         "dropout": dropout,
-        "profile_features": int(len(ASFR_AGE_FEATURES) + len(QX_AGE_FEATURES)),
+        "profile_features": int(sum(
+            name.startswith(("wpp_asfr_age_", "wpp_female_qx_age_"))
+            for name in feature_names
+        )),
+        "asfr_age_features": int(sum(name.startswith("wpp_asfr_age_") for name in feature_names)),
+        "qx_age_features": int(sum(name.startswith("wpp_female_qx_age_") for name in feature_names)),
         "pyramid_features": int(len(groups["pyramid"])),
         "context_features": int(len(groups["context"])),
         "cohort_sequence_input_fields": list(COHORT_INPUT_FIELDS),
