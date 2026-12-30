@@ -8,7 +8,12 @@ on the exact same observed country-origin-year cells.
 The supplementary analysis in `scripts/analyze_global_backtest_detail.py`
 takes the workflow's observed TFR panel, combined forecast file and WPP2024
 single-age panel. It validates the four-model cohort again and writes a
-manifest with SHA-256 digests of all three inputs.
+manifest with SHA-256 digests of all three inputs. The workflow
+`.github/workflows/global-historical-detailed-analysis.yml` runs automatically
+when the full-country workflow completes successfully, downloads that exact
+run's retained artifact, and publishes a separate detailed-results artifact.
+It can also be started manually with a completed `global-historical-backtest`
+run ID; it does not rerun or alter the ABM simulation.
 
 ## Weighting and strata
 
