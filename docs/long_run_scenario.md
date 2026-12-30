@@ -44,7 +44,7 @@ The full reference configuration is unchanged: 65,000 Phase-II iterations and 55
 - Phase II: five chunks of 13,000 iterations per chain.
 - Phase III: five chunks of 11,000 iterations per chain.
 
-The exact plan is versioned in `configs/bayestfr_mcmc_chunks.json`. Every chunk is a multiple of the BayesTFR 100-iteration disk buffer. The workflow stores the complete chain directory as an Actions artifact between jobs and resumes with the package's `continue.tfr.mcmc` / `continue.tfr3.mcmc` functions. At each boundary the runner reads the persisted `finished.iter` values and fails unless all three chains advanced by exactly the requested chunk. No iterations are discarded or replaced by a shorter pilot run.
+The exact iteration plan is versioned in `scripts/bayestfr_chunk.py` and guarded by `tests/test_bayestfr_chunk_plan.py`. Every chunk is a multiple of the BayesTFR 100-iteration disk buffer. The workflow stores the complete chain directory as an Actions artifact between jobs and resumes with the package's `continue.tfr.mcmc` / `continue.tfr3.mcmc` functions. At each boundary the runner reads the persisted `finished.iter` values and fails unless all three chains advanced by exactly the requested chunk. No iterations are discarded or replaced by a shorter pilot run.
 
 Intermediate chain artifacts are retained for seven days to support workflow recovery; the final public scenario artifact remains separate and retains the documented aggregate outputs and diagnostics. The MCMC chain files are not committed to Git.
 
