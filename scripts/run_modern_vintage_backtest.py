@@ -229,9 +229,11 @@ def score_window(predictions: pd.DataFrame, observed: pd.DataFrame, weights: pd.
     common = set.intersection(*(keys[model] for model in MODELS))
     if not common:
         raise ValueError(f"No common country-year cohort for {name}")
+    non_ihme_models = [model for model in MODELS if model != "IHME GBD 2021"]
+    non_ihme_common = set.intersection(*(keys[model] for model in non_ihme_models))
     coverage_rows = []
     for iso3, year in sorted(observed_keys):
-        available = {model: (iso3, year) in keys[model] for model in MODELS}
+        available = {model: (iso3, year) in keys[model] for model in non_ihme_models}
         coverage_rows.append({
             "window": name,
             "iso3": iso3,
@@ -240,12 +242,10 @@ def score_window(predictions: pd.DataFrame, observed: pd.DataFrame, weights: pd.
             "has_neuraltfr_forecast": available["NeuralTFR"],
             "has_pooled_spline_qr_forecast": available["PooledSplineQR"],
             "has_bayestfr_forecast": available["BayesTFR"],
-            # IHME coverage is kept in aggregate summaries only; country-year rows are not exported.
             "missing_models": ";".join(
-                model for model in MODELS
-                if model != "IHME GBD 2021" and not available[model]
+                model for model in non_ihme_models if not available[model]
             ),
-            "in_common_cohort": (iso3, year) in common,
+            "in_non_ihme_common_cohort": (iso3, year) in non_ihme_common,
         })
     coverage = pd.DataFrame(coverage_rows)
     cohort = pd.DataFrame(sorted(common), columns=["iso3", "year"])
@@ -564,7 +564,7 @@ def main() -> None:
         )
     lines += [
         "",
-        "coverage_by_country_year.csv records observed country-year rows and model-forecast availability. It does not contain IHME forecast values.",
+        "coverage_by_country_year.csv records observed country-year rows and non-IHME model availability only. It does not expose country-level IHME forecast availability or values.",
         "",
         "## Доступные фактические данные",
         "",
