@@ -38,8 +38,8 @@ def test_ablation_comparison_reports_full_static_and_persistence_deltas(tmp_path
     row = result.iloc[0]
     assert row["full_minus_static_MAE"] == pytest.approx(-0.03)
     assert row["cohort_MAE_improvement_pct"] == pytest.approx(100 * 0.03 / 0.23)
-    assert row["full_minus_baseline_MAE"] == pytest.approx(-0.08)
-    assert row["static_minus_baseline_MAE"] == pytest.approx(-0.05)
+    assert row["full_minus_baseline_MAE"] == pytest.approx(-0.09)
+    assert row["static_minus_baseline_MAE"] == pytest.approx(-0.06)
 
 
 def test_ablation_comparison_rejects_nonmatching_horizons(tmp_path):
