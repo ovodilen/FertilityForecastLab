@@ -143,7 +143,7 @@ Project-authored software is MIT-licensed. NeuralTFR is referenced as an externa
 
 ## Global demographic and social database for FertilityFusionNet
 
-The first FFN data-engine implementation builds a source-aware DuckDB database from UN WPP2024 single-age population, births, deaths, exposure, mortality and fertility indicators; the project's empirical TFR panel; and a curated set of annual World Bank social/economic/health indicators. It also produces five-year age pyramids and longitudinal birth-cohort population tables.
+The first FFN data-engine implementation builds a source-aware DuckDB database from UN WPP2024 single-age population, births, deaths, exposure, mortality and fertility indicators; the project's empirical TFR panel; and a curated set of annual World Bank social/economic/health indicators. Single-age data use a compact wide schema with separate male/female/both columns; derived tables provide five-year age pyramids and birth-cohort population trajectories.
 
 - Data-source inventory, current implementation status, schema, licence controls and build instructions: [docs/demographic_database.md](docs/demographic_database.md).
 - Machine-readable source register: [configs/demographic_source_catalog.json](configs/demographic_source_catalog.json).
