@@ -282,7 +282,7 @@ def _normalise_hfd_file(
     long["cohort_int"] = long[cohort_int_col].map(_clean) if cohort_int_col else None
     long["birth_order"] = long[order_col].map(_clean) if order_col else None
     long["birth_order_interval"] = long[order_int_col].map(_clean) if order_int_col else None
-    long["area_code"] = long[area_col].map(_clean) if area_col else location
+    long["area_code"] = long[area_col].map(_clean) if area_col else long["iso3"]
     long["location_name"] = long[location_name_col].map(_clean) if location_name_col else None
     long["access_type"] = long[access_col].map(_clean) if access_col else None
     long["previous_birth"] = long[previous_birth_col].map(_clean) if previous_birth_col else None
@@ -427,8 +427,8 @@ def _normalise_hfc_file(
     long["birth_order_interval"] = None
     region_col = _find_column(long.columns, "Region")
     long["region"] = long[region_col].map(_clean) if region_col else None
-    long["area_code"] = long["region"].fillna(location) if region_col else location
-    long["location_name"] = long[country_col].map(_clean) if country_col else location
+    long["area_code"] = long["region"].fillna(long["iso3"]) if region_col else long["iso3"]
+    long["location_name"] = None
     long["access_type"] = None
     long["previous_birth"] = None
     long["duration_interval"] = None
