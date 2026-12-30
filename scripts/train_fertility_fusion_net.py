@@ -17,9 +17,9 @@ def main() -> None:
         default=Path("models/fertility-fusion-net/full"),
     )
     parser.add_argument("--seed", type=int, default=1234)
-    parser.add_argument("--train-target-end-year", type=int, default=2000)
+    parser.add_argument("--train-target-end-year", type=int, default=1990)
     parser.add_argument("--validation-target-end-year", type=int, default=2005)
-    parser.add_argument("--validation-origin-start-year", type=int, default=2000)
+    parser.add_argument("--validation-origin-start-year", type=int, default=1990)
     parser.add_argument("--test-origin-start-year", type=int, default=2005)
     parser.add_argument("--heldout-country-fraction", type=float, default=0.20)
     parser.add_argument("--epochs", type=int, default=30)
