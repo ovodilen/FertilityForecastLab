@@ -270,3 +270,29 @@ def test_hfc_original_source_specific_archive_uses_reference_filenames(tmp_path)
     assert observations["birth_order_scope"].eq("by_order").all()
     assert observations["source_type"].eq("Official").all()
     assert observations["ref_code"].eq("01").all()
+
+
+
+def test_hfc_official_all_country_birth_order_header_with_spaces_after_commas(tmp_path):
+    archive_path = tmp_path / "hfc_asfr_bo.zip"
+    txt = (
+        "Country, Region, Urban, Origin, Year1, Year2, Age, AgeInt, AgeDef, Vitality, "
+        "ASFR, ASFR1, ASFR2, ASFR3P, Collection, SourceType, RefCode, Note, Split\n"
+        "AUT, ., Total, Native, 2000, 2000, 25, 1, ACY, Period, 0.12, 0.04, 0.05, 0.03, "
+        "HFC, Official, AUT_01, Note, 0\n"
+        "BEL, ., Total, Native, 2001, 2001, 26, 1, ACY, Period, 0.13, 0.05, 0.05, 0.03, "
+        "HFC, Official, BEL_01, Note, 0\n"
+    )
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("HFC_ASFR_BO.txt", txt)
+
+    observations, _ = load_fertility_archives(
+        hfc_zips=[archive_path],
+        downloaded_on="2026-12-30",
+    )
+    assert set(observations["iso3"]) == {"AUT", "BEL"}
+    assert set(observations["measure_family"]) == {"asfr"}
+    assert set(observations["birth_order_scope"]) == {"by_order"}
+    assert set(observations["birth_order"]) == {"1", "2", "3P"}
+    assert set(observations["year"]) == {2000, 2001}
+    assert observations["source_type"].eq("Official").all()
