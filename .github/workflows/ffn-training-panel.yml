@@ -1,0 +1,109 @@
+name: Build FFN training panel
+
+on:
+  workflow_dispatch:
+    inputs:
+      start_origin_year:
+        description: First forecast origin year
+        required: false
+        default: "1960"
+      end_origin_year:
+        description: Last forecast origin year
+        required: false
+        default: "2024"
+      feature_lag_years:
+        description: Minimum years between latest input year and forecast origin
+        required: false
+        default: "1"
+  schedule:
+    - cron: "30 4 15 * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffn-training-panel-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install project
+        run: python -m pip install -e ".[dev]"
+      - name: Download the current public demographic database Release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p data/database
+          curl --retry 4 --retry-all-errors --fail --location \
+            https://github.com/ovodilen/FertilityForecastLab/releases/download/fertility-demography-latest/fertility_demography.duckdb \
+            --output data/database/fertility_demography.duckdb
+          curl --retry 4 --retry-all-errors --fail --location \
+            https://github.com/ovodilen/FertilityForecastLab/releases/download/fertility-demography-latest/fertility_demography.manifest.json \
+            --output data/database/fertility_demography.manifest.json
+      - name: Verify database checksum
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          database = Path("data/database/fertility_demography.duckdb")
+          manifest = json.loads(
+              Path("data/database/fertility_demography.manifest.json").read_text()
+          )
+          digest = hashlib.sha256(database.read_bytes()).hexdigest()
+          expected = manifest["database_sha256"]
+          if digest != expected:
+              raise SystemExit(f"Database SHA-256 mismatch: {digest} != {expected}")
+          print(f"Verified public demographic database: {database.stat().st_size:,} bytes")
+          PY
+      - name: Build leakage-aware country-origin-horizon panel
+        env:
+          START_ORIGIN_YEAR: \${{ inputs.start_origin_year || '1960' }}
+          END_ORIGIN_YEAR: \${{ inputs.end_origin_year || '2024' }}
+          FEATURE_LAG_YEARS: \${{ inputs.feature_lag_years || '1' }}
+        run: |
+          python scripts/build_training_panel.py \
+            --database data/database/fertility_demography.duckdb \
+            --output-dir data/training \
+            --start-origin-year "$START_ORIGIN_YEAR" \
+            --end-origin-year "$END_ORIGIN_YEAR" \
+            --horizons 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 \
+            --feature-lag-years "$FEATURE_LAG_YEARS"
+      - name: Check generated panel manifest
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          manifest = json.loads(Path("data/training/ffn_training_manifest.json").read_text())
+          checks = manifest["validation"]
+          if not all(checks.values()):
+              raise SystemExit(f"Training panel validation failed: {checks}")
+          if manifest["rows"] <= 0 or manifest["feature_count"] <= 0:
+              raise SystemExit(f"Training panel is empty: {manifest}")
+          print(
+              f"FFN panel: {manifest['rows']:,} rows, "
+              f"{manifest['countries']:,} countries, "
+              f"{manifest['feature_count']:,} numeric features, "
+              f"horizons={manifest['horizons']}"
+          )
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffn-training-panel-\${{ github.run_number }}
+          path: |
+            data/training/ffn_training_panel.parquet
+            data/training/ffn_feature_catalog.csv
+            data/training/ffn_feature_provenance.parquet
+            data/training/ffn_training_manifest.json
+          if-no-files-found: error
+          retention-days: 90
