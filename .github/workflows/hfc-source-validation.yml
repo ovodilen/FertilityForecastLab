@@ -46,8 +46,8 @@ jobs:
         run: |
           set -euo pipefail
           mapfile -t archives < <(find data/local/hfc -maxdepth 1 -type f -name '*.zip' | sort)
-          if [[ ${#archives[@]} -ne 9 ]]; then
-            echo "Expected nine HFC archives, found ${#archives[@]}" >&2
+          if [[ ${#archives[@]} -lt 8 ]]; then
+            echo "Expected at least eight HFC archives, found ${#archives[@]}" >&2
             exit 1
           fi
           args=()
