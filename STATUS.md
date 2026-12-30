@@ -17,12 +17,12 @@
 
 ## Integration under review: pooled spline quantile regression
 
-The NeuralTFR paper's pooled spline quantile-regression baseline is integrated on branch `codex/add-pooled-spline-qr-2026-12-30`. The importer uses the authors' recorded forecasts at pinned upstream commit `376fb7611a368f9e79d739a36612981cc35e77d7`; it does not retrain the model or copy upstream data/code into this repository.
+The NeuralTFR paper's pooled spline quantile-regression baseline is integrated on branch `codex/add-pooled-spline-qr-2026-12-30`. Historical and origin-2023 forecasts are imported from recorded outputs at pinned upstream commit `376fb7611a368f9e79d739a36612981cc35e77d7`. The NeuralTFR refresh workflow additionally fits the same pinned author implementation on the exact origin-2025 panel used by NeuralTFR-2025; upstream source and restricted training data are not copied into this repository.
 
 - The historical full-country backtest adds PooledSplineQR as a fourth method at origins 1995, 2000 and 2006, with the same strict observed country-origin-year intersection as ABM, NeuralTFR and BayesTFR.
 - The 2023-origin long-run scenario adds PooledSplineQR as a fifth method only through 2038. It is not extrapolated to 2100; the post-2038 comparison remains ABM, BayesTFR and IHME GBD 2021.
-- The importer validates WPP location mapping, test-row selection, all five quantiles and non-crossing quantile order.
-- The branch CI passes all 85 tests. Data-backed forecast scores are still pending: the upstream Parquet files have not yet been run through the updated WPP workflows. The archived three-model figures below are not results for the four-model benchmark.
+- The importer validates WPP location mapping, test-row selection, all five quantiles and non-crossing quantile order. The origin-2025 fit saves a coefficient checkpoint and a manifest with data, forecast and model hashes plus the exact hyperparameters.
+- The branch CI passed 85 tests before the latest origin-2025 same-panel additions; CI for those additions is pending. The 2025 spline fit and direct trajectory comparison are not yet run. The archived three-model figures below are not results for the four-model benchmark.
 
 ## Historical ABM v0.2 pilot — current independent-seed baseline
 
