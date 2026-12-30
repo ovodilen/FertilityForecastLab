@@ -765,10 +765,15 @@ def build_database(raw_dir: Path, db_path: Path, empirical_tfr_path: Path,
         connection.execute("CREATE INDEX IF NOT EXISTS idx_obs_geo_year ON observations(iso3, year)")
         connection.execute("CREATE INDEX IF NOT EXISTS idx_obs_indicator ON observations(indicator_code)")
         connection.execute("""
-            CREATE OR REPLACE VIEW historical_training_candidates AS
+            CREATE OR REPLACE VIEW historical_predictors AS
+            SELECT * FROM observations
+            WHERE is_projection = FALSE AND feature_role = 'predictor'
+        """)
+        connection.execute("""
+            CREATE OR REPLACE VIEW historical_lagged_inputs AS
             SELECT * FROM observations
             WHERE is_projection = FALSE
-              AND feature_role IN ('predictor', 'target_proxy', 'target_component', 'target')
+              AND feature_role IN ('target_proxy', 'target_component')
         """)
         connection.execute("""
             CREATE OR REPLACE VIEW target_tfr AS
@@ -800,13 +805,19 @@ def build_database(raw_dir: Path, db_path: Path, empirical_tfr_path: Path,
         "schema_version": "1.0.0",
         "historical_cutoff_wpp": 2023,
         "wpp_togo_demographic_update_applied": demo_update is not None,
+        "wpp_togo_exposure_update_applied": (
+            raw_dir / "update_2026_01_19"
+            / "WPP2024_PopulationExposureBySingleAgeSex_Medium_Update.csv"
+        ).is_file(),
         "wdi_year_range": [start_year, end_year],
         "wdi_indicator_count": len(WDI_INDICATORS),
         "counts": counts,
         "database_sha256": sha256_file(db_path),
         "data_policy": (
             "Raw and normalized observations preserve source, release, estimate/projection "
-            "status and feature role. Projection rows are excluded from historical training candidates."
+            "status and feature role. Only historical_predictors is safe for direct lag-free "
+            "predictor selection; historical_lagged_inputs contains fertility target proxies "
+            "and ASFR components that must be shifted to prior years by the trainer."
         ),
     }
     manifest_path = db_path.with_suffix(".manifest.json")
