@@ -292,7 +292,11 @@ def test_hfc_official_all_country_birth_order_header_with_spaces_after_commas(tm
     )
     assert set(observations["iso3"]) == {"AUT", "BEL"}
     assert set(observations["measure_family"]) == {"asfr"}
-    assert set(observations["birth_order_scope"]) == {"by_order"}
-    assert set(observations["birth_order"]) == {"1", "2", "3P"}
+    assert set(observations["birth_order_scope"]) == {"by_order", "all_orders_combined"}
+    order_rows = observations.loc[observations["birth_order"].notna()]
+    total_rows = observations.loc[observations["birth_order"].isna()]
+    assert set(order_rows["birth_order"]) == {"1", "2", "3P"}
+    assert order_rows["birth_order_scope"].eq("by_order").all()
+    assert total_rows["birth_order_scope"].eq("all_orders_combined").all()
     assert set(observations["year"]) == {2000, 2001}
     assert observations["source_type"].eq("Official").all()
