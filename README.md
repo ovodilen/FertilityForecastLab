@@ -157,3 +157,19 @@ The intake preserves model-estimate versus projection status and separates direc
 ## FFN model-ready training panel
 
 The source-aware feature database is transformed into country × forecast-origin × horizon training examples by [`scripts/build_training_panel.py`](scripts/build_training_panel.py). See [`docs/training_panel.md`](docs/training_panel.md) for the leakage rules, feature families, validation scheme and local commands. Generated Parquet files are kept out of Git and published as a reproducible Actions artifact.
+
+
+## FertilityFusionNet: собственная многопоточная нейросетевая модель
+
+Помимо сравнения внешних моделей, проект добавляет собственную архитектуру FFN: свёрточный энкодер возрастного профиля ASFR/qx, энкодер демографической пирамиды, социально-экономический контекст и GRU+attention для истории когорт по Lexis. Горизонтный декодер строит квантильный прогноз TFR на 1–15 лет (2.5%, 10%, 50%, 90%, 97.5%).
+
+Панель данных для неё создаётся командами из раздела [training panel](docs/training_panel.md). Спецификация модели, temporal split, baseline и cohort-encoder ablation описаны в [FertilityFusionNet](docs/fertility_fusion_net.md).
+
+Для обучения устанавливается дополнительная зависимость PyTorch:
+~~~bash
+pip install -e ".[dev,training]"
+python scripts/train_fertility_fusion_net.py --panel-dir data/training --output-dir models/fertility-fusion-net/full
+python scripts/train_fertility_fusion_net.py --panel-dir data/training --output-dir models/fertility-fusion-net/static-only --static-only
+~~~
+
+Полная модель обязательно сравнивается с persistence baseline (последний доступный TFR) и matched static-only ablation без когортного энкодера. Веса считаются научно валидированными только после проверки temporal test и country-held-out test; само появление checkpoint не означает улучшения качества.

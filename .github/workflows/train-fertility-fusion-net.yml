@@ -1,0 +1,210 @@
+name: Train FertilityFusionNet and matched ablation
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/train-fertility-fusion-net.yml"
+      - "pyproject.toml"
+      - "src/fertility_lab/fertility_fusion_net.py"
+      - "src/fertility_lab/ffn_training.py"
+      - "scripts/train_fertility_fusion_net.py"
+      - "scripts/compare_ffn_ablation.py"
+      - "scripts/build_training_panel.py"
+      - "src/fertility_lab/training_panel.py"
+  workflow_dispatch:
+    inputs:
+      epochs:
+        description: Maximum training epochs for each model
+        required: false
+        default: "30"
+      seed:
+        description: Random seed shared by the matched models
+        required: false
+        default: "1234"
+  schedule:
+    - cron: "15 3 20 * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fertility-fusion-net-training-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install project and development dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Install CPU-only PyTorch
+        run: python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.2,<3"
+      - name: Download public demographic database
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p data/database
+          curl --retry 4 --retry-all-errors --fail --location \
+            https://github.com/ovodilen/FertilityForecastLab/releases/download/fertility-demography-latest/fertility_demography.duckdb \
+            --output data/database/fertility_demography.duckdb
+          curl --retry 4 --retry-all-errors --fail --location \
+            https://github.com/ovodilen/FertilityForecastLab/releases/download/fertility-demography-latest/fertility_demography.manifest.json \
+            --output data/database/fertility_demography.manifest.json
+      - name: Verify database SHA-256
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          database = Path("data/database/fertility_demography.duckdb")
+          source_manifest = json.loads(
+              Path("data/database/fertility_demography.manifest.json").read_text()
+          )
+          sha = hashlib.sha256()
+          with database.open("rb") as stream:
+              for block in iter(lambda: stream.read(1024 * 1024), b""):
+                  sha.update(block)
+          actual = sha.hexdigest()
+          if actual != source_manifest["database_sha256"]:
+              raise SystemExit(
+                  f"Public demographic database checksum mismatch: "
+                  f"{actual} != {source_manifest['database_sha256']}"
+              )
+          print(f"Verified public demographic database ({database.stat().st_size:,} bytes)")
+          PY
+      - name: Build leakage-aware static and cohort training inputs
+        run: |
+          python scripts/build_training_panel.py \
+            --database data/database/fertility_demography.duckdb \
+            --output-dir data/training \
+            --start-origin-year 1960 \
+            --end-origin-year 2024 \
+            --horizons 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 \
+            --feature-lag-years 1 \
+            --cohort-lookback-years 10
+      - name: Verify training input manifest
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          manifest = json.loads(Path("data/training/ffn_training_manifest.json").read_text())
+          if not all(manifest["validation"].values()):
+              raise SystemExit(f"Input panel failed leakage checks: {manifest['validation']}")
+          if manifest["rows"] <= 0 or manifest["cohort_sequence_rows"] <= 0:
+              raise SystemExit("Static or cohort training input is empty")
+          print(
+              f"Static panel: {manifest['rows']:,} rows, "
+              f"{manifest['countries']:,} countries, "
+              f"{manifest['feature_count']:,} numeric features"
+          )
+          print(
+              f"Cohort sequence: {manifest['cohort_sequence_rows']:,} rows, "
+              f"{manifest['cohort_count']:,} country-origin-cohort combinations"
+          )
+          PY
+      - name: Train full FertilityFusionNet
+        env:
+          TRAIN_EPOCHS: ${{ inputs.epochs || '30' }}
+          TRAIN_SEED: ${{ inputs.seed || '1234' }}
+        run: |
+          python scripts/train_fertility_fusion_net.py \
+            --panel-dir data/training \
+            --output-dir models/fertility-fusion-net/full \
+            --seed "$TRAIN_SEED" \
+            --train-target-end-year 2000 \
+            --validation-target-end-year 2005 \
+            --validation-origin-start-year 2000 \
+            --test-origin-start-year 2005 \
+            --epochs "$TRAIN_EPOCHS" \
+            --batch-size 128 \
+            --patience 6
+      - name: Train matched static-only ablation
+        env:
+          TRAIN_EPOCHS: ${{ inputs.epochs || '30' }}
+          TRAIN_SEED: ${{ inputs.seed || '1234' }}
+        run: |
+          python scripts/train_fertility_fusion_net.py \
+            --panel-dir data/training \
+            --output-dir models/fertility-fusion-net/static-only \
+            --seed "$TRAIN_SEED" \
+            --train-target-end-year 2000 \
+            --validation-target-end-year 2005 \
+            --validation-origin-start-year 2000 \
+            --test-origin-start-year 2005 \
+            --epochs "$TRAIN_EPOCHS" \
+            --batch-size 128 \
+            --patience 6 \
+            --static-only
+      - name: Compare cohort branch, static-only ablation and persistence baseline
+        run: |
+          python scripts/compare_ffn_ablation.py \
+            --full models/fertility-fusion-net/full/ffn_test_metrics_by_horizon.csv \
+            --static-only models/fertility-fusion-net/static-only/ffn_test_metrics_by_horizon.csv \
+            --out models/fertility-fusion-net/ffn_ablation_comparison.csv
+      - name: Validate checkpoints and matched data splits
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          root = Path("models/fertility-fusion-net")
+          full = json.loads((root / "full/ffn_model_manifest.json").read_text())
+          static = json.loads((root / "static-only/ffn_model_manifest.json").read_text())
+
+          if full["heldout_countries"] != static["heldout_countries"]:
+              raise SystemExit("Full and static-only models used different country holdouts")
+          for field in (
+              "training_target_cells",
+              "validation_target_cells",
+              "temporal_test_target_cells",
+              "country_holdout_test_target_cells",
+          ):
+              if full[field] != static[field]:
+                  raise SystemExit(f"Models used different {field}: {full[field]} != {static[field]}")
+
+          for name, manifest in (("full", full), ("static-only", static)):
+              checkpoint = root / name / "fertility_fusion_net.pt"
+              digest = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
+              if digest != manifest["model_weights_sha256"]:
+                  raise SystemExit(f"{name} checkpoint checksum mismatch")
+              if manifest["epochs_completed"] <= 0:
+                  raise SystemExit(f"{name} model did not complete an epoch")
+          print("Both checkpoints exist, checksums pass, and split membership is identical.")
+          PY
+      - name: Commit trained model weights and reports to main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add \
+            models/fertility-fusion-net/full/ \
+            models/fertility-fusion-net/static-only/ \
+            models/fertility-fusion-net/ffn_ablation_comparison.csv
+          if git diff --cached --quiet; then
+            echo "Model artifacts are unchanged; no commit is needed."
+          else
+            git commit -m "Train FertilityFusionNet and matched static-only model"
+            git push origin HEAD:main
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fertility-fusion-net-${{ github.run_number }}
+          path: |
+            models/fertility-fusion-net/full/
+            models/fertility-fusion-net/static-only/
+            models/fertility-fusion-net/ffn_ablation_comparison.csv
+            data/training/ffn_training_manifest.json
+            data/training/ffn_feature_catalog.csv
+          if-no-files-found: error
+          retention-days: 90
