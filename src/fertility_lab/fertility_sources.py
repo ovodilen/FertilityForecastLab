@@ -473,7 +473,7 @@ def _normalise_hfc_file(
 
 def load_fertility_archives(
     *,
-    hfd_zip: Path | None = None,
+    hfd_zips: Iterable[Path] = (),
     hfc_zips: Iterable[Path] = (),
     downloaded_on: str | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -483,8 +483,7 @@ def load_fertility_archives(
     manifests: list[dict] = []
 
     archives: list[tuple[str, Path]] = []
-    if hfd_zip is not None:
-        archives.append(("human_fertility_database", Path(hfd_zip)))
+    archives.extend(("human_fertility_database", Path(path)) for path in hfd_zips)
     archives.extend(("human_fertility_collection", Path(path)) for path in hfc_zips)
 
     for source_id, path in archives:
@@ -537,7 +536,7 @@ def load_fertility_archives(
 def build_local_fertility_database(
     *,
     output: Path = Path("data/local/fertility_sources.duckdb"),
-    hfd_zip: Path | None = None,
+    hfd_zips: Iterable[Path] = (),
     hfc_zips: Iterable[Path] = (),
     downloaded_on: str | None = None,
 ) -> dict:
@@ -547,7 +546,7 @@ def build_local_fertility_database(
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
     observations, manifests = load_fertility_archives(
-        hfd_zip=hfd_zip,
+        hfd_zips=hfd_zips,
         hfc_zips=hfc_zips,
         downloaded_on=downloaded_on,
     )
