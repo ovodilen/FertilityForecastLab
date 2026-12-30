@@ -34,11 +34,11 @@ def compare(full_path: Path, static_path: Path) -> pd.DataFrame:
         "n_countries": "full_n_countries",
         "MAE": "full_MAE",
         "RMSE": "full_RMSE",
-        "baseline_last_tfr_MAE": "baseline_MAE",
-        "baseline_last_tfr_RMSE": "baseline_RMSE",
+        "baseline_last_tfr_MAE": "full_baseline_MAE",
+        "baseline_last_tfr_RMSE": "full_baseline_RMSE",
         "model_MAE_on_baseline_subset": "full_MAE_on_baseline_subset",
         "model_RMSE_on_baseline_subset": "full_RMSE_on_baseline_subset",
-        "baseline_last_tfr_n": "baseline_n",
+        "baseline_last_tfr_n": "full_baseline_n",
         "pinball_50": "full_pinball_50",
         "coverage_80": "full_coverage_80",
         "coverage_95": "full_coverage_95",
@@ -50,6 +50,8 @@ def compare(full_path: Path, static_path: Path) -> pd.DataFrame:
         "RMSE": "static_only_RMSE",
         "model_MAE_on_baseline_subset": "static_only_MAE_on_baseline_subset",
         "model_RMSE_on_baseline_subset": "static_only_RMSE_on_baseline_subset",
+        "baseline_last_tfr_MAE": "static_only_baseline_MAE",
+        "baseline_last_tfr_RMSE": "static_only_baseline_RMSE",
         "baseline_last_tfr_n": "static_only_baseline_n",
         "pinball_50": "static_only_pinball_50",
         "coverage_80": "static_only_coverage_80",
@@ -74,13 +76,15 @@ def compare(full_path: Path, static_path: Path) -> pd.DataFrame:
         100.0 * (merged["static_only_MAE"] - merged["full_MAE"])
         / merged["static_only_MAE"].where(merged["static_only_MAE"] != 0)
     )
-    if not merged["baseline_n"].equals(merged["static_only_baseline_n"]):
+    if not merged["full_baseline_n"].equals(merged["static_only_baseline_n"]):
         raise ValueError("Full and static-only models used different persistence-baseline subsets")
+    if not merged["full_baseline_MAE"].equals(merged["static_only_baseline_MAE"]):
+        raise ValueError("Full and static-only models report different persistence-baseline MAE")
     merged["full_minus_baseline_MAE"] = (
-        merged["full_MAE_on_baseline_subset"] - merged["baseline_MAE"]
+        merged["full_MAE_on_baseline_subset"] - merged["full_baseline_MAE"]
     )
     merged["static_minus_baseline_MAE"] = (
-        merged["static_only_MAE_on_baseline_subset"] - merged["baseline_MAE"]
+        merged["static_only_MAE_on_baseline_subset"] - merged["static_only_baseline_MAE"]
     )
     return merged.sort_values(KEYS).reset_index(drop=True)
 
