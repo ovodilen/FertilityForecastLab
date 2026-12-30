@@ -22,7 +22,7 @@ permissions:
 
 concurrency:
   group: longrun-scenario-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 env:
   BAYESTFR_ITER2: "65000"
