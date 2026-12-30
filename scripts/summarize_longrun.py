@@ -169,7 +169,7 @@ def summarize_milestones(
             w = weight_map.reindex(common).to_numpy(dtype=float)
             differences.append({
                 "year": year,
-                "comparison": "four-way" if year == 2038 else "three-way",
+                "comparison": "five-way" if year == 2038 else "three-way",
                 "model_a": model_a,
                 "model_b": model_b,
                 "common_countries": len(common),
