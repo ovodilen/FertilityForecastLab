@@ -391,7 +391,7 @@ def wpp_indicator_observations(path: Path, notes_path: Path) -> tuple[pd.DataFra
     frame = pd.read_csv(path, low_memory=False)
     frame = _country_rows(frame)
     notes = _read_wpp_notes(notes_path)
-    id_columns = set(WPP_ID_COLUMNS) | {"iso3", "geo_name", "year"}
+    id_columns = set(WPP_ID_COLUMNS) | {"iso3", "loc_id", "geo_name", "year"}
     value_columns = []
     for column in frame.columns:
         if column in id_columns:
@@ -401,8 +401,8 @@ def wpp_indicator_observations(path: Path, notes_path: Path) -> tuple[pd.DataFra
             value_columns.append(column)
     if not value_columns:
         raise ValueError("No numeric WPP demographic indicators were found")
-    long = frame[["iso3", "geo_name", "year", *value_columns]].melt(
-        id_vars=["iso3", "geo_name", "year"],
+    long = frame[["iso3", "loc_id", "geo_name", "year", *value_columns]].melt(
+        id_vars=["iso3", "loc_id", "geo_name", "year"],
         var_name="indicator_code",
         value_name="value",
     )
