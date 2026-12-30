@@ -10,7 +10,7 @@ Download all nine public HFC ZIPs into this ignored local directory:
 python scripts/download_fertility_sources.py --all-hfc
 ~~~
 
-The download manifest records all successful ZIPs and any failed URLs. Rerun the same command to retry missing files; use --refresh to update cached ZIPs or --require-all to require all nine files.
+The download manifest records all successful ZIPs and any failed URLs. Downloads are sequential by default to avoid rate limits. Rerun the same command to retry missing files; use --workers to increase concurrency deliberately, --refresh to update cached ZIPs or --require-all to require all nine files.
 
 Import multiple HFD output archives (after registration) and HFC ZIPs:
 
