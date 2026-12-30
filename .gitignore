@@ -25,3 +25,9 @@ data/local/russia_nes/
 data/database/*.duckdb
 data/database/*.manifest.json
 *.duckdb
+
+# Registered/restricted fertility archives stay in the local-only overlay.
+data/local/hfd/
+data/local/hfc/
+data/local/fertility_sources.duckdb
+data/local/fertility_sources.manifest.json

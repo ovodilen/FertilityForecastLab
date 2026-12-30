@@ -1,0 +1,127 @@
+name: Validate local HFC source intake
+
+on:
+  push:
+    branches:
+      - main
+      - codex/hfd-hfc-intake-2026-12-30
+    paths:
+      - ".github/workflows/hfc-source-validation.yml"
+      - "scripts/download_fertility_sources.py"
+      - "scripts/import_fertility_sources.py"
+      - "src/fertility_lab/fertility_sources.py"
+      - "tests/test_fertility_sources.py"
+  pull_request:
+    paths:
+      - ".github/workflows/hfc-source-validation.yml"
+      - "scripts/download_fertility_sources.py"
+      - "scripts/import_fertility_sources.py"
+      - "src/fertility_lab/fertility_sources.py"
+      - "tests/test_fertility_sources.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hfc-source-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-hfc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install project
+        run: python -m pip install -e ".[dev]"
+      - name: Download official HFC archives to ephemeral local workspace
+        run: python scripts/download_fertility_sources.py --all-hfc --workers 1 --timeout 45 --retries 3
+      - name: Import HFC archives into ephemeral local DuckDB
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t archives < <(find data/local/hfc -maxdepth 1 -type f -name '*.zip' | sort)
+          if [[ ${#archives[@]} -lt 1 ]]; then
+            echo "No HFC archives were downloaded" >&2
+            exit 1
+          fi
+          echo "Downloaded ${#archives[@]} HFC archive(s); SQL coverage checks below validate required measures and strata."
+          args=()
+          for archive in "${archives[@]}"; do
+            args+=(--hfc-zip "$archive")
+          done
+          python scripts/import_fertility_sources.py \
+            "${args[@]}" \
+            --output data/local/fertility_sources.duckdb
+      - name: Validate HFC coverage and metadata without exporting observations
+        run: |
+          python - <<'PY'
+          import duckdb
+
+          db = duckdb.connect("data/local/fertility_sources.duckdb", read_only=True)
+          rows = db.execute("SELECT COUNT(*) FROM fertility_observations").fetchone()[0]
+          if rows == 0:
+              raise SystemExit("HFC import produced no observations")
+
+          families = {
+              row[0] for row in db.execute(
+                  "SELECT DISTINCT measure_family FROM fertility_observations"
+              ).fetchall()
+          }
+          required = {"asfr", "tfr", "mab"}
+          missing = required - families
+          if missing:
+              raise SystemExit(f"Missing HFC measures: {sorted(missing)}")
+
+          sexes = {
+              row[0] for row in db.execute(
+                  "SELECT DISTINCT sex FROM fertility_observations"
+              ).fetchall()
+          }
+          if not {"female", "male"}.issubset(sexes):
+              raise SystemExit(f"Missing sex-disaggregated HFC data: {sorted(sexes)}")
+
+          scopes = {
+              row[0] for row in db.execute(
+                  "SELECT DISTINCT birth_order_scope FROM fertility_observations"
+              ).fetchall()
+          }
+          if not {"by_order", "all_orders_combined"}.issubset(scopes):
+              raise SystemExit(f"Missing birth-order HFC data: {sorted(scopes)}")
+
+          age_scales = {
+              row[0] for row in db.execute(
+                  "SELECT DISTINCT age_scale FROM fertility_observations "
+                  "WHERE measure_family='asfr'"
+              ).fetchall()
+          }
+          if not {"standardized", "original"}.issubset(age_scales):
+              raise SystemExit(f"Missing HFC age scales: {sorted(age_scales)}")
+
+          interval_rows = db.execute(
+              "SELECT COUNT(*) FROM fertility_observations "
+              "WHERE year_start IS NOT NULL AND year_end IS NOT NULL"
+          ).fetchone()[0]
+          if interval_rows == 0:
+              raise SystemExit("HFC Year1/Year2 period metadata were not preserved")
+
+          public_rows = db.execute(
+              "SELECT COUNT(*) FROM fertility_observations "
+              "WHERE public_release_allowed IS DISTINCT FROM FALSE"
+          ).fetchone()[0]
+          if public_rows:
+              raise SystemExit("Local HFC overlay has records marked as public-release-allowed")
+
+          print(
+              f"Validated HFC local intake: {rows:,} observations; "
+              f"measures={sorted(families)}; sexes={sorted(sexes)}; "
+              f"age_scales={sorted(age_scales)}; period_rows={interval_rows:,}. "
+              "No source archives, database or observation rows were uploaded."
+          )
+          db.close()
+          PY
