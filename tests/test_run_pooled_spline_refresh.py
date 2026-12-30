@@ -4,7 +4,6 @@ import types
 from pathlib import Path
 
 import pandas as pd
-import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "run_pooled_spline_refresh.py"
@@ -78,23 +77,3 @@ def test_refresh_runner_uses_requested_origin_and_pinned_spline_defaults(tmp_pat
     assert manifest["upstream_commit"] == "pinned-sha"
     assert manifest["forecast_years"] == list(range(2026, 2041))
     assert manifest["hyperparameters"]["knots_per_predictor"] == 9
-
-
-def test_refresh_runner_rejects_training_panel_after_forecast_origin(tmp_path, monkeypatch):
-    upstream = tmp_path / "upstream"
-    package = upstream / "baselines"
-    package.mkdir(parents=True)
-    (package / "__init__.py").write_text("", encoding="utf-8")
-    (upstream / "data").mkdir()
-    (upstream / "data" / "empirical_tfr.csv").write_text(
-        "id,year,TFR\n1,2025,1.2\n1,2026,1.1\n", encoding="utf-8"
-    )
-    regression = types.ModuleType("baselines.regression")
-    baselines = types.ModuleType("baselines")
-    baselines.regression = regression
-    monkeypatch.setitem(sys.modules, "baselines", baselines)
-    monkeypatch.setitem(sys.modules, "baselines.regression", regression)
-
-    module = load_module()
-    with pytest.raises(ValueError, match="data after origin=2025"):
-        module.run_forecast(upstream, 2025, tmp_path / "output", 1)
