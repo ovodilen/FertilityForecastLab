@@ -316,6 +316,29 @@ def pairwise(country: pd.DataFrame) -> pd.DataFrame:
         result["p_holm"] = adjusted
     return result
 
+def write_public_outputs(
+    outdir: Path,
+    scores: pd.DataFrame,
+    countries: pd.DataFrame,
+    coverage: pd.DataFrame,
+    pairs: pd.DataFrame,
+    counts: pd.DataFrame,
+    forecasts: pd.DataFrame,
+) -> None:
+    """Write public outputs without redistributing IHME country-level rows."""
+    outdir.mkdir(parents=True, exist_ok=True)
+    scores.to_csv(outdir / "scores_by_window.csv", index=False)
+    countries.loc[countries["model"] != "IHME GBD 2021"].to_csv(
+        outdir / "country_scores.csv", index=False
+    )
+    coverage.to_csv(outdir / "coverage_by_country_year.csv", index=False)
+    pairs.to_csv(outdir / "paired_country_bootstrap.csv", index=False)
+    counts.to_csv(outdir / "observed_coverage.csv", index=False)
+    forecasts.loc[forecasts["model"] != "IHME GBD 2021"].to_csv(
+        outdir / "forecasts_non_ihme.csv", index=False
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--abm", type=Path, required=True)
@@ -411,19 +434,8 @@ def main() -> None:
         countries=("iso3", "nunique"), rows=("tfr", "size")
     )
 
-    args.outdir.mkdir(parents=True, exist_ok=True)
-    scores.to_csv(args.outdir / "scores_by_window.csv", index=False)
-    # IHME country-level forecasts/scores are restricted: keep them only in memory
-    # for aggregate metrics and paired tests; never put country rows in the artifact.
-    countries.loc[countries["model"] != "IHME GBD 2021"].to_csv(
-        args.outdir / "country_scores.csv", index=False
-    )
-    coverage.to_csv(args.outdir / "coverage_by_country_year.csv", index=False)
-    pairs.to_csv(args.outdir / "paired_country_bootstrap.csv", index=False)
-    counts.to_csv(args.outdir / "observed_coverage.csv", index=False)
-    # Do not export country-year IHME forecast values under IHME's redistribution terms.
-    forecasts.loc[forecasts["model"] != "IHME GBD 2021"].to_csv(
-        args.outdir / "forecasts_non_ihme.csv", index=False
+    write_public_outputs(
+        args.outdir, scores, countries, coverage, pairs, counts, forecasts
     )
     manifest = {
         "origin": args.origin,
