@@ -17,7 +17,7 @@ The model receives a 101-age sequence with four channels:
 3. ASFR availability mask;
 4. qx availability mask.
 
-A small 1D convolutional network extracts the age-shape representation. The ordering of ages is retained, so the encoder can learn shifts, broadening and concentration of the fertility schedule.
+A small 1D convolutional network extracts the age-shape representation. Adaptive pooling retains eight ordered age segments before projection, so the encoder preserves coarse peak location and schedule breadth instead of averaging the whole age axis into one scalar-like summary.
 
 ### 2. Population-pyramid encoder
 
