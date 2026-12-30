@@ -325,8 +325,15 @@ def _hfc_filename(name: str) -> tuple[str, bool, str, str, str, str] | None:
     family = parts[0]
     variant = parts[1] if len(parts) > 1 else "UNKNOWN"
     order_specific = variant == "BO"
-    age_scale = "standardized" if "STAND" in family else "original"
-    source_variant = "pooled" if "STAND" in family or "TFRMAB" in family else "single_source"
+    if "STAND" in family:
+        age_scale = "standardized"
+    elif family.startswith("ASFR"):
+        age_scale = "original"
+    else:
+        age_scale = "not_applicable"
+    # SourceType in each HFC record is authoritative; do not infer pooling from
+    # the filename or confuse age scale with how the underlying source was built.
+    source_variant = "official_archive"
     return location, order_specific, family.casefold(), sex, age_scale, source_variant
 
 
