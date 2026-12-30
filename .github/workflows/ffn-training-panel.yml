@@ -1,6 +1,14 @@
 name: Build FFN training panel
 
 on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/ffn-training-panel.yml"
+      - "scripts/build_training_panel.py"
+      - "src/fertility_lab/training_panel.py"
+      - "tests/test_training_panel.py"
   workflow_dispatch:
     inputs:
       start_origin_year:
