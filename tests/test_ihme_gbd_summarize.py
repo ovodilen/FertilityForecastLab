@@ -44,7 +44,7 @@ def write_wpp_panel(path: Path):
     pd.DataFrame(rows).to_csv(path, index=False)
 
 
-def test_milestone_summary_compares_four_models_then_three_models(tmp_path):
+def test_milestone_summary_compares_five_models_then_three_models(tmp_path):
     module = load_module()
     forecast = synthetic_forecasts(module)
     panel = tmp_path / "wpp.csv"
@@ -54,10 +54,10 @@ def test_milestone_summary_compares_four_models_then_three_models(tmp_path):
 
     assert set(summary.loc[summary.year == 2038, "model"]) == module.MODELS_AT_MILESTONE[2038]
     assert set(summary.loc[summary.year == 2050, "model"]) == module.MODELS_AT_MILESTONE[2050]
-    assert coverage.set_index("year").loc[2038, "comparison"] == "four-way"
+    assert coverage.set_index("year").loc[2038, "comparison"] == "five-way"
     assert coverage.set_index("year").loc[2100, "comparison"] == "three-way"
     assert summary.common_countries.eq(2).all()
-    assert len(pairwise.loc[pairwise.year == 2038]) == 6
+    assert len(pairwise.loc[pairwise.year == 2038]) == 10
     assert len(pairwise.loc[pairwise.year == 2050]) == 3
     assert pairwise.loc[
         (pairwise.year == 2038)
@@ -77,6 +77,7 @@ def test_milestone_summary_does_not_compare_neuraltfr_after_2038(tmp_path):
 
     later_models = set(summary.loc[summary.year == 2100, "model"])
     assert "NeuralTFR" not in later_models
+    assert "PooledSplineQR" not in later_models
     assert later_models == {"ABM-reconstruction", "BayesTFR", "IHME GBD 2021"}
 
 
