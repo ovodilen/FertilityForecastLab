@@ -88,6 +88,12 @@ def test_hfc_filename_identifies_age_scale_sex_and_order():
     assert _hfc_filename("AUT_TFRMAB_TOT.txt") == (
         "AUT", False, "tfrmab", "female", "not_applicable", "official_archive"
     )
+    assert _hfc_filename("AUT_01_BO.txt") == (
+        "AUT", True, "asfr_source_specific", "female", "original", "source_specific"
+    )
+    assert _hfc_filename("m_AUT_01_TOT.txt") == (
+        "AUT", False, "asfr_source_specific", "male", "original", "source_specific"
+    )
 
 
 def test_hfc_standardized_zip_preserves_period_age_order_and_provenance(tmp_path):
@@ -240,3 +246,27 @@ def test_hfc_all_country_file_uses_row_iso3_not_archive_stub(tmp_path):
     assert set(observations["iso3"]) == {"AUT", "BEL"}
     assert set(observations["area_code"]) == {"AUT", "BEL"}
     assert observations["location_name"].isna().all()
+
+
+
+def test_hfc_original_source_specific_archive_uses_reference_filenames(tmp_path):
+    archive_path = tmp_path / "hfc_asfr_original_bo.zip"
+    csv = (
+        "Country,Region,Urban,Origin,Year1,Year2,Age,AgeInt,AgeDef,Vitality,"
+        "ASFR1,ASFR2,Collection,SourceType,RefCode,Note,Split\n"
+        "AUT,All,Total,Native,2000,2000,25,1,ACY,Period,0.04,0.05,"
+        "HFC,Official,01,Note,0\n"
+    )
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("AUT_01_BO.txt", csv)
+
+    observations, _ = load_fertility_archives(
+        hfc_zips=[archive_path],
+        downloaded_on="2026-12-30",
+    )
+    assert len(observations) == 2
+    assert observations["age_scale"].eq("original").all()
+    assert observations["dataset_variant"].eq("source_specific").all()
+    assert observations["birth_order_scope"].eq("by_order").all()
+    assert observations["source_type"].eq("Official").all()
+    assert observations["ref_code"].eq("01").all()
