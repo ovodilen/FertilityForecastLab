@@ -5,12 +5,19 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
+import tempfile
 import urllib.request
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from scipy.stats import wilcoxon
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from import_ihme_gbd import import_gbd
+from import_pooled_spline import import_predictions as import_spline_predictions
 
 ORIGIN = 2021
 WPP_REPOSITORY = "PPgp/wpp2022"
@@ -27,7 +34,7 @@ NEURAL = {
     "y_hat_900": "q90", "y_hat_975": "q975",
 }
 QCOLS = ["q025", "q10", "central", "q90", "q975"]
-MODELS = ["ABM", "NeuralTFR", "BayesTFR"]
+MODELS = ["ABM", "NeuralTFR", "PooledSplineQR", "BayesTFR", "IHME GBD 2021"]
 
 
 def get_wpp_files(cache: Path, repository: str = WPP_REPOSITORY,
