@@ -240,8 +240,11 @@ def score_window(predictions: pd.DataFrame, observed: pd.DataFrame, weights: pd.
             "has_neuraltfr_forecast": available["NeuralTFR"],
             "has_pooled_spline_qr_forecast": available["PooledSplineQR"],
             "has_bayestfr_forecast": available["BayesTFR"],
-            "has_ihme_gbd_forecast": available["IHME GBD 2021"],
-            "missing_models": ";".join(model for model in MODELS if not available[model]),
+            # IHME coverage is kept in aggregate summaries only; country-year rows are not exported.
+            "missing_models": ";".join(
+                model for model in MODELS
+                if model != "IHME GBD 2021" and not available[model]
+            ),
             "in_common_cohort": (iso3, year) in common,
         })
     coverage = pd.DataFrame(coverage_rows)
