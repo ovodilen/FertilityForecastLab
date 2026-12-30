@@ -377,7 +377,7 @@ def _hfc_filename(name: str) -> tuple[str, bool, str, str, str, str] | None:
 def _hfc_value_columns(frame: pd.DataFrame) -> list[str]:
     return [
         column for column in frame.columns
-        if column.casefold().startswith(HFC_VALUE_PREFIXES)
+        if column.strip().casefold().startswith(HFC_VALUE_PREFIXES)
     ]
 
 
