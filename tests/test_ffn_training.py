@@ -37,7 +37,7 @@ def make_training_artifacts(directory):
     directory.mkdir(parents=True, exist_ok=True)
     panel_rows = []
     sequence_rows = []
-    origins = [1990, 1995, 1999, 2001, 2004, 2006, 2010]
+    origins = [1990, 1995, 1999, 2000, 2001, 2004, 2005, 2006, 2010]
     for country_index in range(10):
         iso3 = f"T{country_index:02d}"
         loc_id = country_index + 1
@@ -130,6 +130,11 @@ def test_end_to_end_training_writes_weights_forecasts_and_metrics(tmp_path):
     assert manifest["validation_target_end_year"] == 2005
     assert manifest["temporal_test_target_cells"] > 0
     assert manifest["country_holdout_test_target_cells"] > 0
+    assert manifest["split_target_year_ranges"]["train"] == {"min": 1991, "max": 2000}
+    assert manifest["split_target_year_ranges"]["validation"] == {"min": 2001, "max": 2005}
+    assert manifest["split_target_year_ranges"]["temporal_test"] == {"min": 2006, "max": 2025}
+    assert manifest["split_origin_year_ranges"]["validation"] == {"min": 2000, "max": 2004}
+    assert manifest["split_origin_year_ranges"]["temporal_test"] == {"min": 2005, "max": 2010}
     assert (forecasts["q025"] <= forecasts["q10"]).all()
     assert (forecasts["q10"] <= forecasts["median"]).all()
     assert (forecasts["median"] <= forecasts["q90"]).all()
