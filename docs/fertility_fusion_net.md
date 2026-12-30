@@ -49,6 +49,8 @@ The latest empirical TFR is the last value available at the feature cutoff. The 
 
 The loss is the masked, country-balanced sum of quantile pinball losses in residual space. Early stopping selects the best validation residual pinball loss. Test metrics are calculated after reconstructing absolute TFR forecasts and are compared with the persistence baseline on exactly the same rows.
 
+After training, a horizon-wise split-conformal adjustment is fitted from the validation partition only. For each lead, it computes nonconformity scores for the 80% and 95% intervals and widens the lower/upper bounds by the corresponding finite-sample quantile. The median forecast is unchanged. The adjustments are stored in the checkpoint and model manifest; test labels are never used to fit them. This is marginal calibration under an exchangeability assumption, not a guarantee under temporal or country distribution shift, so coverage is still reported on both untouched test partitions.
+
 This first version forecasts period TFR changes directly. It does not yet predict ASFR curves as a coupled decoder or impose the identity `TFR = sum(ASFR by age)` on the final forecast.
 
 ## Training protocol
@@ -80,7 +82,7 @@ The evaluation also scores a last-observed-TFR persistence baseline. This measur
 - MAE, country-macro MAE and RMSE;
 - sMAPE;
 - MAE/RMSE of the last-observed-TFR baseline;
-- 80% and 95% interval coverage and interval score;
+- 80% and 95% interval coverage and interval score after validation-only split-conformal widening;
 - pinball loss at all five quantiles.
 
 The cohort branch is useful only if it improves held-out performance against the static-only model. The residual formulation provides persistence as an explicit zero-change reference, so the full model must also improve on that baseline on comparable rows. Its additional complexity is not justified by architecture alone.
@@ -133,5 +135,5 @@ The weights are intended to be committed to models/fertility-fusion-net/ after t
 - WPP age-specific ASFR and empirical TFR targets are separate sources and are not guaranteed to be identical; they are aligned by country/origin/cutoff and the source is preserved.
 - The cohort stream describes population size and fertility/mortality schedules for each birth cohort but has no individual parity/progression state.
 - The first model predicts period TFR, not completed cohort fertility and not separate tempo/quantum components.
-- Predictive intervals are quantiles of TFR changes reconstructed around persistence; calibration must be judged on the held-out time and country tests.
+- Validation-only split-conformal widening improves marginal interval calibration under exchangeability, but temporal drift and country shift can still cause undercoverage. Calibration must be judged on the held-out time and country tests.
 - No training result should be treated as an improvement until it beats the persistence baseline and is compared with the matched static-only ablation.
