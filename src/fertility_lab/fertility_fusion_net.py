@@ -100,10 +100,10 @@ class _AgeProfileEncoder(nn.Module):
             nn.GELU(),
             nn.Conv1d(48, 64, kernel_size=3, padding=1),
             nn.GELU(),
-            nn.AdaptiveAvgPool1d(1),
+            nn.AdaptiveAvgPool1d(8),
             nn.Flatten(),
             nn.Dropout(dropout),
-            nn.Linear(64, output_dim),
+            nn.Linear(64 * 8, output_dim),
             nn.GELU(),
         )
 
