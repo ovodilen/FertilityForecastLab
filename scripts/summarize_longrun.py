@@ -15,10 +15,11 @@ ORIGINS = {
     "ABM-reconstruction": 2023,
     "BayesTFR": 2023,
     "NeuralTFR": 2023,
+    "PooledSplineQR": 2023,
     "IHME GBD 2021": 2021,
 }
 MODELS_AT_MILESTONE = {
-    2038: {"ABM-reconstruction", "BayesTFR", "NeuralTFR", "IHME GBD 2021"},
+    2038: {"ABM-reconstruction", "BayesTFR", "NeuralTFR", "PooledSplineQR", "IHME GBD 2021"},
     2050: {"ABM-reconstruction", "BayesTFR", "IHME GBD 2021"},
     2075: {"ABM-reconstruction", "BayesTFR", "IHME GBD 2021"},
     2100: {"ABM-reconstruction", "BayesTFR", "IHME GBD 2021"},
@@ -75,8 +76,12 @@ def validate_forecasts(forecasts: pd.DataFrame) -> None:
         if model == "IHME GBD 2021":
             if subset[["q10", "q90"]].notna().any().any():
                 raise ValueError("IHME GBD supplies 95% intervals only; q10/q90 must remain empty")
-        elif subset[QUANTILES].isna().any().any():
-            raise ValueError(f"{model} must provide all five forecast quantiles")
+        else:
+            if subset[QUANTILES].isna().any().any():
+                raise ValueError(f"{model} must provide all five forecast quantiles")
+            values = subset[QUANTILES].to_numpy(dtype=float)
+            if (values[:, 1:] < values[:, :-1]).any():
+                raise ValueError(f"{model} forecast quantiles cross")
 
 
 def summarize_milestones(
@@ -131,7 +136,7 @@ def summarize_milestones(
         )
         coverage.append({
             "year": year,
-            "comparison": "four-way" if year == 2038 else "three-way",
+            "comparison": "five-way" if year == 2038 else "three-way",
             "models": ";".join(sorted(expected)),
             "common_countries": len(common),
             "female_exposure_millions": total_exposure / 1000.0,
@@ -257,16 +262,17 @@ def main() -> None:
     lines = [
         "# Long-run fertility scenario comparison: 2022–2100 (origins 2021 and 2023)",
         "",
-        "This is a **scenario comparison**, not a 2100-validated forecast ranking. Four methods are included: ABM, NeuralTFR, BayesTFR and the IHME GBD 2021 Reference forecast.",
+        "This is a **scenario comparison**, not a 2100-validated forecast ranking. Five methods are included through 2038: ABM, NeuralTFR, PooledSplineQR, BayesTFR and the IHME GBD 2021 Reference forecast.",
         "",
         "## Model origins and horizons",
         "",
         markdown_table(availability),
         "",
-        "- ABM, BayesTFR and NeuralTFR use forecast origin 2023.",
+        "- ABM, BayesTFR, NeuralTFR and PooledSplineQR use forecast origin 2023.",
+        "- PooledSplineQR is the authors’ pooled spline quantile-regression baseline, imported as a recorded direct forecast from the pinned NeuralTFR repository; it ends in 2038.",
         "- IHME GBD 2021 was published from an origin of 2021; its reference forecast starts in 2022.",
-        "- The four-way comparison uses calendar years 2024–2038 on the same country intersection. It is not a same-origin comparison: IHME has a two-year-earlier information cutoff.",
-        "- From 2039 through 2100, NeuralTFR is outside its published direct horizon. The comparison is limited to ABM, BayesTFR and IHME GBD 2021.",
+        "- The five-way comparison uses calendar years 2024–2038 on the same country intersection. It is not a same-origin comparison: IHME has a two-year-earlier information cutoff.",
+        "- From 2039 through 2100, NeuralTFR and PooledSplineQR are outside their published direct 15-year horizons. The comparison is limited to ABM, BayesTFR and IHME GBD 2021.",
         "",
         "## Scenario assumptions",
         "",
@@ -302,8 +308,8 @@ def main() -> None:
         "",
         "## Interpretation",
         "",
-        "- The four-way 2038 comparison is calendar-year aligned but not origin-vintage matched. GBD starts from 2021; the other three methods start from 2023. Treat the two-year difference in information cut-off as a material limitation.",
-        "- The 2039–2100 comparison includes only ABM, BayesTFR and GBD. NeuralTFR is not extrapolated beyond its direct horizon.",
+        "- The five-way 2038 comparison is calendar-year aligned but not origin-vintage matched. GBD starts from 2021; the other four methods start from 2023. Treat the two-year difference in information cut-off as a material limitation.",
+        "- The 2039–2100 comparison includes only ABM, BayesTFR and GBD. NeuralTFR and PooledSplineQR are not extrapolated beyond their direct horizons.",
         "- BayesTFR posterior intervals, IHME GBD 95% uncertainty intervals and ABM stochastic intervals represent different uncertainty constructions and are not directly interchangeable.",
         "- The GBD 2021 forecast is a reference scenario built from its cohort-fertility forecasting framework; it is not a re-run of the IHME model.",
         "- These outputs do not establish which model is more accurate in 2050 or 2100. The comparison is about scenario paths, geographic coverage and uncertainty representation.",
@@ -327,7 +333,9 @@ def main() -> None:
         "## Provenance",
         "",
         "- UN World Population Prospects 2024: https://population.un.org/wpp/",
-        "- NeuralTFR upstream and pinned GBD data file: https://github.com/FaMori/NeuralTFR/tree/376fb7611a368f9e79d739a36612981cc35e77d7/data/raw/gbd2021",
+        "- NeuralTFR upstream and pooled spline QR forecasts: https://github.com/FaMori/NeuralTFR/tree/376fb7611a368f9e79d739a36612981cc35e77d7",
+        "- Ciganda et al. (2026), NeuralTFR and pooled quantile-regression baselines: https://arxiv.org/abs/2605.23858",
+        "- Pinned GBD data file: https://github.com/FaMori/NeuralTFR/tree/376fb7611a368f9e79d739a36612981cc35e77d7/data/raw/gbd2021",
         "- IHME GBD 2021 fertility study: https://doi.org/10.1016/S0140-6736(24)00550-6",
         "- IHME GHDx source record: https://ghdx.healthdata.org/record/ihme-data/global-burden-disease-study-2021-gbd-2021-fertility-1950-2100",
         "- BayesTFR R package: https://cran.r-project.org/package=bayesTFR",
