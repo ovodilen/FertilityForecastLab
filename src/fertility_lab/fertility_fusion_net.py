@@ -242,9 +242,9 @@ class FertilityFusionNet(nn.Module):
         horizon = self.horizon_embedding(horizon_ids).unsqueeze(0).expand(batch, -1, -1)
         base = fused.unsqueeze(1).expand(-1, self.horizon_count, -1)
         raw = self.decoder(torch.cat([base, horizon], dim=-1))
-        median = raw[..., 0]
-        q10 = median - F.softplus(raw[..., 1])
+        median = F.softplus(raw[..., 0])
+        q10 = median * torch.sigmoid(raw[..., 1])
         q90 = median + F.softplus(raw[..., 2])
-        q025 = q10 - F.softplus(raw[..., 3])
+        q025 = q10 * torch.sigmoid(raw[..., 3])
         q975 = q90 + F.softplus(raw[..., 4])
         return torch.stack([q025, q10, median, q90, q975], dim=-1)
