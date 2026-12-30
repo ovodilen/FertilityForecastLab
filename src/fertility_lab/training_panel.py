@@ -149,7 +149,8 @@ def _query_cohort_sequences(
                 o.feature_year - c.year AS years_before_feature_year,
                 c.year AS source_year,
                 c.year - c.birth_cohort AS age_at_source_year,
-                c.population_female, c.population_male, c.population_both
+                c.population_female, c.population_male, c.population_both,
+                a.asfr_female, a.female_exposure, a.births_age_female, a.female_qx
             FROM _training_origins AS o
             JOIN cohort_population AS c
               ON c.iso3 = o.iso3
@@ -157,6 +158,12 @@ def _query_cohort_sequences(
              AND c.loc_id = o.loc_id
              AND c.year BETWEEN o.feature_year - ? AND o.feature_year
              AND c.is_projection = FALSE
+            LEFT JOIN age_demography AS a
+              ON a.iso3 = c.iso3
+             AND a.loc_id = c.loc_id
+             AND a.year = c.year
+             AND a.age = c.year - c.birth_cohort
+             AND a.is_projection = FALSE
             WHERE c.birth_cohort BETWEEN o.feature_year - 49 AND o.feature_year - 15
             ORDER BY o.iso3, o.loc_id, o.origin_year,
                      c.birth_cohort, c.year DESC
@@ -193,6 +200,12 @@ def _query_cohort_sequences(
         out=np.full(len(sequences), np.nan),
         where=sequences["population_male"].to_numpy(float) > 0,
     )
+    for source, target in (
+        ("female_exposure", "log_female_exposure"),
+        ("births_age_female", "log_births_age_female"),
+    ):
+        values = pd.to_numeric(sequences[source], errors="coerce").clip(lower=0)
+        sequences[target] = np.log1p(values)
 
     provenance = (
         sequences.groupby(ORIGIN_KEYS, as_index=False)
@@ -205,7 +218,7 @@ def _query_cohort_sequences(
     )
     provenance["source_id"] = "un_wpp2024"
     provenance["feature_family"] = "cohort_trajectory"
-    provenance["n_features"] = 8
+    provenance["n_features"] = 12
     return sequences, provenance
 
 
@@ -774,6 +787,10 @@ def build_training_panel(
             ("log_population_both", "predictor", "log_persons", "log1p", "Log both-sex population of the tracked cohort"),
             ("female_share_of_cohort", "predictor", "share", "female / both", "Female share of the cohort population"),
             ("female_to_male_ratio", "predictor", "ratio", "female / male", "Female-to-male population ratio within the cohort"),
+            ("asfr_female", "lagged_target_component", "births_per_woman_year", "age-specific fertility at cohort age", "WPP female ASFR for this cohort at its age in the source year"),
+            ("female_qx", "predictor", "probability", "age-specific probability", "WPP female qx at the cohort's age in the source year"),
+            ("log_female_exposure", "predictor", "log_person_years", "log1p", "Log female population exposure at the cohort's age"),
+            ("log_births_age_female", "lagged_target_component", "log_births", "log1p", "Log estimated births from ASFR times female exposure at this cohort age"),
         )
     ]
     catalog = pd.DataFrame(
@@ -824,11 +841,19 @@ def build_training_panel(
         "cohort_lookback_years": cohort_lookback_years,
         "cohort_sequence_rows": int(len(cohort_sequences)),
         "cohort_sequence_countries": int(cohort_sequences["iso3"].nunique()) if not cohort_sequences.empty else 0,
-        "cohort_count": int(cohort_sequences["birth_cohort"].nunique()) if not cohort_sequences.empty else 0,
+        "cohort_count": (
+            int(cohort_sequences[["iso3", "loc_id", "origin_year", "birth_cohort"]]
+                .drop_duplicates().shape[0])
+            if not cohort_sequences.empty else 0
+        ),
+        "distinct_birth_cohort_years": (
+            int(cohort_sequences["birth_cohort"].nunique()) if not cohort_sequences.empty else 0
+        ),
         "cohort_sequence_numeric_fields": [
             "age_at_feature_year", "years_before_feature_year", "age_at_source_year",
             "log_population_female", "log_population_male", "log_population_both",
             "female_share_of_cohort", "female_to_male_ratio",
+            "asfr_female", "female_qx", "log_female_exposure", "log_births_age_female",
         ],
         "rows": int(len(training)),
         "countries": int(training["iso3"].nunique()),
