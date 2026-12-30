@@ -14,6 +14,7 @@ COLUMNS = [
 KEYS = ["model", "iso3", "origin", "year"]
 BASE_MODELS = {"ABM-reconstruction", "NeuralTFR", "BayesTFR"}
 IHME_MODEL = "IHME GBD 2021"
+SPLINE_MODEL = "PooledSplineQR"
 
 
 def main() -> None:
@@ -22,10 +23,14 @@ def main() -> None:
     parser.add_argument("--neural", type=Path, default=Path("forecasts/neuraltfr_backtest.csv"))
     parser.add_argument("--bayes", type=Path, default=Path("forecasts/bayestfr_backtest.csv"))
     parser.add_argument("--ihme", type=Path, default=None, help="optional IHME GBD 2021 forecast input")
+    parser.add_argument("--spline", type=Path, default=None,
+                        help="optional pooled spline quantile-regression forecasts")
     parser.add_argument("--out", type=Path, default=Path("forecasts/all_models.csv"))
     args = parser.parse_args()
 
     input_paths = [args.abm, args.neural, args.bayes]
+    if args.spline is not None:
+        input_paths.append(args.spline)
     if args.ihme is not None:
         input_paths.append(args.ihme)
     frames = [pd.read_csv(path) for path in input_paths]
@@ -33,7 +38,11 @@ def main() -> None:
     missing = set(COLUMNS) - set(data.columns)
     if missing:
         raise SystemExit(f"Forecast exports lack required columns: {sorted(missing)}")
-    expected_models = BASE_MODELS | ({IHME_MODEL} if args.ihme is not None else set())
+    expected_models = BASE_MODELS
+    if args.spline is not None:
+        expected_models.add(SPLINE_MODEL)
+    if args.ihme is not None:
+        expected_models.add(IHME_MODEL)
     actual_models = set(data["model"].dropna().unique())
     if actual_models != expected_models:
         raise SystemExit(
