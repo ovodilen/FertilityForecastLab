@@ -371,6 +371,7 @@ def _score_rows(
     predictions: np.ndarray,
     baseline_values: np.ndarray,
     split_name: str,
+    model_name: str,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     rows = []
     n_origins, horizons = target_values.shape
@@ -382,7 +383,7 @@ def _score_rows(
             quantiles = predictions[origin_index, horizon_index]
             rows.append({
                 "split": split_name,
-                "model": "FertilityFusionNet",
+                "model": model_name,
                 "iso3": origin["iso3"],
                 "loc_id": int(origin["loc_id"]) if pd.notna(origin["loc_id"]) else -1,
                 "origin": int(origin["origin_year"]),
@@ -446,6 +447,7 @@ def train_fertility_fusion_net(
     weight_decay: float = 1e-4,
     patience: int = 6,
     dropout: float = 0.15,
+    use_cohort: bool = True,
 ) -> dict:
     """Train FFN with target-year temporal cutoffs and a country-held-out test."""
     if epochs <= 0 or batch_size <= 0 or patience <= 0:
@@ -505,9 +507,14 @@ def train_fertility_fusion_net(
     context_values, context_scaler = _make_dense_branch(
         origins, groups["context"], train_indices
     )
-    cohort_values, cohort_mask, cohort_scaler = _make_cohort_tensor(
-        origins, cohort_path, lookback_years, train_indices
-    )
+    if use_cohort:
+        cohort_values, cohort_mask, cohort_scaler = _make_cohort_tensor(
+            origins, cohort_path, lookback_years, train_indices
+        )
+    else:
+        cohort_values = np.zeros((len(origins), 1, 1, 2 * len(COHORT_INPUT_FIELDS) + 1), dtype=np.float32)
+        cohort_mask = np.zeros((len(origins), 1), dtype=bool)
+        cohort_scaler = {"enabled": False}
 
     arrays = {
         "profile": profile_values,
@@ -531,6 +538,7 @@ def train_fertility_fusion_net(
         horizon_count=targets.shape[1],
         cohort_input_dim=cohort_values.shape[-1],
         dropout=dropout,
+        use_cohort=use_cohort,
     ).to(device)
     optimizer = torch.optim.AdamW(
         model.parameters(), lr=learning_rate, weight_decay=weight_decay
@@ -602,13 +610,14 @@ def train_fertility_fusion_net(
         origins.get("empirical_tfr_latest_asof", pd.Series(np.nan, index=origins.index)),
         errors="coerce",
     ).to_numpy(dtype=np.float32)
+    model_name = "FertilityFusionNet" if use_cohort else "FertilityFusionNet_static_only"
     temporal_forecasts, temporal_scores = _score_rows(
         origins, targets, target_years, split_masks["temporal_test"],
-        predictions, baseline_values, "temporal_test",
+        predictions, baseline_values, "temporal_test", model_name,
     )
     country_forecasts, country_scores = _score_rows(
         origins, targets, target_years, split_masks["country_holdout_test"],
-        predictions, baseline_values, "country_holdout_test",
+        predictions, baseline_values, "country_holdout_test", model_name,
     )
     forecasts = pd.concat([temporal_forecasts, country_forecasts], ignore_index=True)
     scores = pd.concat([temporal_scores, country_scores], ignore_index=True)
@@ -633,6 +642,7 @@ def train_fertility_fusion_net(
             "cohort_input_dim": int(cohort_values.shape[-1]),
             "horizon_count": int(targets.shape[1]),
             "dropout": dropout,
+            "use_cohort": use_cohort,
         },
         "quantiles": list(QUANTILES),
     }, checkpoint_path)
@@ -642,8 +652,12 @@ def train_fertility_fusion_net(
 
     manifest = {
         "schema_version": "1.0.0",
-        "model_name": "FertilityFusionNet",
-        "model_type": "multi_stream_gru_attention_quantile_forecaster",
+        "model_name": model_name,
+        "model_type": (
+            "multi_stream_gru_attention_quantile_forecaster"
+            if use_cohort else "age_profile_pyramid_context_quantile_ablation"
+        ),
+        "use_cohort_encoder": use_cohort,
         "created_utc": pd.Timestamp.now(tz="UTC").isoformat(),
         "seed": seed,
         "device": str(device),
@@ -651,7 +665,7 @@ def train_fertility_fusion_net(
         "cohort_sequence_path": str(cohort_path),
         "panel_manifest_path": str(panel_manifest_path),
         "panel_sha256": _sha256(panel_path),
-        "cohort_sequence_sha256": _sha256(cohort_path),
+        "cohort_sequence_sha256": _sha256(cohort_path) if use_cohort else None,
         "training_target_end_year": train_target_end_year,
         "validation_target_end_year": validation_target_end_year,
         "validation_origin_start_year": validation_origin_start_year,
