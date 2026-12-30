@@ -61,7 +61,9 @@ def test_refresh_runner_uses_requested_origin_and_pinned_spline_defaults(tmp_pat
 
     regression.tasks = tasks
     regression.run_stage = run_stage
-    monkeypatch.setitem(sys.modules, "baselines", types.ModuleType("baselines"))
+    baselines = types.ModuleType("baselines")
+    baselines.regression = regression
+    monkeypatch.setitem(sys.modules, "baselines", baselines)
     monkeypatch.setitem(sys.modules, "baselines.regression", regression)
     module = load_module()
     monkeypatch.setattr(module.subprocess, "check_output", lambda *args, **kwargs: "pinned-sha")
