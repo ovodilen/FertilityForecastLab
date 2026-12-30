@@ -8,10 +8,10 @@
 - ABM v0.2 uses integer representative-agent counts and per-agent expansion weights. Birth and survival events are sampled at representative-agent level; state compression preserves the unit expansion weight.
 - ABM fertility age schedules are harmonized to observed empirical TFR through each forecast origin; historical backtests exclude future observed TFR values.
 - ABM simulation seeds are deterministically derived by BLAKE2b from base seed, ISO3, forecast origin and replicate index; repeated country-origin-replicate runs are reproducible and distinct countries/origins do not reuse the same initial stream.
-- NeuralTFR and BayesTFR recorded forecast importers, common-cohort evaluation, pooled and origin-specific scores, country-level errors and country-paired bootstrap/Holm comparisons.
+- NeuralTFR, PooledSplineQR and BayesTFR recorded forecast importers, common-cohort evaluation, pooled and origin-specific scores, country-level errors and country-paired bootstrap/Holm comparisons.
 - The WPP2024 latest-release benchmark records every observed country-year, each model's forecast availability and the reason a cell is excluded from the three-model common cohort.
 - Full-country report generator and workflow are implemented; WPP frames are now partitioned once by ISO3 to avoid repeated scans of the 3.6-million-row panel.
-- **64 Python tests passed** on `main` commit `fb936c1`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346505
+- **64 Python tests passed** on the earlier main baseline `fb936c1`; the pooled-spline PR adds tests, with **85 tests passing** in both push run [52701518302](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52701518302) and pull-request run [52701525869](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52701525869).
 - The updated global historical benchmark fails closed unless all four models (ABM-reconstruction, NeuralTFR, PooledSplineQR and BayesTFR), all three origins (1995, 2000, 2006), and at least one common observed country-origin-year cell per origin survive the final observed-outcome intersection.
 - Local-only NES/RusFMD importer added; it validates and normalizes locally downloaded fertility/mortality TXT files, preserves region/sex codes, and keeps observations out of Git under the provider's data-use restrictions. Real NES files have not yet been imported or validated in CI.
 
@@ -22,7 +22,7 @@ The NeuralTFR paper's pooled spline quantile-regression baseline is integrated o
 - The historical full-country backtest adds PooledSplineQR as a fourth method at origins 1995, 2000 and 2006, with the same strict observed country-origin-year intersection as ABM, NeuralTFR and BayesTFR.
 - The 2023-origin long-run scenario adds PooledSplineQR as a fifth method only through 2038. It is not extrapolated to 2100; the post-2038 comparison remains ABM, BayesTFR and IHME GBD 2021.
 - The importer validates WPP location mapping, test-row selection, all five quantiles and non-crossing quantile order.
-- New forecast scores are pending CI and reruns. The archived three-model figures below are not results for the four-model benchmark.
+- The branch CI passes all 85 tests. Data-backed forecast scores are still pending: the upstream Parquet files have not yet been run through the updated WPP workflows. The archived three-model figures below are not results for the four-model benchmark.
 
 ## Historical ABM v0.2 pilot — current independent-seed baseline
 
@@ -58,10 +58,10 @@ Four ABM v0.2 runs share origin 2023, WPP2024 exposure and Medium mortality, bas
 
 The HSE level-match multiplier is 1.039027844. Over 2024–2036 the mean absolute annual median difference is 0.0494 for native HSE versus WPP, but 0.0182 for level-matched HSE versus WPP. Thus much of the raw-source gap still reflects the starting TFR level; the remaining age-pattern/trend difference is smaller but non-zero. The new random-stream allocation changes scenario medians relative to the prior 200-replicate run by a mean absolute 0.011–0.016 TFR points across variants. This is a scenario sensitivity analysis, not a validation against future observed births. HSE and WPP territory and youngest-age definitions are not fully harmonized. Full interpretation and attribution: [Russia source-sensitivity report](docs/russia-abm-source-sensitivity.md).
 
-## Full-country historical backtest — prior shared-seed baseline; independent-seed rerun in progress
+## Full-country historical backtest — prior three-model baseline; independent-seed rerun completed
 
 Prior shared-seed run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496  
-Current independent-seed rerun on `main`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346422  
+Earlier independent-seed run on `main` completed successfully: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346422  
 Artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496/artifacts/18182407464  
 Run code commit: `97380a7c3caa4820701c717dc28492f7d99444ba`.
 
