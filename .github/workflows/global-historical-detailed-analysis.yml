@@ -43,7 +43,7 @@ jobs:
           path: input-artifact
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
-          run-id: ${{ github.event.workflow_run.id || github.run_id }}
+          run-id: ${{ inputs.source_run_id || github.event.workflow_run.id }}
 
       - name: Locate and validate downloaded artifact inputs
         id: inputs
@@ -80,7 +80,7 @@ jobs:
       - name: Upload detailed analysis only
         uses: actions/upload-artifact@v4
         with:
-          name: fertilityforecastlab-global-historical-detailed-${{ github.event.workflow_run.id || github.run_id }}
+          name: fertilityforecastlab-global-historical-detailed-${{ inputs.source_run_id || github.event.workflow_run.id }}
           path: reports/global-backtest-detailed/**
           if-no-files-found: error
           compression-level: 6
