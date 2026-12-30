@@ -8,6 +8,7 @@ from fertility_lab.forecast_stack import (
     blend_forecasts,
     fit_horizon_weights,
     historical_country_bootstrap,
+    historical_country_holdout_validation,
     historical_forecast_wide,
 )
 
@@ -147,3 +148,28 @@ def test_stack_bootstrap_is_country_clustered_and_reproducible():
     assert set(first.baseline_model) == set(BASE_MODELS)
     assert first.n_countries.gt(0).all()
     assert first.mae_ci95_low.le(first.mae_ci95_high).all()
+
+
+
+def test_country_holdout_validation_excludes_heldout_countries_from_weight_fit():
+    forecasts, observed = _historical_fixture()
+    scores, comparisons, split = historical_country_holdout_validation(
+        forecasts,
+        observed,
+        origins=(2000,),
+        holdout_fraction=0.20,
+        seed=7,
+        bootstrap_replicates=200,
+    )
+
+    training = set(split["training_countries"])
+    holdout = set(split["holdout_countries"])
+    assert training.isdisjoint(holdout)
+    assert len(training) == 32
+    assert len(holdout) == 8
+    assert set(scores.model) == {*BASE_MODELS, STACK_MODEL}
+    assert set(scores.origin) == {2000}
+    assert scores.n_countries.eq(8).all()
+    assert set(comparisons.baseline_model) == set(BASE_MODELS)
+    assert comparisons.n_countries.eq(8).all()
+    assert comparisons.mae_ci95_low.le(comparisons.mae_ci95_high).all()
