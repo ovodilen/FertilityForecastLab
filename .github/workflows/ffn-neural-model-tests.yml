@@ -52,6 +52,11 @@ jobs:
             src/fertility_lab/ffn_training.py \
             scripts/train_fertility_fusion_net.py \
             scripts/compare_ffn_ablation.py
+          echo "----- Auto-fixed source headers -----"
+          sed -n '1,24p' src/fertility_lab/fertility_fusion_net.py
+          sed -n '1,28p' src/fertility_lab/ffn_training.py
+          sed -n '1,18p' scripts/train_fertility_fusion_net.py
+          sed -n '1,18p' scripts/compare_ffn_ablation.py
           echo "----- Validate Ruff after auto-fix -----"
           ruff check \
             src/fertility_lab/fertility_fusion_net.py \
