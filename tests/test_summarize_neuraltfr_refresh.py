@@ -67,4 +67,4 @@ def test_refresh_summary_compares_neuraltfr_and_spline_on_same_origin(tmp_path):
     yearly = pd.read_csv(outdir / "neural_vs_spline_summary_by_year.csv")
     assert yearly.year.tolist() == list(range(2026, 2041))
     report = (outdir / "README.md").read_text(encoding="utf-8")
-    assert "same-origin" in report
+    assert "origin=2025" in report
