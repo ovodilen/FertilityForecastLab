@@ -1,0 +1,167 @@
+{
+  "schema_version": "1.0.0",
+  "method": "paired country-cluster bootstrap",
+  "bootstrap_replicates": 5000,
+  "seed": 1234,
+  "resampling_unit": "ISO3 country; all its forecast origins and horizons move together",
+  "interpretation": "Negative MAE differences favour the left-hand model. Confidence intervals are percentile intervals from the country-cluster bootstrap; horizons and origins within each country are not treated as independent clusters.",
+  "splits": {
+    "temporal_test": {
+      "n_rows": 27003,
+      "n_countries": 184,
+      "full_minus_persistence": {
+        "n_rows": 27003,
+        "n_countries": 184,
+        "row_weighted": {
+          "estimate": -0.050053167320183375,
+          "ci95_low": -0.07261666822106494,
+          "ci95_high": -0.02757447109197637,
+          "probability_delta_below_zero": 1.0
+        },
+        "country_macro": {
+          "estimate": -0.05531205520109689,
+          "ci95_low": -0.07879340011190147,
+          "ci95_high": -0.03205181707106272,
+          "probability_delta_below_zero": 1.0
+        }
+      },
+      "static_only_minus_persistence": {
+        "n_rows": 27003,
+        "n_countries": 184,
+        "row_weighted": {
+          "estimate": -0.05290544036140805,
+          "ci95_low": -0.07356518970661187,
+          "ci95_high": -0.033381175689917546,
+          "probability_delta_below_zero": 1.0
+        },
+        "country_macro": {
+          "estimate": -0.05742616371738535,
+          "ci95_low": -0.07862590369103986,
+          "ci95_high": -0.0366856419187339,
+          "probability_delta_below_zero": 1.0
+        }
+      },
+      "full_minus_static_only": {
+        "n_rows": 27003,
+        "n_countries": 184,
+        "row_weighted": {
+          "estimate": 0.0028522730412246762,
+          "ci95_low": -0.003675696141909096,
+          "ci95_high": 0.00956464403594188,
+          "probability_delta_below_zero": 0.2016
+        },
+        "country_macro": {
+          "estimate": 0.0021141085162884564,
+          "ci95_low": -0.005231870367757747,
+          "ci95_high": 0.009441831300351151,
+          "probability_delta_below_zero": 0.2842
+        }
+      }
+    },
+    "country_holdout_test": {
+      "n_rows": 6485,
+      "n_countries": 46,
+      "full_minus_persistence": {
+        "n_rows": 6485,
+        "n_countries": 46,
+        "row_weighted": {
+          "estimate": -0.015065662678885467,
+          "ci95_low": -0.05191395433376348,
+          "ci95_high": 0.019976540902468254,
+          "probability_delta_below_zero": 0.792
+        },
+        "country_macro": {
+          "estimate": -0.015871739408078966,
+          "ci95_low": -0.05118177509837546,
+          "ci95_high": 0.018037213257690445,
+          "probability_delta_below_zero": 0.8102
+        }
+      },
+      "static_only_minus_persistence": {
+        "n_rows": 6485,
+        "n_countries": 46,
+        "row_weighted": {
+          "estimate": -0.025981802524928405,
+          "ci95_low": -0.05942711282055687,
+          "ci95_high": 0.005368736035377713,
+          "probability_delta_below_zero": 0.9478
+        },
+        "country_macro": {
+          "estimate": -0.023677994510976023,
+          "ci95_low": -0.056219824308753025,
+          "ci95_high": 0.009809528692787145,
+          "probability_delta_below_zero": 0.9148
+        }
+      },
+      "full_minus_static_only": {
+        "n_rows": 6485,
+        "n_countries": 46,
+        "row_weighted": {
+          "estimate": 0.010916139846042939,
+          "ci95_low": -0.001563463707180922,
+          "ci95_high": 0.026314335249219223,
+          "probability_delta_below_zero": 0.0492
+        },
+        "country_macro": {
+          "estimate": 0.007806255102897045,
+          "ci95_low": -0.004811787098662234,
+          "ci95_high": 0.02236675884681589,
+          "probability_delta_below_zero": 0.1286
+        }
+      }
+    }
+  },
+  "country_coverage_routing_diagnostic": {
+    "policy": "full model for trained-country temporal forecasts; static-only fallback for unseen-country forecasts",
+    "n_rows": 33488,
+    "n_countries": 230,
+    "routed_minus_persistence": {
+      "n_rows": 33488,
+      "n_countries": 230,
+      "row_weighted": {
+        "estimate": -0.0453917124498648,
+        "ci95_low": -0.06508296986925102,
+        "ci95_high": -0.02679101495513389,
+        "probability_delta_below_zero": 1.0
+      },
+      "country_macro": {
+        "estimate": -0.048985243063072705,
+        "ci95_low": -0.06910771639717579,
+        "ci95_high": -0.02958359804919263,
+        "probability_delta_below_zero": 1.0
+      }
+    },
+    "routed_minus_full_everywhere": {
+      "n_rows": 33488,
+      "n_countries": 230,
+      "row_weighted": {
+        "estimate": -0.0021139263886045282,
+        "ci95_low": -0.005206623702618061,
+        "ci95_high": 0.00028746284948452845,
+        "probability_delta_below_zero": 0.946
+      },
+      "country_macro": {
+        "estimate": -0.0015612510205794089,
+        "ci95_low": -0.004459227172310941,
+        "ci95_high": 0.0009452944279843256,
+        "probability_delta_below_zero": 0.8672
+      }
+    },
+    "routed_minus_static_everywhere": {
+      "n_rows": 33488,
+      "n_countries": 230,
+      "row_weighted": {
+        "estimate": 0.0022999262103496755,
+        "ci95_low": -0.003190357796650652,
+        "ci95_high": 0.007740472359613855,
+        "probability_delta_below_zero": 0.2046
+      },
+      "country_macro": {
+        "estimate": 0.0016912868130307644,
+        "ci95_low": -0.0042572507867017426,
+        "ci95_high": 0.007597277652437564,
+        "probability_delta_below_zero": 0.2964
+      }
+    }
+  }
+}
