@@ -22,7 +22,7 @@ permissions:
 
 concurrency:
   group: longrun-scenario-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 env:
   BAYESTFR_ITER2: "65000"
@@ -78,31 +78,31 @@ jobs:
         run: |
           python scripts/prepare_wpp.py \
             --input data/raw/wpp2024 \
-            --out data/processed/wpp2024_fertility_age.csv.gz
+            --out processed/wpp2024_fertility_age.csv.gz
       - name: Build empirical observed TFR panel
         run: |
           python scripts/prepare_empirical_tfr.py \
             --input external/NeuralTFR/data/empirical_tfr.csv \
-            --wpp data/processed/wpp2024_fertility_age.csv.gz \
+            --wpp processed/wpp2024_fertility_age.csv.gz \
             --raw-out data/processed/empirical_tfr_raw.csv \
-            --out data/processed/empirical_tfr.csv
+            --out processed/empirical_tfr.csv
       - name: Build BayesTFR annual input through 2023
         run: |
           python scripts/build_bayestfr_input.py \
-            --panel data/processed/empirical_tfr.csv \
+            --panel processed/empirical_tfr.csv \
             --origin 2023 \
             --start-year 1950 \
-            --out data/processed/bayestfr_empirical_2023.txt
+            --out processed/bayestfr_empirical_2023.txt
       - name: Save prepared inputs for resumable MCMC jobs
         uses: actions/upload-artifact@v4
         with:
           name: longrun-inputs
           path: |
             data/processed/**
-            data/raw/wpp2024/wpp_manifest_retrieval.json
-            data/raw/russia_rfd/*.xlsx
-            data/raw/russia_rfd/manifest.json
-            data/raw/russia_rfd/ATTRIBUTION.txt
+            raw/wpp2024/wpp_manifest_retrieval.json
+            raw/russia_rfd/*.xlsx
+            raw/russia_rfd/manifest.json
+            raw/russia_rfd/ATTRIBUTION.txt
           if-no-files-found: error
           compression-level: 6
           retention-days: 7
@@ -128,7 +128,7 @@ jobs:
         run: |
           Rscript R/run_bayestfr_chunk.R phase2-start 2023 \
             "${{ steps.chunk.outputs.iterations }}" \
-            data/processed/bayestfr_empirical_2023.txt
+            processed/bayestfr_empirical_2023.txt
       - name: Save phase-II checkpoint 1
         uses: actions/upload-artifact@v4
         with:
@@ -457,33 +457,33 @@ jobs:
             --summary-dir results/longrun/bayestfr \
             --origins 2023 \
             --horizon 77 \
-            --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
+            --wpp-panel processed/wpp2024_fertility_age.csv.gz \
             --out forecasts/longrun/bayestfr_2023.csv
       - name: Import published NeuralTFR direct forecast (2024–2038 only)
         run: |
           python scripts/import_neuraltfr.py \
             --predictions external/NeuralTFR/results/neuraltfr/forecast_predictions.parquet \
             --include-unbalanced \
-            --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
+            --wpp-panel processed/wpp2024_fertility_age.csv.gz \
             --out forecasts/longrun/neuraltfr_2023.csv
       - name: Import IHME GBD 2021 Reference forecast (origin 2021)
         run: |
           python scripts/import_ihme_gbd.py \
             --gbd external/NeuralTFR/data/raw/gbd2021/GBD_1950_2100_TFR.CSV \
-            --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
+            --wpp-panel processed/wpp2024_fertility_age.csv.gz \
             --out forecasts/longrun/ihme_gbd2021_2021.csv
       - name: Run 20-replicate ABM 2023–2100 WPP Medium mortality scenario
         run: |
           python scripts/run_abm_scenarios.py \
-            --panel data/processed/wpp2024_fertility_age.csv.gz \
-            --observed data/processed/empirical_tfr.csv \
+            --panel processed/wpp2024_fertility_age.csv.gz \
+            --observed processed/empirical_tfr.csv \
             --expected-country-count 237 \
             --origin 2023 \
             --horizon 77 \
             --replicates 20 \
             --agents-per-age 32 \
             --mortality-mode wpp-medium \
-            --russia-rfd-asfr data/processed/russia_hse_rfd_asfr.csv.xz \
+            --russia-rfd-asfr processed/russia_hse_rfd_asfr.csv.xz \
             --out forecasts/longrun/abm_2023.csv
       - name: Combine long-run scenario trajectories
         run: |
@@ -497,11 +497,11 @@ jobs:
         run: |
           python scripts/write_run_manifest.py \
             --inputs \
-              data/processed/wpp2024_fertility_age.csv.gz \
-              data/processed/empirical_tfr.csv \
-              data/processed/bayestfr_empirical_2023.txt \
-              data/processed/russia_hse_rfd_asfr.csv.xz \
-              data/processed/russia_hse_rfd_period.csv.xz \
+              processed/wpp2024_fertility_age.csv.gz \
+              processed/empirical_tfr.csv \
+              processed/bayestfr_empirical_2023.txt \
+              processed/russia_hse_rfd_asfr.csv.xz \
+              processed/russia_hse_rfd_period.csv.xz \
               external/NeuralTFR/data/empirical_tfr.csv \
               external/NeuralTFR/results/neuraltfr/forecast_predictions.parquet \
               external/NeuralTFR/data/raw/gbd2021/GBD_1950_2100_TFR.CSV \
@@ -513,8 +513,8 @@ jobs:
             --out reports/longrun/run_manifest.json
           python scripts/summarize_longrun.py \
             --forecasts forecasts/longrun/all_models_multi_origin.csv \
-            --observed data/processed/empirical_tfr.csv \
-            --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
+            --observed processed/empirical_tfr.csv \
+            --wpp-panel processed/wpp2024_fertility_age.csv.gz \
             --bayes-dir results/longrun/bayestfr \
             --abm-forecast forecasts/longrun/abm_2023.csv \
             --abm-replicates 20 \
@@ -526,14 +526,14 @@ jobs:
         with:
           name: fertilityforecastlab-2023-2100-scenario
           path: |
-            data/processed/*.csv
-            data/processed/*.csv.gz
-            data/processed/*.txt
-            data/raw/wpp2024/wpp_manifest_retrieval.json
-            data/raw/russia_rfd/*.xlsx
-            data/raw/russia_rfd/manifest.json
-            data/raw/russia_rfd/ATTRIBUTION.txt
-            data/processed/russia_hse_rfd_*.csv.xz
+            processed/*.csv
+            processed/*.csv.gz
+            processed/*.txt
+            raw/wpp2024/wpp_manifest_retrieval.json
+            raw/russia_rfd/*.xlsx
+            raw/russia_rfd/manifest.json
+            raw/russia_rfd/ATTRIBUTION.txt
+            processed/russia_hse_rfd_*.csv.xz
             forecasts/longrun/abm_2023.csv
             forecasts/longrun/neuraltfr_2023.csv
             forecasts/longrun/bayestfr_2023.csv
