@@ -246,6 +246,8 @@ def _read_age_sex_measure(
         update = pd.read_csv(
             update_path, usecols=lambda name: name in update_usecols, low_memory=False
         )
+        if "Variant" in frame.columns and "Variant" not in update.columns:
+            update["Variant"] = "Medium"
         frame = _apply_update(frame, update, ["LocID", "Time", "AgeGrpStart"])
     if "Variant" in frame.columns:
         frame = frame.loc[frame["Variant"].astype(str).eq("Medium")].copy()
@@ -260,7 +262,6 @@ def _read_age_sex_measure(
             pd.to_numeric(frame[source_column], errors="coerce") * scale
         )
     for sex in ("male", "female"):
-        result.setdefault if False else None
         column = f"{output_prefix}_{sex}"
         if column not in result.columns:
             result[column] = np.nan
