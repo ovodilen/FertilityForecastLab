@@ -344,8 +344,11 @@ def wpp_age_demography(
     if Path(wpp_panel_path).is_file():
         asfr = pd.read_csv(
             wpp_panel_path,
-            usecols=["loc_id", "iso3", "year", "age", "asfr_per_woman_year"],
-        ).dropna(subset=["asfr_per_woman_year"])
+            usecols=[
+                "loc_id", "iso3", "year", "age",
+                "asfr_per_woman_year", "female_qx",
+            ],
+        )
         asfr["iso3"] = asfr["iso3"].astype(str).str.upper()
         asfr["loc_id"] = pd.to_numeric(asfr["loc_id"], errors="raise").astype("Int64")
         asfr["year"] = pd.to_numeric(asfr["year"], errors="raise").astype("int16")
@@ -356,6 +359,7 @@ def wpp_age_demography(
         )
     else:
         age["asfr_female"] = np.nan
+        age["female_qx"] = np.nan
     age["asfr_feature_role"] = np.where(age["is_projection"], "scenario_only", "target_component")
     age["births_age_female"] = age["asfr_female"] * age["exposure_female"]
     age["births_age_feature_role"] = np.where(
@@ -369,6 +373,8 @@ def wpp_age_demography(
     age["exposure_unit"] = "person_years"
     age["death_rate_unit"] = "deaths_per_1000_person_years"
     age["asfr_unit"] = "births_per_woman_year"
+    age["female_qx_unit"] = "probability"
+    age["female_qx_feature_role"] = np.where(age["is_projection"], "scenario_only", "predictor")
     age = age.sort_values(["iso3", "loc_id", "year", "age"]).reset_index(drop=True)
     age_pyramid, cohort_population = population_age_tables(age)
     return age, age_pyramid, cohort_population
@@ -651,7 +657,9 @@ def population_age_tables(age_demography: pd.DataFrame) -> tuple[pd.DataFrame, p
     )
     for sex in ("male", "female", "both"):
         column = f"population_{sex}"
-        denominator = pyramid.groupby(["iso3", "year", *metadata_columns])[column].transform("sum")
+        denominator = pyramid.groupby(
+            ["loc_id", "iso3", "year", *metadata_columns]
+        )[column].transform("sum")
         pyramid[f"share_{sex}"] = np.divide(
             pyramid[column].to_numpy(float),
             denominator.to_numpy(float),
