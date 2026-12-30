@@ -36,6 +36,9 @@ FERTILITY_COLUMNS = [
     "age",
     "age_int",
     "age_definition",
+    "age_scale",
+    "dataset_variant",
+    "birth_order_scope",
     "birth_cohort",
     "cohort_int",
     "birth_order",
@@ -184,7 +187,7 @@ def _hfd_filename(name: str) -> tuple[str, str, str] | None:
             continue
         location = stem[:index].upper()
         suffix = stem[index + len(token):]
-        if not location or not re.fullmatch(r"(?:TR|RR|VV|VH)?(?:bo)?", suffix, flags=re.IGNORECASE):
+        if not re.fullmatch(r"(?:TR|RR|VV|VH)?(?:bo)?", suffix, flags=re.IGNORECASE):
             continue
         return location, token, suffix.upper()
     return None
@@ -220,10 +223,8 @@ def _normalise_hfd_file(
         return pd.DataFrame(columns=FERTILITY_COLUMNS)
 
     country_col = _find_column(frame.columns, "Country", "ISO", "ISO3", "PopName")
-    if country_col:
-        locations = frame[country_col].fillna(location).astype(str).str.upper()
-    else:
-        locations = pd.Series(location, index=frame.index)
+    if country_col is None and not location:
+        return pd.DataFrame(columns=FERTILITY_COLUMNS)
 
     value_columns = [column for column in frame.columns if _is_numeric_column(frame, column)]
     if not value_columns:
@@ -289,7 +290,10 @@ def _normalise_hfd_file(
     long["license_policy"] = "CC BY 4.0 for constructed HFD outputs; provider licences govern input data"
     long["public_release_allowed"] = False
     long["sex"] = "female"
-    long["age_definition"] = "HFD standard age definition; see country documentation"
+    long["age_definition"] = "HFD age at beginning of calendar year"
+    long["age_scale"] = "HFD standardized age"
+    long["dataset_variant"] = "HFD constructed output"
+    long["birth_order_scope"] = "by_order" if suffix.endswith("BO") else "all_orders_combined"
     long["region"] = None
     long["urban"] = None
     long["origin"] = None
@@ -307,7 +311,7 @@ def _normalise_hfd_file(
     return long.reindex(columns=FERTILITY_COLUMNS)
 
 
-def _hfc_filename(name: str) -> tuple[str, bool, str, str] | None:
+def _hfc_filename(name: str) -> tuple[str, bool, str, str, str, str] | None:
     stem = Path(name).stem
     folded = stem.casefold()
     sex = "male" if folded.startswith("m_") else "female"
@@ -322,7 +326,8 @@ def _hfc_filename(name: str) -> tuple[str, bool, str, str] | None:
     variant = parts[1] if len(parts) > 1 else "UNKNOWN"
     order_specific = variant == "BO"
     age_scale = "standardized" if "STAND" in family else "original"
-    return location, order_specific, family.casefold(), sex
+    source_variant = "pooled" if "STAND" in family or "TFRMAB" in family else "single_source"
+    return location, order_specific, family.casefold(), sex, age_scale, source_variant
 
 
 def _hfc_value_columns(frame: pd.DataFrame) -> list[str]:
@@ -341,7 +346,7 @@ def _normalise_hfc_file(
     parsed_name = _hfc_filename(filename)
     if parsed_name is None:
         return pd.DataFrame(columns=FERTILITY_COLUMNS)
-    location, order_specific, filename_family, sex = parsed_name
+    location, order_specific, filename_family, sex, age_scale, source_variant = parsed_name
 
     frame = pd.read_csv(
         io.BytesIO(raw),
@@ -388,11 +393,15 @@ def _normalise_hfc_file(
     long["indicator_code"] = (
         "hfc_" + long["measure_family"] + "_" + long["value_column"].str.casefold()
     )
+    long["age_scale"] = age_scale
+    long["dataset_variant"] = source_variant
+    long["birth_order_scope"] = "by_order" if order_specific else "all_orders_combined"
     long["birth_cohort"] = None
     long["cohort_int"] = None
     long["birth_order_interval"] = None
-    long["area_code"] = long["region"].map(_clean) if "region" in long.columns else location
-    long["region"] = long["region"].map(_clean) if "region" in long.columns else None
+    region_col = _find_column(long.columns, "Region")
+    long["region"] = long[region_col].map(_clean) if region_col else None
+    long["area_code"] = long["region"].fillna(location) if region_col else location
     urban_col = _find_column(long.columns, "Urban")
     origin_col = _find_column(long.columns, "Origin")
     vitality_col = _find_column(long.columns, "Vitality")
