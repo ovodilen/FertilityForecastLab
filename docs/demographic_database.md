@@ -184,3 +184,12 @@ The distinct-ISO3 count is the union across sources, not a count of sovereign st
 The WPP 19 January 2026 Togo demographic-indicator and population-exposure updates were both detected and applied in this run. Database SHA-256: df7d31fd429d71fe439553d551c0bb12b79d611878c619c6f9a4e53c4b68c6c8.
 
 This build proves the initial intake and schema are reproducible. It does not mean every source in the inventory has already been ingested: WHO, UNICEF, UNESCO, ILOSTAT, family-planning, HFD/HFC, UNDP, OECD, WIID, Eurostat and registered microdata remain separate adapter milestones.
+
+
+## Latest validated build with age-specific female mortality — 30 December 2026
+
+The latest schema and quality-check build completed successfully on GitHub Actions run 52728926804, commit bd7f3b252d3294e21023dfc67b6cc2fc3765b929. The full database workflow validates all required tables, checks that historical female qx values are present and in [0,1], checks age-pyramid shares sum to 1 by WPP location/year/sex, and asserts that the historical predictor view contains no WPP projection rows.
+
+The resulting artifact is fertility-demography-db-15 (ID 18232730214), retained until 30 March 2027. Its compressed archive is approximately 209.3 MB; the DuckDB file is 363,868,160 bytes. Database SHA-256: a79383c1585e9daeb57e0a023fb7931a36f500eb700251e6d40884ca14ab554d.
+
+The build includes 1,771,338 historical female qx values. Aggregate data counts are unchanged from the first successful build: 2,291,459 long-form observations, 87 represented indicator codes, 3,614,487 single-age demographic rows, 751,527 age-pyramid rows, 3,614,487 cohort-population rows, 349,178 World Bank observations, and 15,907 empirical TFR target observations. All 114 Python tests passed on the same feature branch.
