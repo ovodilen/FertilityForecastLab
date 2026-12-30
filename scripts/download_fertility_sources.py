@@ -34,11 +34,12 @@ def sha256_file(path: Path) -> str:
 
 
 def download_archive(
-    key: str, url: str, output_dir: Path, timeout: int, retries: int
+    key: str, url: str, output_dir: Path, timeout: int, retries: int,
+    refresh: bool = False,
 ) -> dict:
     filename = url.rsplit("/", 1)[-1]
     destination = output_dir / filename
-    reused_cache = destination.exists() and zipfile.is_zipfile(destination)
+    reused_cache = destination.exists() and zipfile.is_zipfile(destination) and not refresh
     if destination.exists() and not reused_cache:
         destination.unlink()
     if not reused_cache:
@@ -99,6 +100,10 @@ def main() -> None:
     parser.add_argument("--timeout", type=int, default=45)
     parser.add_argument("--retries", type=int, default=3)
     parser.add_argument(
+        "--refresh", action="store_true",
+        help="Re-download selected archives even when a valid local ZIP already exists.",
+    )
+    parser.add_argument(
         "--require-all",
         action="store_true",
         help="Exit with an error when any selected archive cannot be downloaded. By default, successful archives are retained and failures are listed in the manifest.",
@@ -116,7 +121,9 @@ def main() -> None:
     for key in selected:
         url = HFC_ARCHIVES[key]
         try:
-            record = download_archive(key, url, args.output_dir, args.timeout, args.retries)
+            record = download_archive(
+                key, url, args.output_dir, args.timeout, args.retries, refresh=args.refresh
+            )
             records.append(record)
             print(f"Downloaded {key}: {record['bytes']:,} bytes")
         except (requests.RequestException, ValueError) as exc:
