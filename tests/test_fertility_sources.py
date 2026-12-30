@@ -85,7 +85,7 @@ def test_hfc_filename_identifies_age_scale_sex_and_order():
         "AUT", False, "asfrstand", "male", "standardized", "pooled"
     )
     assert _hfc_filename("AUT_TFRMAB_TOT.txt") == (
-        "AUT", False, "tfrmab", "female", "original", "pooled"
+        "AUT", False, "tfrmab", "female", "not_applicable", "official_archive"
     )
 
 
