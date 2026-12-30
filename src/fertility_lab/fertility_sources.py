@@ -124,7 +124,7 @@ def _clean(value: object) -> str | None:
 
 
 def _find_column(columns: Iterable[str], *names: str) -> str | None:
-    lookup = {str(column).casefold(): str(column) for column in columns}
+    lookup = {str(column).strip().casefold(): str(column) for column in columns}
     for name in names:
         if name.casefold() in lookup:
             return lookup[name.casefold()]
@@ -395,6 +395,7 @@ def _normalise_hfc_file(
     frame = pd.read_csv(
         io.BytesIO(raw),
         sep=",",
+        skipinitialspace=True,
         na_values=["."],
         dtype=str,
     )
