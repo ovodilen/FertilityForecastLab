@@ -51,6 +51,14 @@ These series are not interchangeable. In particular, a rolling 12-month TFR is n
 
 The HFD Short-Term Fertility Fluctuations database is a useful monthly source and is CC BY 4.0, but its latest published availability table is dated 2 March 2026 and generally ends in 2025. Eurostat monthly live-birth dataset demo_fmonth was last updated 30 September 2026 and currently has coverage through 2025. Neither provides a full 2026 annual TFR.
 
+## Same-origin pooled spline benchmark
+
+The NeuralTFR refresh workflow also fits the pooled spline quantile-regression baseline from the pinned NeuralTFR paper implementation. It runs only after the combined HFC/national panel has been built and uses that exact same local refreshed panel, with the same origin=2025 and direct horizon 2026–2040 as NeuralTFR-2025.
+
+The implementation is imported from baselines/regression.py at pinned upstream commit 376fb7611a368f9e79d739a36612981cc35e77d7; no local reimplementation is substituted. The paper's selected settings are preserved: 12-year history, three most recent annual changes, nine decile knots per predictor, second-difference penalty lambda=0.1, 4,000 full-batch Adam steps, learning rate 0.05, two PyTorch threads and the same five quantiles. The fitted coefficient file is saved as models/pooled-spline-2025/forecast_2025.npz; its manifest records the training-panel, forecast and model hashes and the exact hyperparameters.
+
+reports/neuraltfr-refresh/neural_vs_spline_2025.csv compares the NeuralTFR-2025 and PooledSplineQR-2025 median paths and interval widths on their exact common country-year cohort. The yearly summary records the common coverage and average differences. This is a same-origin forecast-path comparison, not an accuracy ranking: observed TFR for 2026–2040 is not yet available. The model checkpoint and forecasts are retained in the Actions artifact; the restricted HFC archive, individual HFC records and merged training panel are not published.
+
 ## Reproduction
 
 The workflow `.github/workflows/neuraltfr-refresh.yml`:
@@ -58,7 +66,8 @@ The workflow `.github/workflows/neuraltfr-refresh.yml`:
 2. downloads the HFC TFR/MAB pooled archive into the ephemeral training environment;
 3. constructs and audits the 2025-cutoff panel locally;
 4. trains 10 independent seeds (1234-1243) from scratch at origin 2025;
-5. writes 2026-2040 country forecasts and compares the 2026-2038 paths against the original origin-2023 forecasts.
+5. writes 2026-2040 country forecasts and compares the 2026-2038 paths against the original origin-2023 forecasts;
+6. fits PooledSplineQR at origin=2025 on the exact same refreshed panel and compares both models' direct forecasts and intervals.
 
 The comparison between the two forecast vintages is descriptive, not an accuracy ranking: future observations for 2026-2040 are unavailable. The refreshed run's median across 10 seeds is an ensemble of training seeds, not a fully calibrated posterior distribution.
 
