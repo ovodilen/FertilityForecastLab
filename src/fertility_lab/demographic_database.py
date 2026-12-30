@@ -306,7 +306,15 @@ def wpp_age_demography(
             paths[future_key], prefix=prefix, output_prefix=output,
             scale=scale, update_path=future_update,
         )
-        measures[output] = pd.concat([past, future], ignore_index=True)
+        past["source_period"] = "past"
+        future["source_period"] = "future"
+        combined = pd.concat([past, future], ignore_index=True)
+        keys = ["loc_id", "iso3", "year", "age"]
+        duplicates = combined.loc[combined.duplicated(keys, keep=False), keys + ["source_period"]]
+        if not duplicates.empty:
+            sample = duplicates.sort_values(keys).head(12).to_dict("records")
+            raise ValueError(f"{output} contains repeated WPP location/year/age keys: {sample}")
+        measures[output] = combined.drop(columns=["source_period"])
 
     age = measures["population"]
     for output in ("deaths", "exposure"):
