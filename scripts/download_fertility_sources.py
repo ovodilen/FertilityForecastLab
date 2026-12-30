@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import zipfile
 import time
@@ -99,6 +100,7 @@ def main() -> None:
     )
     parser.add_argument("--timeout", type=int, default=45)
     parser.add_argument("--retries", type=int, default=3)
+    parser.add_argument("--workers", type=int, default=4, help="Maximum concurrent source downloads.")
     parser.add_argument(
         "--refresh", action="store_true",
         help="Re-download selected archives even when a valid local ZIP already exists.",
@@ -109,8 +111,8 @@ def main() -> None:
         help="Exit with an error when any selected archive cannot be downloaded. By default, successful archives are retained and failures are listed in the manifest.",
     )
     args = parser.parse_args()
-    if args.timeout <= 0 or args.retries <= 0:
-        parser.error("--timeout and --retries must be positive")
+    if args.timeout <= 0 or args.retries <= 0 or args.workers <= 0:
+        parser.error("--timeout, --retries and --workers must be positive")
     if args.all_hfc and args.archive:
         parser.error("use --all-hfc or --archive, not both")
 
@@ -118,22 +120,36 @@ def main() -> None:
     args.output_dir.mkdir(parents=True, exist_ok=True)
     records = []
     failures = []
-    for key in selected:
-        url = HFC_ARCHIVES[key]
-        try:
-            record = download_archive(
-                key, url, args.output_dir, args.timeout, args.retries, refresh=args.refresh
-            )
-            records.append(record)
-            print(f"Downloaded {key}: {record['bytes']:,} bytes")
-        except (requests.RequestException, ValueError) as exc:
-            failures.append({
-                "key": key,
-                "url": url,
-                "error_type": type(exc).__name__,
-                "error": str(exc),
-            })
-            print(f"Could not download {key}: {exc}")
+    with ThreadPoolExecutor(max_workers=min(args.workers, len(selected))) as executor:
+        futures = {
+            executor.submit(
+                download_archive,
+                key,
+                HFC_ARCHIVES[key],
+                args.output_dir,
+                args.timeout,
+                args.retries,
+                args.refresh,
+            ): key
+            for key in selected
+        }
+        for future in as_completed(futures):
+            key = futures[future]
+            try:
+                record = future.result()
+                records.append(record)
+                print(f"Downloaded {key}: {record['bytes']:,} bytes")
+            except (requests.RequestException, ValueError) as exc:
+                failures.append({
+                    "key": key,
+                    "url": HFC_ARCHIVES[key],
+                    "error_type": type(exc).__name__,
+                    "error": str(exc),
+                })
+                print(f"Could not download {key}: {exc}")
+    order = {key: index for index, key in enumerate(selected)}
+    records.sort(key=lambda row: order[row["key"]])
+    failures.sort(key=lambda row: order[row["key"]])
     manifest = {
         "source_id": "human_fertility_collection",
         "retrieved_utc": datetime.now(timezone.utc).isoformat(),
