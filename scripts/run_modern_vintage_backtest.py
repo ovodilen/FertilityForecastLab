@@ -205,6 +205,9 @@ def metrics(frame: pd.DataFrame) -> dict:
             raise ValueError(f"{column} is only partially available in {frame.model.iloc[0]}")
         return float(np.mean(actual <= prediction))
 
+    model_name = str(frame["model"].iloc[0])
+    has_median_quantile = model_name in {"ABM", "NeuralTFR", "PooledSplineQR"}
+
     return {
         "n_cells": len(frame),
         "n_countries": frame.iso3.nunique(),
@@ -214,7 +217,7 @@ def metrics(frame: pd.DataFrame) -> dict:
         "bias": error.mean(),
         "pinball025": pinball("q025", .025),
         "pinball10": pinball("q10", .10),
-        "pinball50": pinball("central", .50),
+        "pinball50": pinball("central", .50) if has_median_quantile else float("nan"),
         "pinball90": pinball("q90", .90),
         "pinball975": pinball("q975", .975),
         "coverage80_pct": coverage80,
@@ -223,7 +226,7 @@ def metrics(frame: pd.DataFrame) -> dict:
         "winkler95": winkler("q025", "q975", .05),
         "calibration025": empirical_fraction_below("q025"),
         "calibration10": empirical_fraction_below("q10"),
-        "calibration50": empirical_fraction_below("central"),
+        "calibration50": empirical_fraction_below("central") if has_median_quantile else float("nan"),
         "calibration90": empirical_fraction_below("q90"),
         "calibration975": empirical_fraction_below("q975"),
     }
@@ -574,7 +577,7 @@ def main() -> None:
         "",
         "## Pinball loss and quantile calibration — primary 2024 cohort",
         "",
-        "For nominal quantile q, the empirical fraction of observed TFR values at or below the predicted q-quantile should be close to q. Lower pinball loss is better. These are aggregate unconditional calibration diagnostics.",
+        "For nominal quantile q, the empirical fraction of observed TFR values at or below the predicted q-quantile should be close to q. Lower pinball loss is better. Median (50%) pinball/calibration is reported only for methods whose central forecast is the 50th quantile (ABM, NeuralTFR and PooledSplineQR); it is n/a for WPP2024 BayesTFR's mean trajectory and IHME's source val.",
         "",
         "| Модель | PB 2.5% | PB 10% | PB 50% | PB 90% | PB 97.5% | Below Q2.5 | Below Q10 | Below Q50 | Below Q90 | Below Q97.5 |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
