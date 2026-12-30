@@ -7,7 +7,7 @@ This scenario compares five published/modelled paths through 2038; it is deliber
 - BayesTFR is fitted with the official R package and produces posterior trajectories from origin 2023 through 2100.
 - The fertility-focused ABM reconstruction produces stochastic trajectories from origin 2023 through 2100 and uses WPP2024 Medium female mortality after 2023.
 - The published NeuralTFR model has a 15-year horizon. Its recorded 2023 forecast is imported directly and ends in 2038. No extrapolated NeuralTFR path is fabricated after 2038.
-- **PooledSplineQR** is the pooled spline quantile-regression baseline from the NeuralTFR paper. Its recorded direct forecast from origin 2023 is imported from the same pinned upstream revision and ends in 2038. It uses shared country-level coefficients, the current TFR level and recent annual changes, spline hinges at predictor deciles, and a second-difference penalty across forecast years. FertilityForecastLab does not refit or alter this model.
+- **PooledSplineQR** is the pooled spline quantile-regression baseline from the NeuralTFR paper. Its recorded direct forecast from origin 2023 is imported from the same pinned upstream revision and ends in 2038. It uses shared country-level coefficients, the current TFR level and recent annual changes, spline hinges at predictor deciles, and a second-difference penalty across forecast years. The 2023-origin scenario imports the authors’ recorded output without refitting it; the separate origin-2025 same-panel refit is documented in `docs/neuraltfr_data_refresh.md` and is not substituted into this scenario.
 - IHME GBD 2021 supplies its published Reference-scenario forecast from origin 2021 through 2100. It is not re-estimated by this project.
 
 ## Inputs and vintage
