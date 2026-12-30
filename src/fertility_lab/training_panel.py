@@ -144,6 +144,24 @@ def _pivot_profile(
     if profile.empty:
         features["wpp_age_profile_year_min"] = np.nan
         features["wpp_age_profile_year_max"] = np.nan
+        features["wpp_age_values_available"] = np.nan
+        catalog.extend([
+            {
+                "feature_name": name,
+                "source_id": "un_wpp2024",
+                "indicator_code": "age_demography",
+                "feature_role": "metadata",
+                "unit": unit,
+                "feature_family": "single_age_profile",
+                "transformation": transform,
+                "description": description,
+            }
+            for name, unit, transform, description in (
+                ("wpp_age_profile_year_min", "calendar_year", "minimum source year", "Earliest source year used in the age profile"),
+                ("wpp_age_profile_year_max", "calendar_year", "maximum source year", "Latest source year used in the age profile"),
+                ("wpp_age_values_available", "ages", "count", "Number of single ages available in the selected profile"),
+            )
+        ])
         return features, pd.DataFrame(), catalog
 
     age_meta = (
@@ -155,6 +173,23 @@ def _pivot_profile(
         )
     )
     features = features.merge(age_meta, on=key_columns, how="left", validate="one_to_one")
+    catalog.extend([
+        {
+            "feature_name": name,
+            "source_id": "un_wpp2024",
+            "indicator_code": "age_demography",
+            "feature_role": "metadata",
+            "unit": unit,
+            "feature_family": "single_age_profile",
+            "transformation": transform,
+            "description": description,
+        }
+        for name, unit, transform, description in (
+            ("wpp_age_profile_year_min", "calendar_year", "minimum source year", "Earliest source year used in the age profile"),
+            ("wpp_age_profile_year_max", "calendar_year", "maximum source year", "Latest source year used in the age profile"),
+            ("wpp_age_values_available", "ages", "count", "Number of single ages available in the selected profile"),
+        )
+    ])
 
     for source_column, prefix, minimum_age, maximum_age, unit, role in (
         ("asfr_female", "wpp_asfr_age", 15, 49, "births_per_woman_year", "target_component"),
@@ -258,6 +293,16 @@ def _pivot_pyramid(
     catalog = []
     if pyramid.empty:
         features["wpp_age_pyramid_year"] = np.nan
+        catalog.append({
+            "feature_name": "wpp_age_pyramid_year",
+            "source_id": "un_wpp2024",
+            "indicator_code": "age_pyramid",
+            "feature_role": "metadata",
+            "unit": "calendar_year",
+            "feature_family": "age_pyramid",
+            "transformation": "source year",
+            "description": "Year of the latest historical age pyramid used",
+        })
         return features, pd.DataFrame(), catalog
 
     meta = (
@@ -265,6 +310,16 @@ def _pivot_pyramid(
         .agg(wpp_age_pyramid_year=("source_year", "max"))
     )
     features = features.merge(meta, on=JOIN_KEYS, how="left", validate="one_to_one")
+    catalog.append({
+        "feature_name": "wpp_age_pyramid_year",
+        "source_id": "un_wpp2024",
+        "indicator_code": "age_pyramid",
+        "feature_role": "metadata",
+        "unit": "calendar_year",
+        "feature_family": "age_pyramid",
+        "transformation": "source year",
+        "description": "Year of the latest historical age pyramid used",
+    })
     age_labels = sorted(pyramid["age_group"].dropna().astype(str).unique())
     for source_column, prefix, unit, transform in (
         ("population_female", "wpp_pyramid_log_female_population", "log_persons", "log1p"),
