@@ -58,30 +58,25 @@ Four ABM v0.2 runs share origin 2023, WPP2024 exposure and Medium mortality, bas
 
 The HSE level-match multiplier is 1.039027844. Over 2024–2036 the mean absolute annual median difference is 0.0494 for native HSE versus WPP, but 0.0182 for level-matched HSE versus WPP. Thus much of the raw-source gap still reflects the starting TFR level; the remaining age-pattern/trend difference is smaller but non-zero. The new random-stream allocation changes scenario medians relative to the prior 200-replicate run by a mean absolute 0.011–0.016 TFR points across variants. This is a scenario sensitivity analysis, not a validation against future observed births. HSE and WPP territory and youngest-age definitions are not fully harmonized. Full interpretation and attribution: [Russia source-sensitivity report](docs/russia-abm-source-sensitivity.md).
 
-## Full-country historical backtest — prior three-model baseline; independent-seed rerun completed
+## Full-country historical backtest — completed four-model comparison
 
-Prior shared-seed run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496  
-Earlier independent-seed run on `main` completed successfully: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346422  
-Artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52604584496/artifacts/18182407464  
-Run code commit: `97380a7c3caa4820701c717dc28492f7d99444ba`.
+**Primary run:** [52711393275](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52711393275), success. **Detailed run:** [52717369269](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52717369269), success. **Artifacts:** primary `18226727796`, detailed `18226083579`.
 
-ABM v0.2 ran for all 237 WPP ISO3 areas, using 10 replicates and 32 representatives per age. The fail-closed cohort validation required exactly ABM-reconstruction, NeuralTFR and BayesTFR, all three forecast origins (1995, 2000, 2006), and an observed common intersection that retained every origin. The final cohort contains **210 areas and 8,100 country-origin-year cells**: 3,105 at origin 1995 (207 areas), 2,790 at origin 2000 (186 areas), and 2,205 at origin 2006 (147 areas).
+The strict four-model cohort is **210 ISO3 areas and 8,100 observed country-origin-year cells** across origins 1995, 2000 and 2006 (15-year horizon). Models are ABM v0.2, NeuralTFR, PooledSplineQR and BayesTFR.
 
-### Pooled common-cohort results
+| Model | MAE | RMSE | sMAPE | Coverage 80% | Coverage 95% | Winkler 95 |
+|---|---:|---:|---:|---:|---:|---:|
+| ABM v0.2 | 0.2858 | 0.4098 | 11.81% | 60.2% | 71.4% | 3.7734 |
+| NeuralTFR | 0.2494 | 0.3734 | 9.72% | 81.2% | 95.6% | **1.6244** |
+| PooledSplineQR | **0.2454** | **0.3697** | **9.56%** | 81.2% | 96.0% | 1.6890 |
+| BayesTFR | 0.2847 | 0.4523 | 10.65% | 80.1% | 94.1% | 1.8211 |
 
-| Model | MAE | RMSE | sMAPE | 80% coverage | 95% coverage | Winkler 80 | Winkler 95 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| NeuralTFR | **0.2494** | **0.3734** | **9.72%** | 81.2% | 95.6% | **1.1434** | **1.6244** |
-| BayesTFR | 0.2847 | 0.4523 | 10.65% | 80.1% | 94.1% | 1.2739 | 1.8211 |
-| ABM-reconstruction | 0.2849 | 0.4108 | 11.75% | 61.3% | 72.3% | 1.5945 | 3.6974 |
+PooledSplineQR and NeuralTFR are tied in point accuracy within statistical uncertainty. NeuralTFR has the best 95% interval score. BayesTFR has the best unconditional historical quantile calibration. ABM's interval coverage is materially too low, especially at long leads.
 
-NeuralTFR has the lowest point-error and interval scores. ABM's pooled MAE is effectively tied with BayesTFR, but its sMAPE and probabilistic scores are worse. In the archived shared-seed run, lead-wise MAE rose from 0.1678 at lead 1 to 0.4605 at lead 15 while mean 80% interval width remained near 0.54; 80% coverage fell from 84.3% to 42.7%. This indicates that the interval mechanism did not represent the growth of horizon error; the new independent-seed rerun must confirm whether this is robust.
+Automatic detailed analysis adds equal-country-year and female-exposure-weighted scores, origin/lead/fertility-band breakdowns, country-level errors, quantile calibration and SHA-256 input manifests. It reproduces the primary pooled metrics. Full report: [four-model historical comparison](docs/global-historical-four-model-results.md); protocol: [detailed backtest analysis](docs/detailed_backtest_analysis.md). The earlier three-model shared-seed results remain archived separately.
 
-The common-cohort country-paired analysis finds a positive country-average MAE difference for ABM versus NeuralTFR (+0.0339; 95% country-bootstrap CI +0.0107 to +0.0585; Holm-adjusted signed-rank p=0.00048), and for BayesTFR versus NeuralTFR (+0.0508; CI +0.0283 to +0.0753; p=0.00209). For ABM versus BayesTFR, the bootstrap CI for the mean country difference includes zero (−0.0544 to +0.0193); the Wilcoxon p-value tests a signed-rank location parameter, not that mean difference. Accordingly, the project does not claim a decisive ABM mean-MAE advantage over BayesTFR.
+ABM produced forecasts for all 237 WPP areas, using empirical-TFR calibration in 230 and WPP-ASFR fallback in seven (ESH, FLK, LKA, PSE, SDN, VAT, WLF). The historical report's common-cohort figures exclude any cells without a valid observed outcome and all four model forecasts. This is an origin-cut pseudo-real-time backtest using current revised sources, not exact frozen historical vintages.
 
-ABM used observed empirical TFR calibration in 230 areas and a WPP-ASFR fallback in seven (ESH, FLK, LKA, PSE, SDN, VAT, WLF). Full interpretation, per-origin metrics, cohort sizes, paired-test methodology and limitations: [global historical results](docs/global-historical-results.md).
-
-This is a pseudo-real-time origin-cut evaluation, not a strict vintage-matched backtest. The current WPP2024 and empirical data vintages are used and truncated at each origin; upstream NeuralTFR/BayesTFR forecast records are used as supplied. IHME GBD 2021 is excluded because its published origin is 2021 and is evaluated separately in the long-run multi-origin scenario. The ABM's 10 simulation replicates are insufficient for stable extreme-quantile estimation, and its intervals omit uncertainty in behavioural parameters, migration, data vintages and model structure.
 ## WPP2024 latest-release benchmark — prior shared-seed baseline; independent-seed rerun in progress
 
 Prior shared-seed run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369534  
