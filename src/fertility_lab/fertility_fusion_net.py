@@ -5,12 +5,12 @@ from collections.abc import Sequence
 
 import torch
 from torch import nn
-from torch.nn import functional as F
+import torch.nn.functional as F
 
 
 QUANTILES = (0.025, 0.10, 0.50, 0.90, 0.975)
 ASFR_AGE_FEATURES = tuple(f"wpp_asfr_age_{age:03d}" for age in range(15, 50))
-QX_AGE_FEATURES = tuple(f"wpp_female_qx_age_{age:03d}" for age in range(0, 101))
+QX_AGE_FEATURES = tuple(f"wpp_female_qx_age_{age:03d}" for age in range(101))
 COHORT_INPUT_FIELDS = (
     "age_at_feature_year",
     "years_before_feature_year",
