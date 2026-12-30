@@ -289,3 +289,24 @@ def test_build_database_writes_age_demography_and_targets(tmp_path, monkeypatch)
         assert target_count == 1
     finally:
         connection.close()
+
+
+
+def test_age_pyramid_and_cohorts_keep_projection_status_separate():
+    age = pd.DataFrame({
+        "iso3": ["TST", "TST"],
+        "geo_name": ["Testland", "Testland"],
+        "year": [2024, 2024],
+        "age": [20, 21],
+        "birth_cohort": [2004, 2003],
+        "population_female": [100.0, 110.0],
+        "population_male": [100.0, 110.0],
+        "population_both": [200.0, 220.0],
+        "is_projection": [False, True],
+        "observation_status": ["model_estimate", "projection"],
+        "feature_role": ["predictor", "scenario_only"],
+    })
+    pyramid, cohorts = population_age_tables(age)
+    assert len(pyramid) == 2
+    assert set(pyramid["observation_status"]) == {"model_estimate", "projection"}
+    assert set(cohorts["feature_role"]) == {"predictor", "scenario_only"}
