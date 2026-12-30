@@ -30,4 +30,5 @@ def test_refresh_persists_both_model_checkpoints_and_provenance():
     text = WORKFLOW.read_text(encoding="utf-8")
     assert "models/neuraltfr-2025/" in text
     assert "models/pooled-spline-2025/forecast_2025.npz" in text
-    assert "models/pooled-spline-2025/manifest.json" in text
+    assert "models/pooled-spline-2025/" in text
+    assert "spline_refresh_2025/manifest.json" in text
