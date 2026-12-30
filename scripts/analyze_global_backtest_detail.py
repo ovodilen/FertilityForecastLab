@@ -93,7 +93,7 @@ def common_observed_cohort(
     scored["fertility_band"] = pd.cut(
         scored["tfr"],
         bins=[-np.inf, 1.5, 2.1, np.inf],
-        labels=["low_<1.5", "near_replacement_1.5_2.1", "high_>2.1"],
+        labels=["low_<1.5", "near_replacement_1.5_to_<2.1", "high_>=2.1"],
         right=False,
     )
 
@@ -232,7 +232,7 @@ def score_group(group: pd.DataFrame, weighted: bool = False) -> dict:
 
 def _summary_table(frame: pd.DataFrame, keys: list[str], weighted: bool = False) -> pd.DataFrame:
     rows = []
-    grouped = frame.groupby([*keys, "model"], dropna=False, observed=False)
+    grouped = frame.groupby([*keys, "model"], dropna=False, observed=True)
     for labels, group in grouped:
         if not isinstance(labels, tuple):
             labels = (labels,)
