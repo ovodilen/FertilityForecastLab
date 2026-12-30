@@ -4,6 +4,20 @@ from pathlib import Path
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "longrun-scenario.yml"
 
 
+def test_longrun_preparation_uses_repo_data_directories_before_upload() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    prepare = text.split("  prepare:", 1)[1].split("  bayestfr-phase2-1:", 1)[0]
+    assert "--out data/processed/wpp2024_fertility_age.csv.gz" in prepare
+    assert "--wpp data/processed/wpp2024_fertility_age.csv.gz" in prepare
+    assert "--out data/processed/empirical_tfr.csv" in prepare
+    assert "--panel data/processed/empirical_tfr.csv" in prepare
+    assert "--out data/processed/bayestfr_empirical_2023.txt" in prepare
+    assert "data/processed/**" in prepare
+    assert "data/raw/wpp2024/wpp_manifest_retrieval.json" in prepare
+    assert "data/raw/russia_rfd/*.xlsx" in prepare
+    assert "data/raw/russia_rfd/manifest.json" in prepare
+
+
 def test_longrun_jobs_use_artifact_root_paths_after_download() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
     phase2 = text.split("  bayestfr-phase2-1:", 1)[1]
@@ -31,6 +45,6 @@ def test_longrun_final_artifact_includes_restored_inputs_and_results() -> None:
     assert "forecasts/longrun/bayestfr_2023.csv" in final_artifact
 
 
-def test_new_longrun_run_replaces_stale_run_on_same_ref() -> None:
+def test_longrun_workflow_replaces_previous_run_on_same_ref() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
     assert "cancel-in-progress: true" in text
