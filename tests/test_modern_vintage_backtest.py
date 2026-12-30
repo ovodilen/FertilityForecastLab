@@ -64,12 +64,16 @@ def test_score_window_uses_one_common_country_year_cohort():
             central = actual + adjustment
             records.append({
                 "model": model, "iso3": iso3, "origin": 2023 if model != "IHME GBD 2021" else 2021, "year": 2024,
+                "tfr_calibration_source": (
+                    "wpp_asfr_fallback" if model == "ABM" and iso3 == "AAA" else "empirical_tfr"
+                ) if model == "ABM" else None,
                 "q025": central - 0.5, "q10": float("nan") if model == "IHME GBD 2021" else central - 0.2,
                 "central": central, "q90": float("nan") if model == "IHME GBD 2021" else central + 0.2,
                 "q975": central + 0.5,
             })
     records.append({
         "model": "ABM", "iso3": "CCC", "origin": 2023, "year": 2024,
+        "tfr_calibration_source": "wpp_asfr_fallback",
         "q025": 1.7, "q10": 1.9, "central": 2.2, "q90": 2.4, "q975": 2.7,
     })
     predictions = pd.DataFrame(records)
@@ -95,6 +99,12 @@ def test_score_window_uses_one_common_country_year_cohort():
     assert excluded.missing_models == "NeuralTFR;PooledSplineQR;BayesTFR"
     assert "IHME GBD 2021" not in excluded.missing_models
     assert not bool(excluded.in_non_ihme_common_cohort)
+    aaa = coverage.loc[coverage.iso3.eq("AAA")].iloc[0]
+    assert aaa.abm_calibration_source == "wpp_asfr_fallback"
+    assert bool(aaa.abm_wpp_asfr_fallback)
+    primary_summary = summary
+    assert primary_summary["abm_calibration_source_cells"]["wpp_asfr_fallback"] == 1
+    assert primary_summary["abm_wpp_fallback_countries_in_common_cohort"] == 1
     ihme = scores.loc[scores.model.eq("IHME GBD 2021")].iloc[0]
     bayes = scores.loc[scores.model.eq("BayesTFR")].iloc[0]
     neural = scores.loc[scores.model.eq("NeuralTFR")].iloc[0]
@@ -131,11 +141,13 @@ def test_import_abm_normalizes_its_median_to_central_name(tmp_path):
     frame = pd.DataFrame({
         "iso3": ["USA"], "loc_id": [840], "origin": [2023], "year": [2024],
         "q025": [1.0], "q10": [1.2], "median": [1.5], "q90": [1.8], "q975": [2.0],
+        "tfr_calibration_source": ["empirical_tfr"],
     })
     path = tmp_path / "abm.csv"
     frame.to_csv(path, index=False)
     result = modern.import_abm(path, 2023)
     assert result.central.iloc[0] == 1.5
+    assert result.abm_calibration_source.iloc[0] == "empirical_tfr"
     assert "median" not in result.columns
 
 
