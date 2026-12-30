@@ -317,6 +317,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--abm", type=Path, required=True)
     parser.add_argument("--neural", type=Path, required=True)
+    parser.add_argument("--spline", type=Path, required=True)
+    parser.add_argument("--ihme-gbd", type=Path, required=True)
     parser.add_argument("--panel", type=Path, default=Path("data/processed/wpp2024_fertility_age.csv.gz"))
     parser.add_argument("--observed", type=Path, default=Path("data/processed/empirical_tfr.csv"))
     parser.add_argument("--outdir", type=Path, default=Path("reports/modern-backtest"))
@@ -342,7 +344,9 @@ def main() -> None:
     forecasts = pd.concat([
         import_abm(args.abm, args.origin),
         import_neural(args.neural, mapping, args.origin),
+        import_spline(args.spline, args.panel, args.origin),
         import_bayes(wpp_files, mapping, tuple(args.years), args.origin, args.release),
+        import_ihme(args.ihme_gbd, args.panel),
     ], ignore_index=True)
 
     observed = pd.read_csv(args.observed)
@@ -406,11 +410,18 @@ def main() -> None:
 
     args.outdir.mkdir(parents=True, exist_ok=True)
     scores.to_csv(args.outdir / "scores_by_window.csv", index=False)
-    countries.to_csv(args.outdir / "country_scores.csv", index=False)
+    # IHME country-level forecasts/scores are restricted: keep them only in memory
+    # for aggregate metrics and paired tests; never put country rows in the artifact.
+    countries.loc[countries["model"] != "IHME GBD 2021"].to_csv(
+        args.outdir / "country_scores.csv", index=False
+    )
     coverage.to_csv(args.outdir / "coverage_by_country_year.csv", index=False)
     pairs.to_csv(args.outdir / "paired_country_bootstrap.csv", index=False)
     counts.to_csv(args.outdir / "observed_coverage.csv", index=False)
-    forecasts.to_csv(args.outdir / "forecasts_all_models.csv", index=False)
+    # Do not export country-year IHME forecast values under IHME's redistribution terms.
+    forecasts.loc[forecasts["model"] != "IHME GBD 2021"].to_csv(
+        args.outdir / "forecasts_non_ihme.csv", index=False
+    )
     manifest = {
         "origin": args.origin,
         "WPP_repository": args.wpp_repository,
@@ -418,15 +429,30 @@ def main() -> None:
         "WPP_release": args.release,
         "WPP_point_functional": "mean trajectory" if args.release == "WPP2024" else "median trajectory",
         "WPP_sha256": hashes,
-        "NeuralTFR_commit": "376fb7611a368f9e79d739a36612981cc35e77d7",
+        "NeuralTFR_and_PooledSplineQR_commit": "376fb7611a368f9e79d739a36612981cc35e77d7",
+        "IHME_GBD_source_sha256": hashlib.sha256(args.ihme_gbd.read_bytes()).hexdigest(),
+        "pooled_spline_prediction_sha256": hashlib.sha256(args.spline.read_bytes()).hexdigest(),
+        "model_origins": {
+            "ABM": args.origin,
+            "NeuralTFR": args.origin,
+            "PooledSplineQR": args.origin,
+            "BayesTFR": args.origin,
+            "IHME GBD 2021": 2021,
+        },
+        "ihme_output_policy": (
+            "IHME country-year forecast rows and country-level scores are not exported; "
+            "only aggregate model metrics and paired aggregate statistics are published."
+        ),
         "ABM_replicates": args.abm_replicates,
         "ABM_agents_per_age": 32,
         "ABM_central_functional": "median of stochastic simulation replicates",
         "observed_countries_by_year": counts.set_index("year").countries.to_dict(),
         "cohorts": summaries,
         "vintage_note": (
-            f"NeuralTFR and ABM use current historical series cut off at {args.origin}, "
-            f"not frozen {args.origin} input vintages. BayesTFR is the published {args.release} vintage."
+            f"ABM, NeuralTFR, PooledSplineQR and BayesTFR use forecast origin {args.origin}; "
+            "IHME GBD 2021 uses origin 2021. All five are aligned by calendar year, not by "
+            "identical information cutoff. Historical inputs are current/revised, not fully "
+            "frozen real-time vintages."
         ),
     }
     (args.outdir / "manifest.json").write_text(
@@ -434,43 +460,52 @@ def main() -> None:
     )
 
     lines = [
-        "# Современный backtest TFR: ABM vs NeuralTFR vs BayesTFR",
+        "# Современный backtest TFR: пять моделей на фактических данных 2024–2025",
         "",
-        f"Origin — {args.origin}; WPP release — {args.release}; первичное окно — {primary}.",
-        f"Центральный прогноз BayesTFR: {'mean' if args.release == 'WPP2024' else 'median'} trajectory.",
+        f"Forecast origin ABM/NeuralTFR/PooledSplineQR/BayesTFR — {args.origin}; IHME GBD 2021 — origin 2021.",
+        f"WPP release — {args.release}; primary observed window — {primary}.",
+        f"ABM v0.2: {args.abm_replicates} independent stochastic replicates, 32 representatives per age.",
         f"NeuralTFR: {forecasts.loc[forecasts.model == 'NeuralTFR', 'release'].iloc[0]}.",
-        f"ABM v0.2: {args.abm_replicates} реплик, 32 агента на возраст.",
+        f"PooledSplineQR: {forecasts.loc[forecasts.model == 'PooledSplineQR', 'release'].iloc[0]}.",
+        f"BayesTFR: published {args.release} vintage; central functional is the mean trajectory for WPP2024.",
+        "IHME GBD: published Reference scenario; central value is the source val field, with 95% bounds only.",
         "",
-        "## Метрики на общей выборке",
+        "## Метрики на общей выборке пяти моделей",
         "",
-        "| Окно | Модель | Стран | Ячеек | MAE | RMSE | sMAPE | Покрытие 80% | Покрытие 95% | Winkler 80 | Взвешенный MAE |",
-        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| Окно | Модель | Стран | Ячеек | MAE | RMSE | sMAPE | Bias | Покрытие 80% | Покрытие 95% | Winkler 80 | Winkler 95 | Взвешенный MAE |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for row in scores.sort_values(["window", "model"]).itertuples(index=False):
+        def shown(value, digits=4):
+            return "n/a" if pd.isna(value) else f"{value:.{digits}f}"
         lines.append(
             f"| {row.window} | {row.model} | {row.n_countries} | {row.n_cells} | "
-            f"{row.MAE:.4f} | {row.RMSE:.4f} | {row.sMAPE_pct:.2f}% | "
-            f"{row.coverage80_pct:.1f}% | {row.coverage95_pct:.1f}% | "
-            f"{row.winkler80:.4f} | {row.exposure_weighted_MAE:.4f} |"
+            f"{shown(row.MAE)} | {shown(row.RMSE)} | {shown(row.sMAPE_pct, 2)}% | "
+            f"{shown(row.bias)} | {shown(row.coverage80_pct, 1)}% | "
+            f"{shown(row.coverage95_pct, 1)}% | {shown(row.winkler80)} | "
+            f"{shown(row.winkler95)} | {shown(row.exposure_weighted_MAE)} |"
         )
     lines += [
         "",
+        "IHME GBD publishes 95% uncertainty bounds only. Its 80% coverage/Winkler values and q10/q90 pinball losses are intentionally n/a; they are not derived from the 95% interval.",
+        "",
         "## Аудит общей выборки",
         "",
-        "| Окно | Фактических ячеек | ABM с фактом | NeuralTFR с фактом | BayesTFR с фактом | Общих ячеек | Исключено |",
-        "|---|---:|---:|---:|---:|---:|---:|",
+        "| Окно | Фактических ячеек | ABM | NeuralTFR | PooledSplineQR | BayesTFR | IHME GBD | Общих ячеек | Исключено |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for summary in summaries:
         available_cells = summary["available_cells_by_model"]
         lines.append(
             f"| {summary['window']} | {summary['n_observed_cells']} | "
             f"{available_cells['ABM']} | {available_cells['NeuralTFR']} | "
-            f"{available_cells['BayesTFR']} | {summary['n_cells']} | "
+            f"{available_cells['PooledSplineQR']} | {available_cells['BayesTFR']} | "
+            f"{available_cells['IHME GBD 2021']} | {summary['n_cells']} | "
             f"{summary['n_excluded_observed_cells']} |"
         )
     lines += [
         "",
-        "coverage_by_country_year.csv records every observed country-year in each evaluation window and the availability of each model forecast. The missing_models and in_common_cohort columns explain every exclusion.",
+        "coverage_by_country_year.csv records observed country-year rows and model-forecast availability. It does not contain IHME forecast values.",
         "",
         "## Доступные фактические данные",
         "",
@@ -481,33 +516,37 @@ def main() -> None:
         lines.append(f"| {row.year} | {row.countries} | {row.rows} |")
     lines += [
         "",
-        "## Парные страновые сравнения MAE",
+        "## Парные страновые сравнения",
         "",
-        "Разность — средняя страновая MAE модели A минус модели B; отрицательное значение лучше для A. Интервалы — bootstrap по странам.",
+        "Разность — средняя страновая метрика модели A минус модели B; для ошибок/score отрицательное значение лучше для A. Интервалы — bootstrap по странам. Holm p корректирует единое семейство тестов по всем окнам, метрикам и доступным парам.",
         "",
-        "| Окно | Сравнение | A − B | 95% bootstrap CI | Holm p |",
-        "|---|---|---:|---:|---:|",
+        "| Окно | Метрика | Сравнение | A − B | 95% bootstrap CI | Holm p | Стран |",
+        "|---|---|---|---:|---:|---:|---:|",
     ]
-    for row in pairs.loc[pairs.metric == "MAE"].itertuples(index=False):
+    for row in pairs.itertuples(index=False):
         lines.append(
-            f"| {row.window} | {row.model_a} − {row.model_b} | "
+            f"| {row.window} | {row.metric} | {row.model_a} − {row.model_b} | "
             f"{row.mean_country_difference_A_minus_B:+.4f} | "
-            f"[{row.bootstrap_ci95_low:+.4f}; {row.bootstrap_ci95_high:+.4f}] | {row.p_holm:.4g} |"
+            f"[{row.bootstrap_ci95_low:+.4f}; {row.bootstrap_ci95_high:+.4f}] | "
+            f"{row.p_holm:.4g} | {row.n_countries} |"
         )
     lines += [
         "",
-        "Показанные 95% bootstrap CI — точечные, без поправки на множественные сравнения. Holm p корректирует единое семейство из всех сгенерированных парных тестов (все окна, четыре метрики и три пары моделей); поэтому точечный CI, не содержащий ноль, может сочетаться с незначимым Holm p. Единица ресэмплинга — страна, а не отдельная country-year строка.",
-        "",
         "## Ограничения",
         "",
-        "1. Это pseudo-real-time backtest: NeuralTFR и ABM не используют значения после origin, но исторические ряды взяты из современных баз и могли быть пересмотрены после origin. Только BayesTFR — исходный опубликованный винтаж UN.",
-        "2. Основной вывод строится на primary window. Годы с малым числом фактических наблюдений вынесены в отдельное sparse window.",
-        "3. Интервалы моделей имеют разную природу: ABM использует квантили 100 симуляционных реплик, NeuralTFR — покомпонентную медиану квантилей 10 seed-прогнозов, BayesTFR — опубликованное распределение WPP. Центральные прогнозы также различаются (медиана ABM, медиана seed-прогнозов NeuralTFR, средняя траектория WPP2024). Это ограничивает прямую интерпретацию сравнения интервалов.",
-        "4. Интервалы ABM отражают случайность симуляций при фиксированных поведенческих параметрах и не включают параметрическую/структурную неопределённость. При 100 репликах хвостовые квантили 2,5% и 97,5% имеют заметную Monte Carlo погрешность; их покрытие нельзя считать эквивалентом posterior intervals BayesTFR.",
-        "5. Взвешенный MAE использует female exposure ages 15–49 на год origin как веса; основной MAE остаётся невзвешенным средним по странам.",
-        "6. Для строго vintage-matched теста нужно восстановить входные винтажи origin-года для ASFR, экспозиций и mortality и переобучить ABM/NeuralTFR на них.",
+        "1. Это краткосрочный retrospective score на реальных наблюдениях 2024–2025, не равный по информационным срезам tournament: ABM, NeuralTFR, PooledSplineQR and WPP BayesTFR use origin 2023; IHME GBD uses origin 2021.",
+        "2. The 2025 sample is sparse. The primary 2024 common cohort is the main comparison; the extended 2024–2025 window and year-specific 2025 result are secondary/descriptive.",
+        "3. Central forecast functionals differ: ABM simulation median, NeuralTFR seed-ensemble median, PooledSplineQR median quantile, WPP2024 BayesTFR mean trajectory, and IHME GBD source val central estimate. The IHME val column is not relabelled as a posterior median.",
+        "4. Uncertainty constructions differ. ABM intervals quantify simulation variation conditional on fixed behavioural priors; NeuralTFR and PooledSplineQR are direct quantile forecasts; WPP BayesTFR intervals are posterior prediction intervals; IHME supplies 95% uncertainty bounds only.",
+        "5. ABM's 100 replicates still give Monte Carlo error in extreme quantiles and do not capture parameter, data-vintage or structural uncertainty.",
+        "6. The exposure-weighted MAE uses female exposure ages 15–49 at origin year 2023 for all models, so country weighting is held constant across forecast vintages.",
         "",
-        f"{args.release} source: {args.wpp_repository}@{args.wpp_commit}. NeuralTFR source: 376fb7611a368f9e79d739a36612981cc35e77d7. SHA-256 исходных файлов — в manifest.json.",
+        "## IHME source restriction",
+        "",
+        "IHME GBD country-year forecast rows and country-level scores are kept in the ephemeral workflow memory only. They are not written to the public Actions artifact. The published files contain aggregate scores, paired aggregate statistics, and model-availability metadata only.",
+        'Required attribution: "Source: Institute for Health Metrics and Evaluation. Used with permission. All rights reserved."',
+        "",
+        f"{args.release} source: {args.wpp_repository}@{args.wpp_commit}. NeuralTFR/PooledSplineQR source: 376fb7611a368f9e79d739a36612981cc35e77d7. IHME source SHA-256: {hashlib.sha256(args.ihme_gbd.read_bytes()).hexdigest()}.",
         "",
     ]
     report = "\n".join(lines)
