@@ -223,47 +223,134 @@ def _sex_value_columns(frame: pd.DataFrame, prefix: str) -> dict[str, str]:
     return result
 
 
-def _age_sex_observations(
-    frame: pd.DataFrame,
+def _read_age_sex_measure(
+    path: Path,
     *,
     prefix: str,
-    indicator_prefix: str,
-    source_id: str,
-    source_release: str,
-    unit: str,
+    output_prefix: str,
     scale: float,
-    feature_role: str,
+    update_path: Path | None = None,
 ) -> pd.DataFrame:
-    data = _country_rows(frame)
-    age_column = _find_age_column(data)
-    data["age"] = pd.to_numeric(data[age_column], errors="coerce")
-    data = data.loc[data["age"].notna() & data["age"].between(0, 100)].copy()
-    sex_columns = _sex_value_columns(data, prefix)
-    id_vars = ["iso3", "geo_name", "year", "age"]
-    parts = []
-    for sex, column in sex_columns.items():
-        part = data[id_vars + [column]].rename(columns={column: "value"})
-        part["value"] = pd.to_numeric(part["value"], errors="coerce") * scale
-        part = part.dropna(subset=["value"])
-        part["sex"] = sex
-        part["birth_cohort"] = part["year"].astype(int) - part["age"].astype(int)
-        part["indicator_code"] = f"{indicator_prefix}_{sex}"
-        part["unit"] = unit
-        part["category"] = "population" if prefix == "Pop" else "mortality"
-        part["source_id"] = source_id
-        part["source_release"] = source_release
-        part["observation_status"] = np.where(part["year"] <= 2023, "model_estimate", "projection")
-        part["is_projection"] = part["year"] > 2023
-        part["feature_role"] = "scenario_only" if part["is_projection"].any() else feature_role
-        part["source_note"] = (
-            "UN WPP2024; single-year age; population in persons after unit conversion; "
-            "birth cohort approximated as calendar year minus age."
-            if prefix == "Pop" else
-            "UN WPP2024; deaths by single age and sex; counts in persons after unit conversion."
+    """Read one WPP age/sex file into compact wide country-year-age rows."""
+    header = pd.read_csv(path, nrows=0).columns.tolist()
+    candidates = _sex_value_columns(pd.DataFrame(columns=header), prefix)
+    usecols = {
+        "LocID", "ISO3_code", "Location", "LocTypeName",
+        "Time", "AgeGrpStart", "Variant", *candidates.values(),
+    }
+    usecols &= set(header)
+    frame = pd.read_csv(path, usecols=lambda name: name in usecols, low_memory=False)
+    if update_path is not None and update_path.is_file():
+        update_header = pd.read_csv(update_path, nrows=0).columns.tolist()
+        update_usecols = usecols & set(update_header)
+        update = pd.read_csv(
+            update_path, usecols=lambda name: name in update_usecols, low_memory=False
         )
-        part["age_group"] = pd.NA
-        parts.append(part)
-    return pd.concat(parts, ignore_index=True)
+        frame = _apply_update(frame, update, ["LocID", "Time", "AgeGrpStart"])
+    if "Variant" in frame.columns:
+        frame = frame.loc[frame["Variant"].astype(str).eq("Medium")].copy()
+    frame = _country_rows(frame)
+    frame["age"] = pd.to_numeric(frame["AgeGrpStart"], errors="coerce")
+    frame = frame.loc[frame["age"].between(0, 100)].copy()
+
+    columns = _sex_value_columns(frame, prefix)
+    result = frame[["iso3", "geo_name", "year", "age"]].copy()
+    for sex, source_column in columns.items():
+        result[f"{output_prefix}_{sex}"] = (
+            pd.to_numeric(frame[source_column], errors="coerce") * scale
+        )
+    for sex in ("male", "female"):
+        result.setdefault if False else None
+        column = f"{output_prefix}_{sex}"
+        if column not in result.columns:
+            result[column] = np.nan
+    both_column = f"{output_prefix}_both"
+    if both_column not in result.columns:
+        result[both_column] = result[f"{output_prefix}_male"] + result[f"{output_prefix}_female"]
+    result["year"] = result["year"].astype("int16")
+    result["age"] = result["age"].astype("int8")
+    keys = ["iso3", "year", "age"]
+    if result.duplicated(keys).any():
+        raise ValueError(f"{path.name} has duplicate country/year/age rows after Medium filtering")
+    return result[
+        ["iso3", "geo_name", "year", "age",
+         f"{output_prefix}_male", f"{output_prefix}_female", f"{output_prefix}_both"]
+    ]
+
+
+def wpp_age_demography(
+    paths: dict[str, Path],
+    wpp_panel_path: Path,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Build a compact single-age table with population, deaths, exposure and ASFR."""
+    update_path = (
+        paths["update"].parent / "update_2026_01_19"
+        / "WPP2024_PopulationExposureBySingleAgeSex_Medium_Update.csv"
+    )
+    measures = {}
+    for output, prefix, past_key, future_key, unit, scale in (
+        ("population", "Pop", "population_past", "population_future", "persons", 1000.0),
+        ("deaths", "Deaths", "deaths_past", "deaths_future", "persons", 1000.0),
+        ("exposure", "Pop", "exposure_past", "exposure_future", "person_years", 1000.0),
+    ):
+        past = _read_age_sex_measure(
+            paths[past_key], prefix=prefix, output_prefix=output, scale=scale
+        )
+        future_update = update_path if output == "exposure" else None
+        future = _read_age_sex_measure(
+            paths[future_key], prefix=prefix, output_prefix=output,
+            scale=scale, update_path=future_update,
+        )
+        measures[output] = pd.concat([past, future], ignore_index=True)
+
+    age = measures["population"]
+    for output in ("deaths", "exposure"):
+        fields = [
+            f"{output}_male", f"{output}_female", f"{output}_both"
+        ]
+        other = measures[output].drop(columns=["geo_name"])
+        age = age.merge(other, on=["iso3", "year", "age"], how="left", validate="one_to_one")
+
+    age["birth_cohort"] = age["year"].astype(int) - age["age"].astype(int)
+    age["is_projection"] = age["year"] > 2023
+    age["observation_status"] = np.where(age["is_projection"], "projection", "model_estimate")
+    age["feature_role"] = np.where(age["is_projection"], "scenario_only", "predictor")
+    for sex in ("male", "female", "both"):
+        death_col = f"deaths_{sex}"
+        exposure_col = f"exposure_{sex}"
+        rate_col = f"death_rate_per_1000_person_years_{sex}"
+        age[rate_col] = np.divide(
+            age[death_col].to_numpy(float),
+            age[exposure_col].to_numpy(float),
+            out=np.full(len(age), np.nan),
+            where=age[exposure_col].to_numpy(float) > 0,
+        ) * 1000.0
+
+    if Path(wpp_panel_path).is_file():
+        asfr = pd.read_csv(
+            wpp_panel_path,
+            usecols=["iso3", "year", "age", "asfr_per_woman_year"],
+        ).dropna(subset=["asfr_per_woman_year"])
+        asfr["iso3"] = asfr["iso3"].astype(str).str.upper()
+        asfr["year"] = pd.to_numeric(asfr["year"], errors="raise").astype("int16")
+        asfr["age"] = pd.to_numeric(asfr["age"], errors="raise").astype("int8")
+        asfr = asfr.rename(columns={"asfr_per_woman_year": "asfr_female"})
+        age = age.merge(
+            asfr, on=["iso3", "year", "age"], how="left", validate="one_to_one"
+        )
+    else:
+        age["asfr_female"] = np.nan
+    age["asfr_feature_role"] = np.where(age["is_projection"], "scenario_only", "target_component")
+    age["source_id"] = "un_wpp2024"
+    age["source_release"] = "WPP2024 Medium; Togo 2026 exposure update applied where supplied"
+    age["population_unit"] = "persons"
+    age["deaths_unit"] = "persons"
+    age["exposure_unit"] = "person_years"
+    age["death_rate_unit"] = "deaths_per_1000_person_years"
+    age["asfr_unit"] = "births_per_woman_year"
+    age = age.sort_values(["iso3", "year", "age"]).reset_index(drop=True)
+    age_pyramid, cohort_population = population_age_tables(age)
+    return age, age_pyramid, cohort_population
 
 
 def _read_wpp_notes(path: Path) -> dict[str, dict[str, str]]:
@@ -362,81 +449,6 @@ def _wpp_feature_role(code: str) -> str:
     if any(part in token for part in ("tfr", "asfr", "birth", "cbr")):
         return "target_proxy"
     return "predictor"
-
-
-def wpp_age_observations(paths: dict[str, Path]) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    frames = []
-    for key, indicator, prefix, unit, role in (
-        ("population_past", "population_single_age", "Pop", "persons", "predictor"),
-        ("population_future", "population_single_age", "Pop", "persons", "scenario_only"),
-        ("deaths_past", "deaths_single_age", "Deaths", "persons", "predictor"),
-        ("deaths_future", "deaths_single_age", "Deaths", "persons", "scenario_only"),
-        ("exposure_past", "population_exposure_single_age", "Pop", "person_years", "predictor"),
-        ("exposure_future", "population_exposure_single_age", "Pop", "person_years", "scenario_only"),
-    ):
-        source_file = paths[key]
-        frame = pd.read_csv(source_file, low_memory=False)
-        if key == "exposure_future":
-            update_path = (
-                paths["update"].parent / "update_2026_01_19"
-                / "WPP2024_PopulationExposureBySingleAgeSex_Medium_Update.csv"
-            )
-            if update_path.is_file():
-                update = pd.read_csv(update_path, low_memory=False)
-                frame = _apply_update(frame, update, ["LocID", "Time", "AgeGrpStart"])
-        frame = _country_rows(frame)
-        age_obs = _age_sex_observations(
-            frame,
-            prefix=prefix,
-            indicator_prefix=indicator,
-            source_id="un_wpp2024",
-            source_release="WPP2024 Medium",
-            unit=unit,
-            scale=1000.0,
-            feature_role=role,
-        )
-        if key.startswith("population_"):
-            age_obs["category"] = "population"
-        elif key.startswith("deaths_"):
-            age_obs["category"] = "mortality"
-        else:
-            age_obs["category"] = "population_exposure"
-        frames.append(age_obs)
-
-    observations = pd.concat(frames, ignore_index=True)
-    population = observations.loc[observations["indicator_code"].str.startswith(
-        "population_single_age_"
-    )].copy()
-    deaths = observations.loc[observations["indicator_code"].str.startswith(
-        "deaths_single_age_"
-    )].copy()
-    exposure = observations.loc[observations["indicator_code"].str.startswith(
-        "population_exposure_single_age_"
-    )].copy()
-    death_rate = _derive_age_specific_death_rates(deaths, exposure)
-    return pd.concat([observations, death_rate], ignore_index=True), population, deaths
-
-
-def _derive_age_specific_death_rates(deaths: pd.DataFrame, exposure: pd.DataFrame) -> pd.DataFrame:
-    keys = ["iso3", "year", "age", "sex"]
-    d = deaths[keys + ["value", "is_projection", "observation_status"]].rename(
-        columns={"value": "deaths"}
-    )
-    e = exposure[keys + ["value"]].rename(columns={"value": "exposure"})
-    joined = d.merge(e, on=keys, how="inner", validate="one_to_one")
-    joined = joined.loc[joined["exposure"] > 0].copy()
-    joined["value"] = 1000.0 * joined["deaths"] / joined["exposure"]
-    joined["indicator_code"] = "age_specific_death_rate_per_1000_person_years_" + joined["sex"]
-    joined["geo_name"] = ""
-    joined["birth_cohort"] = joined["year"].astype(int) - joined["age"].astype(int)
-    joined["age_group"] = pd.NA
-    joined["unit"] = "deaths_per_1000_person_years"
-    joined["category"] = "mortality"
-    joined["source_id"] = "un_wpp2024"
-    joined["source_release"] = "WPP2024 Medium; deaths divided by population exposure"
-    joined["feature_role"] = np.where(joined["is_projection"], "scenario_only", "predictor")
-    joined["source_note"] = "Derived from WPP2024 age/sex deaths and matching population exposure."
-    return joined[BASE_OBSERVATION_COLUMNS]
 
 
 def empirical_tfr_observations(path: Path) -> pd.DataFrame:
@@ -578,37 +590,40 @@ def world_bank_observations(start_year: int = 1960, end_year: int = 2026,
     return frame, manifest
 
 
-def population_age_tables(population: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    if population.empty:
+def population_age_tables(age_demography: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Aggregate single-age population into five-year pyramids and cohort trajectories."""
+    if age_demography.empty:
         return pd.DataFrame(), pd.DataFrame()
-    pop = population.copy()
-    pop["age"] = pd.to_numeric(pop["age"], errors="coerce").astype("Int64")
-    pop["year"] = pd.to_numeric(pop["year"], errors="raise").astype(int)
-    pop["birth_cohort"] = pop["year"] - pop["age"]
-    pop["age_group_start"] = (pop["age"] // 5) * 5
-    pop.loc[pop["age"] >= 100, "age_group_start"] = 100
+    pop_columns = ["population_male", "population_female", "population_both"]
+    pop = age_demography[
+        ["iso3", "geo_name", "year", "age", "birth_cohort", *pop_columns]
+    ].copy()
+    pop["age_group_start"] = (pop["age"].astype(int) // 5) * 5
+    pop.loc[pop["age"].astype(int) >= 100, "age_group_start"] = 100
     pop["age_group"] = pop["age_group_start"].map(
-        lambda x: "100+" if x == 100 else f"{int(x):02d}-{int(x)+4:02d}"
+        lambda value: "100+" if value == 100 else f"{int(value):02d}-{int(value) + 4:02d}"
     )
     cohort = (
-        pop.groupby(["iso3", "geo_name", "year", "birth_cohort", "sex"], as_index=False,
-                    dropna=False)["value"].sum()
-        .rename(columns={"value": "population"})
+        pop.groupby(["iso3", "geo_name", "year", "birth_cohort"], as_index=False,
+                    dropna=False)[pop_columns]
+        .sum()
     )
-    grouped = (
-        pop.groupby(["iso3", "geo_name", "year", "age_group_start", "age_group", "sex"],
-                    as_index=False, dropna=False)["value"].sum()
-        .rename(columns={"value": "population"})
+    pyramid = (
+        pop.groupby(
+            ["iso3", "geo_name", "year", "age_group_start", "age_group"],
+            as_index=False, dropna=False,
+        )[pop_columns].sum()
     )
-    totals = grouped.groupby(["iso3", "year", "sex"], as_index=False)["population"].sum()
-    totals = totals.rename(columns={"population": "sex_total"})
-    grouped = grouped.merge(totals, on=["iso3", "year", "sex"], how="left", validate="many_to_one")
-    grouped["share_of_sex_population"] = np.divide(
-        grouped["population"], grouped["sex_total"],
-        out=np.full(len(grouped), np.nan), where=grouped["sex_total"].to_numpy() > 0
-    )
-    grouped = grouped.drop(columns=["sex_total"])
-    return grouped, cohort
+    for sex in ("male", "female", "both"):
+        column = f"population_{sex}"
+        denominator = pyramid.groupby(["iso3", "year"])[column].transform("sum")
+        pyramid[f"share_{sex}"] = np.divide(
+            pyramid[column].to_numpy(float),
+            denominator.to_numpy(float),
+            out=np.full(len(pyramid), np.nan),
+            where=denominator.to_numpy(float) > 0,
+        )
+    return pyramid, cohort
 
 
 def _source_catalog() -> pd.DataFrame:
@@ -665,40 +680,16 @@ def build_database(raw_dir: Path, db_path: Path, empirical_tfr_path: Path,
         demo_path, paths["indicator_notes"]
     )
 
-    age_observations, population, _ = wpp_age_observations(paths)
+    age_demography, age_pyramid, cohort_population = wpp_age_demography(
+        paths, wpp_panel_path
+    )
     tfr = empirical_tfr_observations(empirical_tfr_path)
-    if Path(wpp_panel_path).is_file():
-        asfr = pd.read_csv(wpp_panel_path, usecols=[
-            "iso3", "year", "age", "asfr_per_woman_year"
-        ])
-        asfr = asfr.dropna(subset=["asfr_per_woman_year"]).copy()
-        asfr_obs = pd.DataFrame({
-            "iso3": asfr["iso3"].astype(str).str.upper(),
-            "geo_name": "",
-            "year": asfr["year"].astype(int),
-            "age": asfr["age"].astype(int),
-            "sex": "female",
-            "birth_cohort": asfr["year"].astype(int) - asfr["age"].astype(int),
-            "age_group": pd.NA,
-            "indicator_code": "asfr_wpp2024_per_woman_year",
-            "value": asfr["asfr_per_woman_year"].astype(float),
-            "unit": "births_per_woman_year",
-            "category": "fertility",
-            "source_id": "un_wpp2024",
-            "source_release": "WPP2024 age-specific fertility; existing normalized project panel",
-            "observation_status": np.where(asfr["year"] <= 2023, "model_estimate", "projection"),
-            "is_projection": asfr["year"] > 2023,
-            "feature_role": np.where(asfr["year"] <= 2023, "target_component", "scenario_only"),
-            "source_note": "Age-specific fertility rate; WPP ASFR converted from per 1,000 to per woman-year.",
-        })[BASE_OBSERVATION_COLUMNS]
-    else:
-        asfr_obs = pd.DataFrame(columns=BASE_OBSERVATION_COLUMNS)
 
     wdi, wdi_manifest = world_bank_observations(
         start_year=start_year, end_year=end_year, timeout=timeout
     )
     observations = pd.concat(
-        [wpp_long, age_observations, asfr_obs, tfr, wdi],
+        [wpp_long, tfr, wdi],
         ignore_index=True,
     )
     observations["year"] = pd.to_numeric(observations["year"], errors="raise").astype("int16")
@@ -725,6 +716,20 @@ def build_database(raw_dir: Path, db_path: Path, empirical_tfr_path: Path,
             "category": "fertility",
             "source_id": "fertility_lab_empirical_panel",
             "default_feature_role": "target",
+        }, {
+            "indicator_code": "asfr_wpp2024_per_woman_year",
+            "indicator_name": "Age-specific fertility rate (WPP2024)",
+            "unit": "births_per_woman_year",
+            "category": "fertility",
+            "source_id": "un_wpp2024",
+            "default_feature_role": "target_component",
+        }, {
+            "indicator_code": "age_specific_death_rate_per_1000_person_years",
+            "indicator_name": "Age-specific mortality rate derived from deaths/exposure",
+            "unit": "deaths_per_1000_person_years",
+            "category": "mortality",
+            "source_id": "un_wpp2024",
+            "default_feature_role": "predictor",
         }]),
         pd.DataFrame([
             {
@@ -739,7 +744,11 @@ def build_database(raw_dir: Path, db_path: Path, empirical_tfr_path: Path,
     ], ignore_index=True).drop_duplicates("indicator_code", keep="last")
 
     geo = (
-        observations.groupby("iso3", as_index=False)
+        pd.concat([
+            observations[["iso3", "geo_name"]],
+            age_demography[["iso3", "geo_name"]],
+        ], ignore_index=True)
+        .groupby("iso3", as_index=False)
         .agg(geo_name=("geo_name", lambda s: next((x for x in s if isinstance(x, str) and x), "")))
     )
     source_catalog = _source_catalog()
@@ -756,6 +765,7 @@ def build_database(raw_dir: Path, db_path: Path, empirical_tfr_path: Path,
             ("source_catalog", source_catalog),
             ("source_manifest", source_manifest),
             ("geo_dimension", geo),
+            ("age_demography", age_demography),
             ("age_pyramid", age_pyramid),
             ("cohort_population", cohort_population),
         ):
@@ -784,6 +794,7 @@ def build_database(raw_dir: Path, db_path: Path, empirical_tfr_path: Path,
             "observations": connection.execute("SELECT COUNT(*) FROM observations").fetchone()[0],
             "countries": connection.execute("SELECT COUNT(DISTINCT iso3) FROM observations").fetchone()[0],
             "indicators": connection.execute("SELECT COUNT(DISTINCT indicator_code) FROM observations").fetchone()[0],
+            "age_demography_rows": connection.execute("SELECT COUNT(*) FROM age_demography").fetchone()[0],
             "age_pyramid_rows": connection.execute("SELECT COUNT(*) FROM age_pyramid").fetchone()[0],
             "cohort_population_rows": connection.execute("SELECT COUNT(*) FROM cohort_population").fetchone()[0],
             "wpp_observations": connection.execute(
