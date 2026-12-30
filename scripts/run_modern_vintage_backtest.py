@@ -166,15 +166,36 @@ def metrics(frame: pd.DataFrame) -> dict:
     denominator = np.abs(central) + np.abs(actual)
     smape = np.divide(200 * np.abs(error), denominator,
                       out=np.zeros_like(error), where=denominator != 0)
-    quantiles = {"q025": .025, "q10": .10, "central": .50, "q90": .90, "q975": .975}
-    pinball = []
-    for column, tau in quantiles.items():
-        residual = actual - frame[column].to_numpy(float)
-        pinball.append(np.maximum(tau * residual, (tau - 1) * residual))
 
-    def winkler(lower, upper, alpha):
-        return (upper - lower + 2 / alpha * np.maximum(lower - actual, 0) +
-                2 / alpha * np.maximum(actual - upper, 0))
+    def pinball(column: str, tau: float) -> float:
+        prediction = frame[column].to_numpy(float)
+        if np.isnan(prediction).all():
+            return float("nan")
+        if not np.isfinite(prediction).all():
+            raise ValueError(f"{column} is only partially available in {frame.model.iloc[0]}")
+        residual = actual - prediction
+        return float(np.maximum(tau * residual, (tau - 1) * residual).mean())
+
+    def winkler(lower_column: str, upper_column: str, alpha: float) -> float:
+        lower = frame[lower_column].to_numpy(float)
+        upper = frame[upper_column].to_numpy(float)
+        if np.isnan(lower).all() and np.isnan(upper).all():
+            return float("nan")
+        if not np.isfinite(lower).all() or not np.isfinite(upper).all():
+            raise ValueError(f"{lower_column}/{upper_column} bounds are partially missing")
+        return float((
+            upper - lower
+            + (2 / alpha) * np.maximum(lower - actual, 0)
+            + (2 / alpha) * np.maximum(actual - upper, 0)
+        ).mean())
+
+    lower80, upper80 = frame["q10"].to_numpy(float), frame["q90"].to_numpy(float)
+    if np.isnan(lower80).all() and np.isnan(upper80).all():
+        coverage80 = float("nan")
+    elif not np.isfinite(lower80).all() or not np.isfinite(upper80).all():
+        raise ValueError("80% interval bounds are only partially available")
+    else:
+        coverage80 = 100 * np.mean((actual >= lower80) & (actual <= upper80))
 
     return {
         "n_cells": len(frame),
@@ -183,13 +204,16 @@ def metrics(frame: pd.DataFrame) -> dict:
         "RMSE": np.sqrt(np.mean(error ** 2)),
         "sMAPE_pct": smape.mean(),
         "bias": error.mean(),
-        "pinball": np.column_stack(pinball).mean(),
-        "coverage80_pct": 100 * np.mean((actual >= frame.q10) & (actual <= frame.q90)),
+        "pinball025": pinball("q025", .025),
+        "pinball10": pinball("q10", .10),
+        "pinball50": pinball("central", .50),
+        "pinball90": pinball("q90", .90),
+        "pinball975": pinball("q975", .975),
+        "coverage80_pct": coverage80,
         "coverage95_pct": 100 * np.mean((actual >= frame.q025) & (actual <= frame.q975)),
-        "winkler80": winkler(frame.q10.to_numpy(float), frame.q90.to_numpy(float), .20).mean(),
-        "winkler95": winkler(frame.q025.to_numpy(float), frame.q975.to_numpy(float), .05).mean(),
+        "winkler80": winkler("q10", "q90", .20),
+        "winkler95": winkler("q025", "q975", .05),
     }
-
 
 def score_window(predictions: pd.DataFrame, observed: pd.DataFrame, weights: pd.DataFrame,
                  years: list[int], name: str) -> tuple[pd.DataFrame, pd.DataFrame, dict, pd.DataFrame]:
