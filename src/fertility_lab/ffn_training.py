@@ -167,8 +167,17 @@ def _make_splits(
     for name in ("train", "validation", "temporal_test", "country_holdout_test"):
         if not masks[name].any():
             raise ValueError(f"{name} split contains no observed target values")
-    if np.any(train_mask & validation_mask) or np.any(train_mask & temporal_test_mask):
-        raise AssertionError("training targets overlap validation/test target cells")
+    if (
+        np.any(train_mask & validation_mask)
+        or np.any(train_mask & temporal_test_mask)
+        or np.any(train_mask & country_test_mask)
+        or np.any(validation_mask & temporal_test_mask)
+        or np.any(validation_mask & country_test_mask)
+        or np.any(temporal_test_mask & country_test_mask)
+    ):
+        raise AssertionError("target cells overlap across training/validation/test partitions")
+    if np.any(heldout[:, None] & (train_mask | validation_mask)):
+        raise AssertionError("held-out countries entered training or validation")
     return masks, heldout, heldout_countries
 
 
@@ -233,6 +242,26 @@ def _make_cohort_tensor(
     sequences = pd.read_parquet(sequence_path, columns=use_columns)
     if sequences.empty:
         raise ValueError("cohort sequence file is empty")
+    source_year = pd.to_numeric(sequences["source_year"], errors="raise").to_numpy(dtype=int)
+    feature_year = pd.to_numeric(sequences["feature_year"], errors="raise").to_numpy(dtype=int)
+    birth_cohort = pd.to_numeric(sequences["birth_cohort"], errors="raise").to_numpy(dtype=int)
+    age_at_feature = pd.to_numeric(
+        sequences["age_at_feature_year"], errors="raise"
+    ).to_numpy(dtype=int)
+    age_at_source = pd.to_numeric(
+        sequences["age_at_source_year"], errors="raise"
+    ).to_numpy(dtype=int)
+    years_before_input = pd.to_numeric(
+        sequences["years_before_feature_year"], errors="raise"
+    ).to_numpy(dtype=int)
+    if np.any(source_year > feature_year):
+        raise ValueError("cohort sequence contains a source year after the feature cutoff")
+    if not np.array_equal(feature_year - source_year, years_before_input):
+        raise ValueError("cohort sequence years_before_feature_year does not match its years")
+    if not np.array_equal(feature_year - birth_cohort, age_at_feature):
+        raise ValueError("cohort sequence age_at_feature_year is inconsistent with its cohort")
+    if not np.array_equal(source_year - birth_cohort, age_at_source):
+        raise ValueError("cohort sequence age_at_source_year is inconsistent with its cohort")
     if sequences.duplicated(keys + ["birth_cohort", "source_year"]).any():
         raise ValueError("cohort sequence contains duplicate country/origin/cohort/year rows")
 
@@ -480,6 +509,10 @@ def train_fertility_fusion_net(
     )
     output_dir = Path(output_dir)
     panel_manifest = json.loads(panel_manifest_path.read_text(encoding="utf-8"))
+    if not all(panel_manifest.get("validation", {}).values()):
+        raise ValueError("training panel manifest contains failed leakage validations")
+    if panel_manifest.get("projection_rows_used") != 0:
+        raise ValueError("training panel manifest reports WPP projection rows in predictors")
     feature_names = list(panel_manifest["numeric_feature_columns"])
     lookback_years = int(panel_manifest["cohort_lookback_years"])
     panel = pd.read_parquet(panel_path)
