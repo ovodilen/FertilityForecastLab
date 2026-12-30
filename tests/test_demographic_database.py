@@ -226,6 +226,7 @@ def test_build_database_writes_age_demography_and_targets(tmp_path, monkeypatch)
         "year": [2000, 2024],
         "age": [20, 20],
         "asfr_per_woman_year": [0.1, 0.09],
+        "female_qx": [0.002, 0.0018],
     }).to_csv(wpp_panel, index=False)
 
     empirical = raw_dir / "empirical.csv"
@@ -271,7 +272,7 @@ def test_build_database_writes_age_demography_and_targets(tmp_path, monkeypatch)
             """
             SELECT population_female, deaths_female, exposure_female,
                    death_rate_per_1000_person_years_female,
-                   asfr_female, births_age_female, is_projection
+                   asfr_female, births_age_female, female_qx, is_projection
             FROM age_demography WHERE year = 2000
             """
         ).fetchone()
@@ -285,7 +286,8 @@ def test_build_database_writes_age_demography_and_targets(tmp_path, monkeypatch)
         assert abs(historical[3] - (200 / 55000 * 1000)) < 1e-10
         assert historical[4] == 0.1
         assert historical[5] == 5500
-        assert historical[6] is False
+        assert historical[6] == 0.002
+        assert historical[7] is False
         assert projected is True
         assert target_count == 1
     finally:
@@ -311,3 +313,26 @@ def test_age_pyramid_and_cohorts_keep_projection_status_separate():
     assert len(pyramid) == 2
     assert set(pyramid["observation_status"]) == {"model_estimate", "projection"}
     assert set(cohorts["feature_role"]) == {"predictor", "scenario_only"}
+
+
+
+def test_pyramid_shares_are_separate_for_distinct_location_ids():
+    age = pd.DataFrame({
+        "loc_id": [1, 1, 2, 2],
+        "iso3": ["TST"] * 4,
+        "geo_name": ["Testland A", "Testland A", "Testland B", "Testland B"],
+        "year": [2000] * 4,
+        "age": [0, 5, 0, 5],
+        "birth_cohort": [2000, 1995, 2000, 1995],
+        "population_female": [10.0, 30.0, 90.0, 10.0],
+        "population_male": [10.0, 30.0, 90.0, 10.0],
+        "population_both": [20.0, 60.0, 180.0, 20.0],
+        "is_projection": [False] * 4,
+        "observation_status": ["model_estimate"] * 4,
+        "feature_role": ["predictor"] * 4,
+    })
+    pyramid, _ = population_age_tables(age)
+    a = pyramid.loc[pyramid["loc_id"] == 1, "share_female"].sum()
+    b = pyramid.loc[pyramid["loc_id"] == 2, "share_female"].sum()
+    assert a == 1.0
+    assert b == 1.0
