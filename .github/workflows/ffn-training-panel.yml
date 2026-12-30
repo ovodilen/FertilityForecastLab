@@ -89,7 +89,8 @@ jobs:
             --start-origin-year "$START_ORIGIN_YEAR" \
             --end-origin-year "$END_ORIGIN_YEAR" \
             --horizons 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 \
-            --feature-lag-years "$FEATURE_LAG_YEARS"
+            --feature-lag-years "$FEATURE_LAG_YEARS" \
+            --cohort-lookback-years 10
       - name: Check generated panel manifest
         run: |
           python - <<'PY'
@@ -116,6 +117,7 @@ jobs:
             data/training/ffn_training_panel.parquet
             data/training/ffn_feature_catalog.csv
             data/training/ffn_feature_provenance.parquet
+            data/training/ffn_cohort_sequences.parquet
             data/training/ffn_training_manifest.json
           if-no-files-found: error
           retention-days: 90
