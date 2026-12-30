@@ -198,3 +198,52 @@ The build includes 1,771,338 historical female qx values. Aggregate data counts 
 ## Persistent project copy
 
 The latest database is published as a durable GitHub Release asset, not as a Git blob: [fertility-demography-latest](https://github.com/ovodilen/FertilityForecastLab/releases/tag/fertility-demography-latest). Direct DuckDB download: [fertility_demography.duckdb](https://github.com/ovodilen/FertilityForecastLab/releases/download/fertility-demography-latest/fertility_demography.duckdb). The workflow updates the assets in this release after a successful main build; it also preserves the 90-day Actions artifact for run-specific snapshots.
+
+
+## Local HFD/HFC fertility overlay
+
+HFD and HFC fertility observations are imported into a separate local DuckDB overlay at data/local/fertility_sources.duckdb. These tables are not added to the public fertility-demography-latest Release.
+
+### HFD
+
+Download HFD output ZIPs after registering and accepting the current HFD user agreement. The importer accepts the constructed output data files (for example births, exposure, ASFR, TFR, MAB, PPR and parity exposure). It deliberately ignores HFD Input Data files: those retain the original provider licences and must not be copied into this project database.
+
+The HFD constructed output data are CC BY 4.0, but HFD asks users to cite the database and preferably direct other users to the HFD site because the files are revised regularly. This project therefore marks all imported HFD records as local-only by default.
+
+Official sources: https://www.humanfertility.org/Data/ZippedDataFiles and https://www.humanfertility.org/Data/UserAgreement.
+
+### HFC
+
+Download the official standard-format ZIPs from https://www.fertilitydata.org/Data/ZippedDataFiles. Registration is not required. The importer supports standardized-age ASFR/CPFR, original-age-scale ASFR, and TFR/MAB archives, including total and birth-order files and male files where supplied.
+
+The importer preserves the native period interval (Year1, Year2), age and age interval, age definition, sex, region, urban/rural dimension, origin, vitality, collection, source type, reference code, note, and split method. Values with missing marker "." are left missing rather than converted to zero. A period spanning multiple years remains an interval; it is not silently assigned to one calendar year. Birth-order-specific series are not combined with all-order totals.
+
+HFC permits local work use and keeping a local copy with attribution, but written permission is required before republishing HFC data. The local overlay is therefore excluded from the public Release by default.
+
+Official sources: https://www.fertilitydata.org/Data/ZippedDataFiles and https://www.fertilitydata.org/Project/Faq.
+
+### Import locally
+
+Place the archive ZIP files outside Git-tracked folders, then run:
+
+~~~bash
+python scripts/import_fertility_sources.py \
+  --hfd-zip /path/to/HFD_output.zip \
+  --hfc-zip /path/to/HFC_ASFRstand_TOT.zip \
+  --hfc-zip /path/to/HFC_ASFRstand_BO.zip \
+  --hfc-zip /path/to/HFC_TFRMAB_TOT.zip
+~~~
+
+The output is data/local/fertility_sources.duckdb, with fertility_observations, source_manifest and source_catalog tables. A sidecar manifest records archive hashes, file hashes, source, retrieval date and row counts. The manifest includes public_release_allowed=false; neither the HFD/HFC archives nor the local overlay are published by GitHub Actions.
+
+For local model development, attach the overlay to the public database with DuckDB:
+
+~~~sql
+ATTACH 'data/local/fertility_sources.duckdb' AS fertility_sources (READ_ONLY);
+SELECT source_id, indicator_code, COUNT(*) AS n
+FROM fertility_sources.fertility_observations
+GROUP BY source_id, indicator_code
+ORDER BY source_id, indicator_code;
+~~~
+
+The overlay keeps each source's native period/age definitions. A later feature builder must explicitly choose compatible age scales, periods, and birth-order definitions before combining HFD/HFC with WPP or national series.
