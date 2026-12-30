@@ -1,0 +1,27 @@
+name: Set up BayesTFR runtime
+description: Install the pinned WPP2024 data package and the CRAN BayesTFR runtime.
+runs:
+  using: composite
+  steps:
+    - name: Set up R
+      uses: r-lib/actions/setup-r@v2
+      with:
+        r-version: "4.4"
+        use-public-rspm: true
+    - name: Check out pinned WPP2024 R data package
+      uses: actions/checkout@v4
+      with:
+        repository: PPgp/wpp2024
+        ref: 2da7768ae64fc74105d3f9e98f9a74d37b62f99a
+        path: external/wpp2024
+        fetch-depth: 1
+        persist-credentials: false
+    - name: Install BayesTFR and WPP2024 packages
+      shell: bash
+      run: |
+        Rscript -e 'print(getOption("repos")); stopifnot(any(grepl("packagemanager.posit.co", getOption("repos"))))'
+        Rscript -e 'install.packages(c("remotes", "snowFT"), repos = getOption("repos"))'
+        Rscript -e 'remotes::install_local("external/wpp2024", upgrade = "never")'
+        Rscript -e 'install.packages("bayesTFR", repos = getOption("repos"))'
+        Rscript -e 'stopifnot(as.character(packageVersion("bayesTFR")) == "7.4.5")'
+        Rscript -e 'stopifnot(requireNamespace("wpp2024", quietly = TRUE), requireNamespace("snowFT", quietly = TRUE), requireNamespace("bayesTFR", quietly = TRUE))'

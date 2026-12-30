@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/longrun-scenario.yml"
+      - ".github/actions/setup-bayestfr/action.yml"
+      - "R/run_bayestfr_chunk.R"
       - "src/fertility_lab/**"
       - "configs/**"
       - "scripts/run_abm_scenarios.py"
@@ -12,28 +14,46 @@ on:
       - "scripts/import_neuraltfr.py"
       - "scripts/combine_forecasts.py"
       - "scripts/summarize_longrun.py"
+      - "scripts/bayestfr_chunk.py"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: longrun-scenario-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  BAYESTFR_ITER2: "65000"
+  BAYESTFR_ITER3: "55000"
+  BAYESTFR_THIN2: "1"
+  BAYESTFR_THIN3: "10"
+  BAYESTFR_BURNIN2: "5000"
+  BAYESTFR_BURNIN3: "5000"
+  BAYESTFR_CHAINS: "3"
+  BAYESTFR_TRAJECTORIES: "2000"
+  BAYESTFR_SEED: "1234"
+  BAYESTFR_PARALLEL: "true"
+  BAYESTFR_BUFFER_SIZE: "100"
+
 jobs:
-  project-to-2100:
+  prepare:
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 180
     steps:
       - name: Checkout FertilityForecastLab
         uses: actions/checkout@v4
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: "3.12"
           cache: pip
-
       - name: Install Python project
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
-
-      - name: Checkout pinned NeuralTFR direct 2023 forecast
+      - name: Checkout pinned NeuralTFR direct 2023 forecast and empirical data
         uses: actions/checkout@v4
         with:
           repository: FaMori/NeuralTFR
@@ -46,32 +66,19 @@ jobs:
             data/raw/gbd2021/GBD_1950_2100_TFR.CSV
             results/neuraltfr/forecast_predictions.parquet
           sparse-checkout-cone-mode: false
-
-      - name: Checkout pinned WPP2024 R data package
-        uses: actions/checkout@v4
-        with:
-          repository: PPgp/wpp2024
-          ref: 2da7768ae64fc74105d3f9e98f9a74d37b62f99a
-          path: external/wpp2024
-          fetch-depth: 1
-          persist-credentials: false
-
       - name: Download WPP2024 age-specific inputs and Togo update
         run: python scripts/download_wpp.py --out data/raw/wpp2024
-
       - name: Download and normalize HSE Russian Fertility Database
         run: |
           python scripts/download_rfd.py --out data/raw/russia_rfd
           python scripts/import_rfd_workbooks.py \
             --input-dir data/raw/russia_rfd \
             --out-dir data/processed
-
       - name: Build WPP2024 single-age panel
         run: |
           python scripts/prepare_wpp.py \
             --input data/raw/wpp2024 \
             --out data/processed/wpp2024_fertility_age.csv.gz
-
       - name: Build empirical observed TFR panel
         run: |
           python scripts/prepare_empirical_tfr.py \
@@ -79,7 +86,6 @@ jobs:
             --wpp data/processed/wpp2024_fertility_age.csv.gz \
             --raw-out data/processed/empirical_tfr_raw.csv \
             --out data/processed/empirical_tfr.csv
-
       - name: Build BayesTFR annual input through 2023
         run: |
           python scripts/build_bayestfr_input.py \
@@ -87,39 +93,364 @@ jobs:
             --origin 2023 \
             --start-year 1950 \
             --out data/processed/bayestfr_empirical_2023.txt
-
-      - name: Set up R
-        uses: r-lib/actions/setup-r@v2
+      - name: Save prepared inputs for resumable MCMC jobs
+        uses: actions/upload-artifact@v4
         with:
-          r-version: '4.4'
-          use-public-rspm: true
+          name: longrun-inputs
+          path: |
+            data/processed/**
+            data/raw/wpp2024/wpp_manifest_retrieval.json
+            data/raw/russia_rfd/*.xlsx
+            data/raw/russia_rfd/manifest.json
+            data/raw/russia_rfd/ATTRIBUTION.txt
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 7
 
-      - name: Install BayesTFR and WPP2024 R data packages
+  bayestfr-phase2-1:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: longrun-inputs
+          path: .
+      - uses: ./.github/actions/setup-bayestfr
+      - name: Resolve phase-II chunk length
+        id: chunk
+        run: echo "iterations=$(python scripts/bayestfr_chunk.py phase2 0)" >> "$GITHUB_OUTPUT"
+      - name: Run first phase-II MCMC chunk
         run: |
-          Rscript -e 'print(getOption("repos")); stopifnot(any(grepl("packagemanager.posit.co", getOption("repos"))))'
-          Rscript -e 'install.packages(c("remotes", "snowFT"), repos = getOption("repos"))'
-          Rscript -e 'remotes::install_local("external/wpp2024", upgrade = "never")'
-          Rscript -e 'install.packages("bayesTFR", repos = getOption("repos"))'
-          Rscript -e 'cat("bayesTFR ", as.character(packageVersion("bayesTFR")), "\\n", sep = "")'
-          Rscript -e 'stopifnot(requireNamespace("wpp2024", quietly = TRUE), requireNamespace("snowFT", quietly = TRUE), requireNamespace("bayesTFR", quietly = TRUE))'
+          Rscript R/run_bayestfr_chunk.R phase2-start 2023 \
+            "${{ steps.chunk.outputs.iterations }}" \
+            data/processed/bayestfr_empirical_2023.txt
+      - name: Save phase-II checkpoint 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: bayestfr-phase2-1
+          path: results/longrun/bayestfr/sim_2023/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
 
-      - name: Run full BayesTFR posterior to 2100
-        env:
-          BAYESTFR_ITER2: '65000'
-          BAYESTFR_ITER3: '55000'
-          BAYESTFR_THIN2: '1'
-          BAYESTFR_THIN3: '10'
-          BAYESTFR_BURNIN2: '5000'
-          BAYESTFR_BURNIN3: '5000'
-          BAYESTFR_CHAINS: '3'
-          BAYESTFR_TRAJECTORIES: '2000'
-          BAYESTFR_SEED: '1234'
-          BAYESTFR_PARALLEL: 'true'
+  bayestfr-phase2-2:
+    needs: bayestfr-phase2-1
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: bayestfr-phase2-1
+          path: results/longrun/bayestfr/sim_2023
+      - uses: ./.github/actions/setup-bayestfr
+      - name: Resolve phase-II chunk length
+        id: chunk
+        run: echo "iterations=$(python scripts/bayestfr_chunk.py phase2 1)" >> "$GITHUB_OUTPUT"
+      - name: Continue phase-II MCMC
         run: |
-          Rscript R/run_bayestfr.R \
-            data/processed/bayestfr_empirical_2023.txt \
-            2023 77 results/longrun/bayestfr
+          Rscript R/run_bayestfr_chunk.R phase2-continue 2023 \
+            "${{ steps.chunk.outputs.iterations }}" -
+      - name: Save phase-II checkpoint 2
+        uses: actions/upload-artifact@v4
+        with:
+          name: bayestfr-phase2-2
+          path: results/longrun/bayestfr/sim_2023/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
 
+  bayestfr-phase2-3:
+    needs: bayestfr-phase2-2
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: bayestfr-phase2-2
+          path: results/longrun/bayestfr/sim_2023
+      - uses: ./.github/actions/setup-bayestfr
+      - name: Resolve phase-II chunk length
+        id: chunk
+        run: echo "iterations=$(python scripts/bayestfr_chunk.py phase2 2)" >> "$GITHUB_OUTPUT"
+      - name: Continue phase-II MCMC
+        run: |
+          Rscript R/run_bayestfr_chunk.R phase2-continue 2023 \
+            "${{ steps.chunk.outputs.iterations }}" -
+      - name: Save phase-II checkpoint 3
+        uses: actions/upload-artifact@v4
+        with:
+          name: bayestfr-phase2-3
+          path: results/longrun/bayestfr/sim_2023/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
+
+  bayestfr-phase2-4:
+    needs: bayestfr-phase2-3
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: bayestfr-phase2-3
+          path: results/longrun/bayestfr/sim_2023
+      - uses: ./.github/actions/setup-bayestfr
+      - name: Resolve phase-II chunk length
+        id: chunk
+        run: echo "iterations=$(python scripts/bayestfr_chunk.py phase2 3)" >> "$GITHUB_OUTPUT"
+      - name: Continue phase-II MCMC
+        run: |
+          Rscript R/run_bayestfr_chunk.R phase2-continue 2023 \
+            "${{ steps.chunk.outputs.iterations }}" -
+      - name: Save phase-II checkpoint 4
+        uses: actions/upload-artifact@v4
+        with:
+          name: bayestfr-phase2-4
+          path: results/longrun/bayestfr/sim_2023/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
+
+  bayestfr-phase2-5:
+    needs: bayestfr-phase2-4
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: bayestfr-phase2-4
+          path: results/longrun/bayestfr/sim_2023
+      - uses: ./.github/actions/setup-bayestfr
+      - name: Resolve phase-II chunk length
+        id: chunk
+        run: echo "iterations=$(python scripts/bayestfr_chunk.py phase2 4)" >> "$GITHUB_OUTPUT"
+      - name: Continue phase-II MCMC
+        run: |
+          Rscript R/run_bayestfr_chunk.R phase2-continue 2023 \
+            "${{ steps.chunk.outputs.iterations }}" -
+      - name: Save complete phase-II posterior state
+        uses: actions/upload-artifact@v4
+        with:
+          name: bayestfr-phase2-final
+          path: results/longrun/bayestfr/sim_2023/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
+
+  bayestfr-phase3-1:
+    needs: bayestfr-phase2-5
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: bayestfr-phase2-final
+          path: results/longrun/bayestfr/sim_2023
+      - uses: ./.github/actions/setup-bayestfr
+      - name: Resolve phase-III chunk length
+        id: chunk
+        run: echo "iterations=$(python scripts/bayestfr_chunk.py phase3 0)" >> "$GITHUB_OUTPUT"
+      - name: Run first phase-III MCMC chunk
+        run: |
+          Rscript R/run_bayestfr_chunk.R phase3-start 2023 \
+            "${{ steps.chunk.outputs.iterations }}" -
+      - name: Save phase-III checkpoint 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: bayestfr-phase3-1
+          path: results/longrun/bayestfr/sim_2023/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
+
+  bayestfr-phase3-2:
+    needs: bayestfr-phase3-1
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: bayestfr-phase3-1
+          path: results/longrun/bayestfr/sim_2023
+      - uses: ./.github/actions/setup-bayestfr
+      - name: Resolve phase-III chunk length
+        id: chunk
+        run: echo "iterations=$(python scripts/bayestfr_chunk.py phase3 1)" >> "$GITHUB_OUTPUT"
+      - name: Continue phase-III MCMC
+        run: |
+          Rscript R/run_bayestfr_chunk.R phase3-continue 2023 \
+            "${{ steps.chunk.outputs.iterations }}" -
+      - name: Save phase-III checkpoint 2
+        uses: actions/upload-artifact@v4
+        with:
+          name: bayestfr-phase3-2
+          path: results/longrun/bayestfr/sim_2023/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
+
+  bayestfr-phase3-3:
+    needs: bayestfr-phase3-2
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: bayestfr-phase3-2
+          path: results/longrun/bayestfr/sim_2023
+      - uses: ./.github/actions/setup-bayestfr
+      - name: Resolve phase-III chunk length
+        id: chunk
+        run: echo "iterations=$(python scripts/bayestfr_chunk.py phase3 2)" >> "$GITHUB_OUTPUT"
+      - name: Continue phase-III MCMC
+        run: |
+          Rscript R/run_bayestfr_chunk.R phase3-continue 2023 \
+            "${{ steps.chunk.outputs.iterations }}" -
+      - name: Save phase-III checkpoint 3
+        uses: actions/upload-artifact@v4
+        with:
+          name: bayestfr-phase3-3
+          path: results/longrun/bayestfr/sim_2023/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
+
+  bayestfr-phase3-4:
+    needs: bayestfr-phase3-3
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: bayestfr-phase3-3
+          path: results/longrun/bayestfr/sim_2023
+      - uses: ./.github/actions/setup-bayestfr
+      - name: Resolve phase-III chunk length
+        id: chunk
+        run: echo "iterations=$(python scripts/bayestfr_chunk.py phase3 3)" >> "$GITHUB_OUTPUT"
+      - name: Continue phase-III MCMC
+        run: |
+          Rscript R/run_bayestfr_chunk.R phase3-continue 2023 \
+            "${{ steps.chunk.outputs.iterations }}" -
+      - name: Save phase-III checkpoint 4
+        uses: actions/upload-artifact@v4
+        with:
+          name: bayestfr-phase3-4
+          path: results/longrun/bayestfr/sim_2023/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
+
+  bayestfr-phase3-5:
+    needs: bayestfr-phase3-4
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: bayestfr-phase3-4
+          path: results/longrun/bayestfr/sim_2023
+      - uses: ./.github/actions/setup-bayestfr
+      - name: Resolve phase-III chunk length
+        id: chunk
+        run: echo "iterations=$(python scripts/bayestfr_chunk.py phase3 4)" >> "$GITHUB_OUTPUT"
+      - name: Continue phase-III MCMC
+        run: |
+          Rscript R/run_bayestfr_chunk.R phase3-continue 2023 \
+            "${{ steps.chunk.outputs.iterations }}" -
+      - name: Save complete BayesTFR posterior state
+        uses: actions/upload-artifact@v4
+        with:
+          name: bayestfr-phase3-final
+          path: results/longrun/bayestfr/sim_2023/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
+
+  project-to-2100:
+    needs: [prepare, bayestfr-phase3-5]
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout FertilityForecastLab
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install Python project
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Restore prepared inputs
+        uses: actions/download-artifact@v4
+        with:
+          name: longrun-inputs
+          path: .
+      - name: Restore complete BayesTFR MCMC state
+        uses: actions/download-artifact@v4
+        with:
+          name: bayestfr-phase3-final
+          path: results/longrun/bayestfr/sim_2023
+      - name: Checkout pinned NeuralTFR direct forecast, empirical data and GBD source
+        uses: actions/checkout@v4
+        with:
+          repository: FaMori/NeuralTFR
+          ref: 376fb7611a368f9e79d739a36612981cc35e77d7
+          path: external/NeuralTFR
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            data/empirical_tfr.csv
+            data/raw/gbd2021/GBD_1950_2100_TFR.CSV
+            results/neuraltfr/forecast_predictions.parquet
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/setup-bayestfr
+      - name: Finalize BayesTFR diagnostics and posterior forecasts
+        run: |
+          Rscript R/run_bayestfr_chunk.R finalize 2023 0 -
       - name: Import BayesTFR 2024–2100 posterior quantiles
         run: |
           python scripts/import_bayestfr.py \
@@ -128,7 +459,6 @@ jobs:
             --horizon 77 \
             --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
             --out forecasts/longrun/bayestfr_2023.csv
-
       - name: Import published NeuralTFR direct forecast (2024–2038 only)
         run: |
           python scripts/import_neuraltfr.py \
@@ -136,14 +466,12 @@ jobs:
             --include-unbalanced \
             --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
             --out forecasts/longrun/neuraltfr_2023.csv
-
       - name: Import IHME GBD 2021 Reference forecast (origin 2021)
         run: |
           python scripts/import_ihme_gbd.py \
             --gbd external/NeuralTFR/data/raw/gbd2021/GBD_1950_2100_TFR.CSV \
             --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
             --out forecasts/longrun/ihme_gbd2021_2021.csv
-
       - name: Run 20-replicate ABM 2023–2100 WPP Medium mortality scenario
         run: |
           python scripts/run_abm_scenarios.py \
@@ -157,7 +485,6 @@ jobs:
             --mortality-mode wpp-medium \
             --russia-rfd-asfr data/processed/russia_hse_rfd_asfr.csv.xz \
             --out forecasts/longrun/abm_2023.csv
-
       - name: Combine long-run scenario trajectories
         run: |
           python scripts/combine_forecasts.py \
@@ -166,7 +493,6 @@ jobs:
             --bayes forecasts/longrun/bayestfr_2023.csv \
             --ihme forecasts/longrun/ihme_gbd2021_2021.csv \
             --out forecasts/longrun/all_models_multi_origin.csv
-
       - name: Record input hashes and write scenario report
         run: |
           python scripts/write_run_manifest.py \
@@ -195,7 +521,6 @@ jobs:
             --agents-per-age 32 \
             --out-dir reports/longrun
           cat reports/longrun/README.md
-
       - name: Upload long-run scenario data and diagnostics
         uses: actions/upload-artifact@v4
         with:
@@ -222,6 +547,7 @@ jobs:
             results/longrun/bayestfr/diagnostics_2023.rds
             results/longrun/bayestfr/sessionInfo_2023.txt
             results/longrun/bayestfr/bayesTFR_version_2023.txt
+            results/longrun/bayestfr/mcmc_run_settings.txt
           if-no-files-found: error
           compression-level: 6
           retention-days: 30
