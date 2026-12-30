@@ -143,3 +143,84 @@ def test_import_neural_uses_published_origin_2023_forecasts(tmp_path, monkeypatc
     assert result.iloc[0].origin == 2023
     assert result.iloc[0].year == 2024
     assert result.iloc[0].central == 1.5
+
+
+def test_import_spline_keeps_short_horizon_rows(tmp_path, monkeypatch):
+    seen = {}
+
+    def fake_import(prediction_file, wpp_panel_file, out_file, include_unbalanced=False):
+        seen["prediction_file"] = prediction_file
+        seen["include_unbalanced"] = include_unbalanced
+        return pd.DataFrame([{
+            "model": "PooledSplineQR", "iso3": "USA", "loc_id": 840,
+            "origin": 2023, "year": 2024,
+            "q025": 1.0, "q10": 1.2, "median": 1.5, "q90": 1.8, "q975": 2.0,
+        }])
+
+    monkeypatch.setattr(modern, "import_spline_predictions", fake_import)
+    result = modern.import_spline(tmp_path / "spline.parquet", tmp_path / "wpp.csv.gz", 2023)
+
+    assert seen["prediction_file"] == tmp_path / "spline.parquet"
+    assert seen["include_unbalanced"] is True
+    assert result.iloc[0].model == "PooledSplineQR"
+    assert result.iloc[0].central == 1.5
+    assert result.iloc[0].year == 2024
+
+
+def test_import_ihme_keeps_reference_95_percent_bounds_only(tmp_path, monkeypatch):
+    def fake_import(gbd_path, wpp_path, out_file, min_mapped_locations=204):
+        assert min_mapped_locations == 204
+        return pd.DataFrame([{
+            "model": "IHME GBD 2021", "iso3": "USA", "loc_id": 840,
+            "origin": 2021, "year": 2024, "q025": 1.0, "q10": float("nan"),
+            "median": 1.5, "q90": float("nan"), "q975": 2.0,
+        }])
+
+    monkeypatch.setattr(modern, "import_gbd", fake_import)
+    result = modern.import_ihme(tmp_path / "gbd.csv", tmp_path / "wpp.csv.gz")
+
+    assert result.iloc[0].model == "IHME GBD 2021"
+    assert result.iloc[0].origin == 2021
+    assert result.iloc[0].central == 1.5
+    assert pd.isna(result.iloc[0].q10)
+    assert pd.isna(result.iloc[0].q90)
+
+
+def test_public_outputs_do_not_export_ihme_country_rows(tmp_path):
+    models = list(modern.MODELS)
+    scores = pd.DataFrame({"model": models, "window": ["primary"] * len(models)})
+    countries = pd.DataFrame({
+        "model": models,
+        "iso3": ["USA"] * 5,
+        "MAE": [0.1, 0.2, 0.3, 0.4, 0.5],
+    })
+    coverage = pd.DataFrame({
+        "window": ["primary"],
+        "iso3": ["USA"],
+        "year": [2024],
+        "has_abm_forecast": [True],
+        "has_neuraltfr_forecast": [True],
+        "has_pooled_spline_qr_forecast": [True],
+        "has_bayestfr_forecast": [True],
+        "missing_models": [""],
+        "in_common_cohort": [True],
+    })
+    pairs = pd.DataFrame({"model_a": ["ABM"], "model_b": ["IHME GBD 2021"], "difference": [0.1]})
+    counts = pd.DataFrame({"year": [2024], "countries": [69], "rows": [69]})
+    forecasts = pd.DataFrame({
+        "model": models,
+        "iso3": ["USA"] * 5,
+        "year": [2024] * 5,
+        "central": [1.4, 1.5, 1.6, 1.7, 1.8],
+    })
+
+    modern.write_public_outputs(tmp_path, scores, countries, coverage, pairs, counts, forecasts)
+
+    country_rows = pd.read_csv(tmp_path / "country_scores.csv")
+    forecast_rows = pd.read_csv(tmp_path / "forecasts_non_ihme.csv")
+    coverage_rows = pd.read_csv(tmp_path / "coverage_by_country_year.csv")
+    assert "IHME GBD 2021" not in set(country_rows.model)
+    assert "IHME GBD 2021" not in set(forecast_rows.model)
+    assert "has_ihme_gbd_forecast" not in coverage_rows.columns
+    assert set(pd.read_csv(tmp_path / "scores_by_window.csv").model) == set(models)
+    assert "IHME GBD 2021" in set(pd.read_csv(tmp_path / "paired_country_bootstrap.csv").model_b)
