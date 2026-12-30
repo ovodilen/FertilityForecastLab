@@ -27,7 +27,7 @@ on:
     - cron: "15 3 20 * *"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: fertility-fusion-net-training-${{ github.ref }}
@@ -182,6 +182,21 @@ jobs:
                   raise SystemExit(f"{name} model did not complete an epoch")
           print("Both checkpoints exist, checksums pass, and split membership is identical.")
           PY
+      - name: Commit trained model weights and reports to main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add \
+            models/fertility-fusion-net/full/ \
+            models/fertility-fusion-net/static-only/ \
+            models/fertility-fusion-net/ffn_ablation_comparison.csv
+          if git diff --cached --quiet; then
+            echo "Model artifacts are unchanged; no commit is needed."
+          else
+            git commit -m "Train FertilityFusionNet and matched static-only model"
+            git push origin HEAD:main
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: fertility-fusion-net-${{ github.run_number }}
