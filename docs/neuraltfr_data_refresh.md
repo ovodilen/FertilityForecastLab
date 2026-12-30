@@ -59,6 +59,8 @@ The implementation is imported from baselines/regression.py at pinned upstream c
 
 reports/neuraltfr-refresh/neural_vs_spline_2025.csv compares the NeuralTFR-2025 and PooledSplineQR-2025 median paths and interval widths on their exact common country-year cohort. The yearly summary records the common coverage and average differences. This is a same-origin forecast-path comparison, not an accuracy ranking: observed TFR for 2026–2040 is not yet available. The model checkpoint and forecasts are retained in the Actions artifact; the restricted HFC archive, individual HFC records and merged training panel are not published.
 
+**Checkpoint and artifact safety.** The workflow now uploads its model/results artifact before attempting to commit checkpoints to the feature branch. The Git commit step rebases onto the latest remote branch and retries the push up to three times. If that optional repository push still fails, the workflow keeps the already-uploaded artifact available rather than losing the trained weights and reports. The NeuralTFR seed checkpoints and PooledSplineQR coefficient file are both present in the artifact; repository persistence is a second copy, not the only copy.
+
 ## Reproduction
 
 The workflow `.github/workflows/neuraltfr-refresh.yml`:
