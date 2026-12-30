@@ -301,11 +301,13 @@ def wpp_age_demography(
         past = _read_age_sex_measure(
             paths[past_key], prefix=prefix, output_prefix=output, scale=scale
         )
+        past = past.loc[past["year"] <= 2023].copy()
         future_update = update_path if output == "exposure" else None
         future = _read_age_sex_measure(
             paths[future_key], prefix=prefix, output_prefix=output,
             scale=scale, update_path=future_update,
         )
+        future = future.loc[future["year"] >= 2024].copy()
         past["source_period"] = "past"
         future["source_period"] = "future"
         combined = pd.concat([past, future], ignore_index=True)
