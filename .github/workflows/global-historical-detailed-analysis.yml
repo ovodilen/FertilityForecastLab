@@ -6,6 +6,11 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Completed global-historical-backtest workflow run ID"
+        required: true
+        type: string
 
 permissions:
   actions: read
@@ -13,7 +18,7 @@ permissions:
 
 jobs:
   analyze:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
