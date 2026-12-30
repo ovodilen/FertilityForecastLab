@@ -533,7 +533,7 @@ jobs:
             raw/russia_rfd/*.xlsx
             raw/russia_rfd/manifest.json
             raw/russia_rfd/ATTRIBUTION.txt
-            data/processed/russia_hse_rfd_*.csv.xz
+            processed/russia_hse_rfd_*.csv.xz
             forecasts/longrun/abm_2023.csv
             forecasts/longrun/neuraltfr_2023.csv
             forecasts/longrun/bayestfr_2023.csv
