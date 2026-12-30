@@ -67,6 +67,18 @@ def _scale_values(
     return standardized.astype(np.float32), missing.astype(np.float32)
 
 
+def _make_residual_targets(
+    targets: np.ndarray,
+    baseline_values: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Express labels as changes from the last TFR available at the cutoff."""
+    baseline_for_model = np.nan_to_num(
+        np.asarray(baseline_values, dtype=np.float32),
+        nan=0.0,
+    )
+    return targets - baseline_for_model[:, None], baseline_for_model
+
+
 def _build_origins(
     panel: pd.DataFrame,
     feature_names: list[str],
@@ -533,8 +545,9 @@ def train_fertility_fusion_net(
         origins.get("empirical_tfr_latest_asof", pd.Series(np.nan, index=origins.index)),
         errors="coerce",
     ).to_numpy(dtype=np.float32)
-    baseline_for_model = np.nan_to_num(baseline_values, nan=0.0)
-    residual_targets = targets - baseline_for_model[:, None]
+    residual_targets, baseline_for_model = _make_residual_targets(
+        targets, baseline_values
+    )
     split_masks, _, heldout_countries = _make_splits(
         origins, target_years, targets,
         train_target_end_year=train_target_end_year,
