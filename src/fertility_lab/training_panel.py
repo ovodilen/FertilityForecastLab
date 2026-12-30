@@ -17,7 +17,11 @@ DEFAULT_TFR_LAGS = (1, 2, 3, 5)
 
 
 def _feature_name(value: str) -> str:
-    name = re.sub(r"[^A-Za-z0-9]+", "_", str(value)).strip("_").lower()
+    parts = [
+        re.sub(r"[^A-Za-z0-9]+", "_", part).strip("_").lower()
+        for part in str(value).split("__")
+    ]
+    name = "__".join(part for part in parts if part)
     return name or "unnamed"
 
 
