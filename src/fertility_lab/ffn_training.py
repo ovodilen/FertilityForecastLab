@@ -20,7 +20,6 @@ from .fertility_fusion_net import (
     quantile_pinball_loss,
 )
 
-
 ORIGIN_COLUMNS = ["iso3", "loc_id", "origin_year", "feature_year"]
 
 
