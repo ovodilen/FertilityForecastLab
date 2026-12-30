@@ -21,7 +21,12 @@ def compare(full_path: Path, static_path: Path) -> pd.DataFrame:
         if frame.duplicated(KEYS).any():
             raise ValueError(f"{label} metrics contain duplicate split/horizon rows")
 
+    for key in ("n", "n_countries"):
+        if key not in full.columns or key not in static.columns:
+            raise ValueError(f"both models must report {key}")
     left = full.rename(columns={
+        "n": "full_n",
+        "n_countries": "full_n_countries",
         "MAE": "full_MAE",
         "RMSE": "full_RMSE",
         "baseline_last_tfr_MAE": "baseline_MAE",
@@ -31,6 +36,8 @@ def compare(full_path: Path, static_path: Path) -> pd.DataFrame:
         "coverage_95": "full_coverage_95",
     })
     right = static.rename(columns={
+        "n": "static_only_n",
+        "n_countries": "static_only_n_countries",
         "MAE": "static_only_MAE",
         "RMSE": "static_only_RMSE",
         "pinball_50": "static_only_pinball_50",
@@ -47,6 +54,10 @@ def compare(full_path: Path, static_path: Path) -> pd.DataFrame:
     if not merged["_merge"].eq("both").all():
         raise ValueError("Full and static-only models do not have identical split/horizon score rows")
     merged = merged.drop(columns="_merge")
+    if not merged["full_n"].equals(merged["static_only_n"]):
+        raise ValueError("Full and static-only models scored different sample counts")
+    if not merged["full_n_countries"].equals(merged["static_only_n_countries"]):
+        raise ValueError("Full and static-only models scored different country counts")
     merged["full_minus_static_MAE"] = merged["full_MAE"] - merged["static_only_MAE"]
     merged["cohort_MAE_improvement_pct"] = (
         100.0 * (merged["static_only_MAE"] - merged["full_MAE"])
