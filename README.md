@@ -152,3 +152,8 @@ The first FFN data-engine implementation builds a source-aware DuckDB database f
 - The monthly GitHub Actions workflow publishes the DuckDB database to the persistent GitHub Release fertility-demography-latest and also keeps a 90-day Actions artifact. Download instructions are tracked in data/database/README.md; the binary database is kept out of Git history because it is over 300 MB.
 
 The intake preserves model-estimate versus projection status and separates direct predictors from fertility target proxies that must be lagged. WHO, UNICEF, UNESCO, ILOSTAT, family-planning, UNDP, OECD, WIID, Eurostat and registered microdata sources are catalogued for subsequent adapters; they are not represented as already downloaded.
+
+
+## FFN model-ready training panel
+
+The source-aware feature database is transformed into country × forecast-origin × horizon training examples by [`scripts/build_training_panel.py`](scripts/build_training_panel.py). See [`docs/training_panel.md`](docs/training_panel.md) for the leakage rules, feature families, validation scheme and local commands. Generated Parquet files are kept out of Git and published as a reproducible Actions artifact.
