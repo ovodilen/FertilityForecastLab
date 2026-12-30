@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: hfc-source-validation-\${{ github.ref }}
+  group: hfc-source-validation-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -46,16 +46,16 @@ jobs:
         run: |
           set -euo pipefail
           mapfile -t archives < <(find data/local/hfc -maxdepth 1 -type f -name '*.zip' | sort)
-          if [[ \${#archives[@]} -ne 9 ]]; then
-            echo "Expected nine HFC archives, found \${#archives[@]}" >&2
+          if [[ ${#archives[@]} -ne 9 ]]; then
+            echo "Expected nine HFC archives, found ${#archives[@]}" >&2
             exit 1
           fi
           args=()
-          for archive in "\${archives[@]}"; do
+          for archive in "${archives[@]}"; do
             args+=(--hfc-zip "$archive")
           done
           python scripts/import_fertility_sources.py \
-            "\${args[@]}" \
+            "${args[@]}" \
             --output data/local/fertility_sources.duckdb
       - name: Validate HFC coverage and metadata without exporting observations
         run: |
