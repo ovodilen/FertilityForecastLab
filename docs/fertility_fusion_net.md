@@ -49,6 +49,8 @@ The latest empirical TFR is the last value available at the feature cutoff. The 
 
 The loss is the masked, country-balanced sum of quantile pinball losses in residual space. Early stopping selects the best validation residual pinball loss. Test metrics are calculated after reconstructing absolute TFR forecasts and are compared with the persistence baseline on exactly the same rows.
 
+After training, a horizon-wise split-conformal adjustment is fitted from the validation partition only. For each lead, it computes nonconformity scores for the 80% and 95% intervals and widens the lower/upper bounds by the corresponding finite-sample quantile. The median forecast is unchanged. The adjustments are stored in the checkpoint and model manifest; test labels are never used to fit them. This is marginal calibration under an exchangeability assumption, not a guarantee under temporal or country distribution shift, so coverage is still reported on both untouched test partitions.
+
 This first version forecasts period TFR changes directly. It does not yet predict ASFR curves as a coupled decoder or impose the identity `TFR = sum(ASFR by age)` on the final forecast.
 
 ## Training protocol
@@ -57,12 +59,12 @@ Default temporal boundaries:
 
 | Partition | Target years | Forecast-origin years | Use |
 |---|---:|---:|---|
-| Train | through 2000 | earlier than target; derived from the horizon | Fit weights and all preprocessing |
-| Validation | 2001–2005 | 2000–2004 | Early stopping and model selection |
+| Train | through 1990 | 1980–1989 in the current data panel | Fit weights and all preprocessing |
+| Validation | 1991–2005 | 1990–2004 | Early stopping and model selection |
 | Temporal test | 2006 onward | 2005 onward | Final later-period evaluation |
 | Country-held-out test | 2006 onward | 2005 onward | Generalization to 20% of ISO3 areas never used for fit or validation |
 
-Because every horizon is positive, validation origins end in 2004 and do not overlap temporal-test origins starting in 2005. Country-held-out areas are excluded entirely from training and validation; their historical inputs are still available at each forecast cutoff, as they would be in a real deployment.
+Because every horizon is positive, validation origins end in 2004 and do not overlap temporal-test origins starting in 2005. The 15-year horizon receives validation examples from origin 1990 / target 2005; shorter horizons have progressively broader validation-origin coverage. Country-held-out areas are excluded entirely from training and validation; their historical inputs are still available at each forecast cutoff, as they would be in a real deployment.
 
 All transformations that learn parameters (imputation medians, robust scales) are fitted using training origins only. The validation partition is used for early stopping. The test partitions are not used for model selection.
 
@@ -80,7 +82,7 @@ The evaluation also scores a last-observed-TFR persistence baseline. This measur
 - MAE, country-macro MAE and RMSE;
 - sMAPE;
 - MAE/RMSE of the last-observed-TFR baseline;
-- 80% and 95% interval coverage and interval score;
+- 80% and 95% interval coverage and interval score after validation-only split-conformal widening;
 - pinball loss at all five quantiles.
 
 The cohort branch is useful only if it improves held-out performance against the static-only model. The residual formulation provides persistence as an explicit zero-change reference, so the full model must also improve on that baseline on comparable rows. Its additional complexity is not justified by architecture alone.
@@ -95,9 +97,9 @@ python -m pip install -e ".[dev,training]"
 python scripts/train_fertility_fusion_net.py \
   --panel-dir data/training \
   --output-dir models/fertility-fusion-net/full \
-  --train-target-end-year 2000 \
+  --train-target-end-year 1990 \
   --validation-target-end-year 2005 \
-  --validation-origin-start-year 2000 \
+  --validation-origin-start-year 1990 \
   --test-origin-start-year 2005 \
   --epochs 30 \
   --batch-size 128 \
@@ -106,9 +108,9 @@ python scripts/train_fertility_fusion_net.py \
 python scripts/train_fertility_fusion_net.py \
   --panel-dir data/training \
   --output-dir models/fertility-fusion-net/static-only \
-  --train-target-end-year 2000 \
+  --train-target-end-year 1990 \
   --validation-target-end-year 2005 \
-  --validation-origin-start-year 2000 \
+  --validation-origin-start-year 1990 \
   --test-origin-start-year 2005 \
   --epochs 30 \
   --batch-size 128 \
@@ -133,5 +135,5 @@ The weights are intended to be committed to models/fertility-fusion-net/ after t
 - WPP age-specific ASFR and empirical TFR targets are separate sources and are not guaranteed to be identical; they are aligned by country/origin/cutoff and the source is preserved.
 - The cohort stream describes population size and fertility/mortality schedules for each birth cohort but has no individual parity/progression state.
 - The first model predicts period TFR, not completed cohort fertility and not separate tempo/quantum components.
-- Predictive intervals are quantiles of TFR changes reconstructed around persistence; calibration must be judged on the held-out time and country tests.
+- Validation-only split-conformal widening improves marginal interval calibration under exchangeability, but temporal drift and country shift can still cause undercoverage. Calibration must be judged on the held-out time and country tests.
 - No training result should be treated as an improvement until it beats the persistence baseline and is compared with the matched static-only ablation.

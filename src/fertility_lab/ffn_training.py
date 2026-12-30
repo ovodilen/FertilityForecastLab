@@ -55,6 +55,79 @@ def _interval_score(
     return float(np.mean(upper - lower + below + above))
 
 
+def _conformal_interval_calibration(
+    predictions: np.ndarray,
+    targets: np.ndarray,
+    validation_mask: np.ndarray,
+) -> tuple[np.ndarray, list[dict[str, float | int]]]:
+    """Widen prediction intervals using horizon-wise validation-only residual scores."""
+    if predictions.ndim != 3 or predictions.shape[-1] != len(QUANTILES):
+        raise ValueError("predictions must have shape [origins, horizons, 5]")
+    if targets.shape != predictions.shape[:2] or validation_mask.shape != targets.shape:
+        raise ValueError("targets and validation_mask must have shape [origins, horizons]")
+
+    calibrated = predictions.copy()
+    adjustments: list[dict[str, float | int]] = []
+    for horizon_index in range(predictions.shape[1]):
+        valid = validation_mask[:, horizon_index] & np.isfinite(targets[:, horizon_index])
+        sample = targets[valid, horizon_index]
+        if sample.size == 0:
+            raise ValueError(
+                f"no validation targets are available for horizon {horizon_index + 1}"
+            )
+
+        validation_quantiles = predictions[valid, horizon_index]
+        scores80 = np.maximum.reduce([
+            validation_quantiles[:, 1] - sample,
+            sample - validation_quantiles[:, 3],
+            np.zeros(sample.size, dtype=np.float32),
+        ])
+        scores95 = np.maximum.reduce([
+            validation_quantiles[:, 0] - sample,
+            sample - validation_quantiles[:, 4],
+            np.zeros(sample.size, dtype=np.float32),
+        ])
+
+        def conformal_quantile(scores: np.ndarray, coverage: float) -> float:
+            ordered = np.sort(scores)
+            rank = min(len(ordered), int(np.ceil((len(ordered) + 1) * coverage)))
+            return float(ordered[rank - 1])
+
+        delta80 = conformal_quantile(scores80, 0.80)
+        delta95 = conformal_quantile(scores95, 0.95)
+
+        lower80 = predictions[:, horizon_index, 1] - delta80
+        upper80 = predictions[:, horizon_index, 3] + delta80
+        lower95 = np.minimum(
+            predictions[:, horizon_index, 0] - delta95,
+            lower80,
+        )
+        upper95 = np.maximum(
+            predictions[:, horizon_index, 4] + delta95,
+            upper80,
+        )
+
+        calibrated[:, horizon_index, 0] = np.maximum(lower95, 0.0)
+        calibrated[:, horizon_index, 1] = np.maximum(lower80, 0.0)
+        calibrated[:, horizon_index, 3] = np.maximum(upper80, 0.0)
+        calibrated[:, horizon_index, 4] = np.maximum(upper95, 0.0)
+        adjustments.append({
+            "horizon": horizon_index + 1,
+            "validation_n": int(sample.size),
+            "delta_80": delta80,
+            "delta_95": delta95,
+        })
+
+    if (
+        np.any(calibrated[..., 0] > calibrated[..., 1])
+        or np.any(calibrated[..., 1] > calibrated[..., 2])
+        or np.any(calibrated[..., 2] > calibrated[..., 3])
+        or np.any(calibrated[..., 3] > calibrated[..., 4])
+    ):
+        raise AssertionError("conformal calibration caused quantile crossing")
+    return calibrated, adjustments
+
+
 def _scale_values(
     values: np.ndarray,
     median: np.ndarray,
@@ -503,9 +576,9 @@ def train_fertility_fusion_net(
     output_dir: Path,
     *,
     seed: int = 1234,
-    train_target_end_year: int = 2000,
+    train_target_end_year: int = 1990,
     validation_target_end_year: int = 2005,
-    validation_origin_start_year: int = 2000,
+    validation_origin_start_year: int = 1990,
     test_origin_start_year: int = 2005,
     heldout_country_fraction: float = 0.20,
     epochs: int = 30,
@@ -689,6 +762,9 @@ def train_fertility_fusion_net(
         predictions + baseline_for_model[:, None, None],
         0.0,
     )
+    predictions, interval_calibration = _conformal_interval_calibration(
+        predictions, targets, split_masks["validation"]
+    )
     model_name = "FertilityFusionNet" if use_cohort else "FertilityFusionNet_static_only"
     temporal_forecasts, temporal_scores = _score_rows(
         origins, targets, target_years, split_masks["temporal_test"],
@@ -726,6 +802,11 @@ def train_fertility_fusion_net(
         "quantiles": list(QUANTILES),
         "target_transform": "future_tfr_minus_latest_observed_tfr_at_feature_cutoff",
         "forecast_reconstruction": "max(0, latest_observed_tfr + predicted_residual_quantiles)",
+        "interval_calibration": {
+            "method": "horizonwise_split_conformal",
+            "fit_split": "validation",
+            "adjustments": interval_calibration,
+        },
     }, checkpoint_path)
     pd.DataFrame(history).to_csv(history_path, index=False)
     forecasts.to_csv(forecast_path, index=False)
@@ -754,6 +835,13 @@ def train_fertility_fusion_net(
         ),
         "target_transform": "future_tfr_minus_latest_observed_tfr_at_feature_cutoff",
         "forecast_reconstruction": "max(0, latest_observed_tfr + predicted_residual_quantiles)",
+        "interval_calibration": {
+            "method": "horizonwise_split_conformal",
+            "fit_split": "validation",
+            "coverage_targets": {"80": 0.80, "95": 0.95},
+            "adjustments": interval_calibration,
+            "test_labels_used_for_calibration": False,
+        },
         "use_cohort_encoder": use_cohort,
         "created_utc": pd.Timestamp.now(tz="UTC").isoformat(),
         "seed": seed,
@@ -801,10 +889,11 @@ def train_fertility_fusion_net(
         "metrics": str(scores_path),
         "checkpoint": str(checkpoint_path),
         "validation_protocol": (
-            "Training labels target_year<=2000; validation uses forecast origins>=2000 "
-            "and target_year 2001-2005; temporal test uses forecast origins>=2005 and "
+            "Training labels target_year<=1990; validation uses forecast origins>=1990 "
+            "and target_year 1991-2005; temporal test uses forecast origins>=2005 and "
             "target_year>=2006. Since all horizons are positive, validation origins end "
-            "in 2004 and do not overlap temporal-test origins. Twenty percent of ISO3 "
+            "in 2004 and do not overlap temporal-test origins. Validation supplies at least "
+            "one calibration example for each 1-15 year horizon. Twenty percent of ISO3 "
             "countries are excluded from all training/validation and reported as a "
             "separate country-held-out test."
         ),

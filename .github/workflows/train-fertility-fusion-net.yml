@@ -121,9 +121,9 @@ jobs:
             --panel-dir data/training \
             --output-dir models/fertility-fusion-net/full \
             --seed "$TRAIN_SEED" \
-            --train-target-end-year 2000 \
+            --train-target-end-year 1990 \
             --validation-target-end-year 2005 \
-            --validation-origin-start-year 2000 \
+            --validation-origin-start-year 1990 \
             --test-origin-start-year 2005 \
             --epochs "$TRAIN_EPOCHS" \
             --batch-size 128 \
@@ -137,9 +137,9 @@ jobs:
             --panel-dir data/training \
             --output-dir models/fertility-fusion-net/static-only \
             --seed "$TRAIN_SEED" \
-            --train-target-end-year 2000 \
+            --train-target-end-year 1990 \
             --validation-target-end-year 2005 \
-            --validation-origin-start-year 2000 \
+            --validation-origin-start-year 1990 \
             --test-origin-start-year 2005 \
             --epochs "$TRAIN_EPOCHS" \
             --batch-size 128 \
