@@ -45,7 +45,12 @@ def test_ablation_comparison_reports_full_static_and_persistence_deltas(tmp_path
 def test_ablation_comparison_rejects_nonmatching_horizons(tmp_path):
     full = pd.DataFrame([{
         "split": "temporal_test", "horizon": 1,
-        "MAE": 0.2, "RMSE": 0.3, "baseline_last_tfr_MAE": 0.28, "pinball_50": 0.1,
+        "n": 100, "n_countries": 80,
+        "MAE": 0.2, "RMSE": 0.3,
+        "model_MAE_on_baseline_subset": 0.19,
+        "model_RMSE_on_baseline_subset": 0.29,
+        "baseline_last_tfr_MAE": 0.28, "baseline_last_tfr_RMSE": 0.38,
+        "baseline_last_tfr_n": 95, "pinball_50": 0.1,
     }])
     static = full.assign(horizon=2)
     full_path, static_path = tmp_path / "full.csv", tmp_path / "static.csv"
