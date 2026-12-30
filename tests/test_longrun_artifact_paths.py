@@ -29,3 +29,8 @@ def test_longrun_final_artifact_includes_restored_inputs_and_results() -> None:
     assert "raw/wpp2024/wpp_manifest_retrieval.json" in final_artifact
     assert "raw/russia_rfd/*.xlsx" in final_artifact
     assert "forecasts/longrun/bayestfr_2023.csv" in final_artifact
+
+
+def test_new_longrun_run_replaces_stale_run_on_same_ref() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "cancel-in-progress: true" in text
