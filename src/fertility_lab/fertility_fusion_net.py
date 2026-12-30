@@ -4,8 +4,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 import torch
-from torch import nn
 import torch.nn.functional as F
+from torch import nn
 
 
 QUANTILES = (0.025, 0.10, 0.50, 0.90, 0.975)
