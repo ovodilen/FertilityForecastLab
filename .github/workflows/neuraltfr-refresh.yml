@@ -10,6 +10,7 @@ on:
       - "scripts/prepare_neuraltfr_refresh.py"
       - "scripts/summarize_neuraltfr_refresh.py"
       - "scripts/run_pooled_spline_refresh.py"
+      - "scripts/import_pooled_spline.py"
       - "tests/test_neuraltfr_refresh.py"
       - ".github/workflows/neuraltfr-refresh.yml"
       - "data/sources/fertility_2026_partial.csv"
