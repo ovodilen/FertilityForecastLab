@@ -220,3 +220,23 @@ def test_multiple_hfd_output_archives_combine_without_collapsing_measures(tmp_pa
     assert len(observations) == 4
     assert set(observations["measure_family"]) == {"asfr", "tfr"}
     assert set(observations["iso3"]) == {"AUT", "BEL"}
+
+
+
+def test_hfc_all_country_file_uses_row_iso3_not_archive_stub(tmp_path):
+    archive_path = tmp_path / "hfc_all_country.zip"
+    csv = (
+        "Country,Year1,Year2,Age,AgeInt,AgeDef,Vitality,ASFR,Collection,SourceType,RefCode,Note,Split\n"
+        "AUT,2000,2000,25,1,ACY,Period,0.12,HFC,Official,1,Note,0\n"
+        "BEL,2000,2000,25,1,ACY,Period,0.13,HFC,Official,2,Note,0\n"
+    )
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("HFC_ASFRstand_TOT.txt", csv)
+
+    observations, _ = load_fertility_archives(
+        hfc_zips=[archive_path],
+        downloaded_on="2026-12-30",
+    )
+    assert set(observations["iso3"]) == {"AUT", "BEL"}
+    assert set(observations["area_code"]) == {"AUT", "BEL"}
+    assert observations["location_name"].isna().all()
