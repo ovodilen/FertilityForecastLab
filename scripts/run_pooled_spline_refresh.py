@@ -9,6 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 
@@ -82,7 +83,7 @@ def run_forecast(
         raise ValueError("Pooled spline forecast has duplicate location/year rows")
     quantile_columns = ["y_hat_025", "y_hat_100", "y_hat_500", "y_hat_900", "y_hat_975"]
     quantiles = forecasts[quantile_columns].apply(pd.to_numeric, errors="raise").to_numpy(dtype=float)
-    if not pd.notna(quantiles).all():
+    if not np.isfinite(quantiles).all():
         raise ValueError("Pooled spline forecast contains non-finite quantiles")
     if (quantiles[:, 1:] < quantiles[:, :-1]).any():
         raise ValueError("Pooled spline forecast quantiles cross")
