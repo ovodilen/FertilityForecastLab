@@ -291,7 +291,7 @@ def wpp_age_demography(
     measures = {}
     for output, prefix, past_key, future_key, unit, scale in (
         ("population", "Pop", "population_past", "population_future", "persons", 1000.0),
-        ("deaths", "Deaths", "deaths_past", "deaths_future", "persons", 1000.0),
+        ("deaths", "Death", "deaths_past", "deaths_future", "persons", 1000.0),
         ("exposure", "Pop", "exposure_past", "exposure_future", "person_years", 1000.0),
     ):
         past = _read_age_sex_measure(
