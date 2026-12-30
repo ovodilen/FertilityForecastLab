@@ -221,6 +221,7 @@ def test_build_database_writes_age_demography_and_targets(tmp_path, monkeypatch)
 
     wpp_panel = raw_dir / "asfr.csv"
     pd.DataFrame({
+        "loc_id": [1, 1],
         "iso3": ["TST", "TST"],
         "year": [2000, 2024],
         "age": [20, 20],
