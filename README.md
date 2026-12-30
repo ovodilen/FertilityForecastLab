@@ -1,6 +1,6 @@
 # Fertility Forecast Lab
 
-**Reproducible comparison of agent-based fertility microsimulation, pooled spline quantile regression, NeuralTFR, BayesTFR and IHME GBD 2021.**
+**Reproducible fertility forecasting research: five external reference methods, FertilityFusionNet and a leakage-safe forecast ensemble.**
 
 This repository implements and compares five approaches:
 
@@ -9,6 +9,7 @@ This repository implements and compares five approaches:
 3. **PooledSplineQR:** the authors' pooled spline quantile-regression baseline, using shared coefficients across countries. Historical and 2023-origin forecasts are imported from the pinned NeuralTFR repository; the direct origin-2023 horizon ends in 2038. The 2025 refresh workflow also fits the same pinned implementation on the exact refreshed panel used by NeuralTFR-2025, producing a same-origin forecast for 2026–2040: https://arxiv.org/abs/2605.23858
 4. **BayesTFR:** Bayesian hierarchical fertility forecasting model implemented by the R package used in the UN projection framework: https://cran.r-project.org/package=bayesTFR
 5. **IHME GBD 2021:** the Global Burden of Disease fertility model's published Reference-scenario forecast, used as an external pinned reference from the NeuralTFR source checkout. It is not re-estimated by this project: https://doi.org/10.1016/S0140-6736(24)00550-6
+6. **FertilityForecastStack:** a horizon-banded, country-balanced quantile ensemble of NeuralTFR, PooledSplineQR and ABM v0.2. It learns non-negative weights only from observed outcomes earlier than the forecast origin and records one-/two-model fallback rows separately. See [the stack specification and validation](docs/fertility_forecast_stack.md).
 
 **Methodology:** see [the five-model comparison framework](docs/five_model_comparison_methodology.md) for model definitions, origins, central forecast functionals, uncertainty interpretation and valid comparison scopes.
 
@@ -87,9 +88,9 @@ Current independent-seed WPP pilot and artifact (main, 29 December 2026): https:
 
 Detailed results, scores by origin, country MAE and paired tests: [v0.2 representative-agent report](reports/pilot/v0.2-representative-agent-results.md). The earlier ABM v0.1 report is retained as a superseded audit baseline. See [the Russian HSE/WPP fertility-source sensitivity report](docs/russia-abm-source-sensitivity.md) for a controlled four-variant ABM comparison through 2036. It is a source-sensitivity experiment, not an accuracy ranking.
 
-## Modern-vintage WPP2024 benchmark — five models, observed 2024–2025
+## Modern-vintage WPP2024 benchmark — five external methods plus the stack
 
-The updated workflow now compares **five methods** on observed country-year outcomes: ABM v0.2, NeuralTFR, PooledSplineQR, WPP2024 BayesTFR and IHME GBD 2021 Reference. It uses the official WPP2024 vintage and the pinned NeuralTFR outputs. The run is initiated by the five-model integration PR; **new numerical scores are pending**.
+The five-reference-method WPP2024 benchmark completed on [workflow run 52812364455](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52812364455). The current benchmark workflow adds FertilityForecastStack as a sixth evaluated method. It builds historical NeuralTFR/PooledSplineQR/ABM forecasts, fits horizon-specific weights with a strict target-year cutoff, and reports the stack on the same six-method common cohort. The six-method numerical results are produced by the next successful main-branch run; the earlier five-method artifact remains an archived reference, not a six-model result.
 
 The primary evaluation is 2024; 2024–2025 is an extended window, with 2025 treated as sparse/descriptive. The comparison uses the exact common country-year cohort across all five models. ABM, NeuralTFR, PooledSplineQR and BayesTFR use forecast origin 2023; IHME GBD uses its published origin 2021. Thus it is aligned by calendar year, but not by identical information cutoff.
 
@@ -173,3 +174,14 @@ python scripts/train_fertility_fusion_net.py --panel-dir data/training --output-
 ~~~
 
 Полная модель обязательно сравнивается с persistence baseline (последний доступный TFR) и matched static-only ablation без когортного энкодера. Веса считаются научно валидированными только после проверки temporal test и country-held-out test; само появление checkpoint не означает улучшения качества.
+
+
+## FertilityForecastStack: a model selected by validation, not by architecture
+
+FertilityFusionNet remains the project's own neural architecture, but its latest ablation does not show that the cohort/Lexis branch improves accuracy over the simpler static-only variant. The first empirical accuracy candidate is therefore a different approach: a leakage-safe ensemble of NeuralTFR, PooledSplineQR and ABM v0.2.
+
+The stack learns separate non-negative simplex weights for 1–5, 6–10 and 11–15-year leads. A country-balanced MAE objective is regularized toward equal weights. Training uses only historical forecasts whose actual target year is strictly earlier than the deployment origin. At inference, missing base forecasts are handled by renormalizing weights over the available methods; provenance is stored per row.
+
+The initial rolling-origin results improved MAE and RMSE over each individual component at origins 2000 and 2006, but the paired country bootstrap does **not** show a clear advantage over NeuralTFR at origin 2006. The 2024 check also shows only a small MAE gain over NeuralTFR, with overlapping country-cluster uncertainty. The ensemble is a research candidate, not yet a demonstrated universal winner.
+
+Full method, weights, validation tables and limitations: [FertilityForecastStack specification](docs/fertility_forecast_stack.md). The WPP2024 workflow also emits the weight manifest, fallback coverage, rolling-origin scores and 5,000-replicate country-cluster bootstrap results.
