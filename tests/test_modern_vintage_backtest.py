@@ -96,8 +96,16 @@ def test_score_window_uses_one_common_country_year_cohort():
     assert "IHME GBD 2021" not in excluded.missing_models
     assert not bool(excluded.in_non_ihme_common_cohort)
     ihme = scores.loc[scores.model.eq("IHME GBD 2021")].iloc[0]
+    bayes = scores.loc[scores.model.eq("BayesTFR")].iloc[0]
+    neural = scores.loc[scores.model.eq("NeuralTFR")].iloc[0]
     assert pd.isna(ihme.coverage80_pct)
     assert pd.isna(ihme.winkler80)
+    assert pd.isna(ihme.pinball50)
+    assert pd.isna(ihme.calibration50)
+    assert pd.isna(bayes.pinball50)
+    assert pd.isna(bayes.calibration50)
+    assert pd.notna(neural.pinball50)
+    assert pd.notna(neural.calibration50)
     assert ihme.coverage95_pct == 100.0
 
 
