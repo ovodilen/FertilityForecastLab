@@ -1,0 +1,331 @@
+{
+  "schema_version": "1.0.0",
+  "description": "Source inventory for a global demographic and social panel. Intake status distinguishes implemented downloads from planned integrations.",
+  "sources": [
+    {
+      "id": "un_wpp2024",
+      "name": "UN World Population Prospects 2024",
+      "domains": [
+        "population",
+        "fertility",
+        "mortality",
+        "births",
+        "deaths",
+        "migration",
+        "population_by_age_sex",
+        "life_expectancy"
+      ],
+      "coverage": "237 countries and areas; annual; historical estimates 1950-2023 and Medium projections 2024-2100",
+      "access": "bulk CSV via official downloads manifest",
+      "license": "CC BY 3.0 IGO",
+      "status": "implemented",
+      "priority": 1,
+      "url": "https://population.un.org/wpp/",
+      "critical_note": "Historical WPP values are model estimates, not raw vital-registration observations. Rows from 2024 onward are projections and are excluded from historical training predictors."
+    },
+    {
+      "id": "world_bank_wdi",
+      "name": "World Development Indicators",
+      "domains": [
+        "economy",
+        "poverty",
+        "inequality",
+        "education",
+        "labour",
+        "urbanization",
+        "health",
+        "age_structure",
+        "fertility",
+        "mortality"
+      ],
+      "coverage": "About 16,000 indicator time series; country coverage and history vary by indicator",
+      "access": "World Bank Indicators API v2; unauthenticated",
+      "license": "CC BY 4.0; verify dataset-specific terms",
+      "status": "implemented_selected_indicators",
+      "priority": 1,
+      "url": "https://datahelpdesk.worldbank.org/knowledgebase/articles/889392",
+      "critical_note": "First intake downloads a curated list of fertility-relevant indicators. Target and target-proxy series are retained but must be lagged before feature use."
+    },
+    {
+      "id": "human_fertility_database",
+      "name": "Human Fertility Database",
+      "domains": [
+        "ASFR",
+        "TFR",
+        "cohort_fertility",
+        "parity",
+        "birth_order",
+        "mean_age_at_childbearing"
+      ],
+      "coverage": "High-quality national series; coverage varies by country and period",
+      "access": "Download subject to HFD terms and source-specific rights",
+      "license": "CC BY 4.0 for specified derived indicators; original inputs retain provider terms",
+      "status": "planned_reviewed_intake",
+      "priority": 1,
+      "url": "https://www.humanfertility.org/",
+      "critical_note": "Do not redistribute source tables unless permitted. Keep source vintage, age definition, parity and revision metadata."
+    },
+    {
+      "id": "human_fertility_collection",
+      "name": "Human Fertility Collection",
+      "domains": [
+        "ASFR",
+        "TFR",
+        "cohort_fertility",
+        "birth_order",
+        "fertility_research_series"
+      ],
+      "coverage": "Around 100 countries and territories; heterogeneous research and official sources",
+      "access": "Download / data-use agreement",
+      "license": "Collection and original-source conditions apply; redistribution may require permission",
+      "status": "planned_restricted_intake",
+      "priority": 1,
+      "url": "https://www.fertilitydata.org/",
+      "critical_note": "Raw records and merged training panels stay in the local training environment unless redistribution is explicitly allowed."
+    },
+    {
+      "id": "hse_rfd",
+      "name": "HSE Russian Fertility Database",
+      "domains": [
+        "Russia_ASFR",
+        "Russia_TFR",
+        "birth_order",
+        "mean_age_at_birth"
+      ],
+      "coverage": "Russia; period series from 1946 to 2023",
+      "access": "Public download",
+      "license": "CC BY 4.0",
+      "status": "available_in_project; ingestion_extension",
+      "priority": 1,
+      "url": "https://demogr.hse.ru/RFD/",
+      "critical_note": "Territorial definition is Russia within borders as of 17 March 2014; youngest age field is 15-and-younger."
+    },
+    {
+      "id": "who_gho",
+      "name": "WHO Global Health Observatory",
+      "domains": [
+        "maternal_mortality",
+        "infant_mortality",
+        "under5_mortality",
+        "health_systems",
+        "disease_burden",
+        "nutrition",
+        "reproductive_health"
+      ],
+      "coverage": "WHO Member States; over 1,000 indicators; history varies",
+      "access": "OData API",
+      "license": "Indicator-specific terms and attribution must be checked",
+      "status": "catalogued",
+      "priority": 1,
+      "url": "https://www.who.int/data/gho/info/gho-odata-api",
+      "critical_note": "WHO modelled estimates must be distinguished from nationally reported values."
+    },
+    {
+      "id": "unicef",
+      "name": "UNICEF Data Warehouse",
+      "domains": [
+        "child_mortality",
+        "child_nutrition",
+        "child_marriage",
+        "adolescent_births",
+        "immunization",
+        "maternal_child_health"
+      ],
+      "coverage": "Global; indicator-specific country and year coverage",
+      "access": "SDMX REST API; CSV and JSON",
+      "license": "Dataset-specific terms",
+      "status": "catalogued",
+      "priority": 1,
+      "url": "https://data.unicef.org/sdmx-api-documentation/",
+      "critical_note": "Preserve source, estimate method, sex/age disaggregation, and uncertainty attributes where available."
+    },
+    {
+      "id": "unesco_uis",
+      "name": "UNESCO Institute for Statistics",
+      "domains": [
+        "female_education",
+        "school_enrollment",
+        "educational_attainment",
+        "literacy",
+        "tertiary_education"
+      ],
+      "coverage": "Global; annual series with indicator-specific gaps",
+      "access": "Bulk CSV downloads and data API",
+      "license": "Check UIS terms for each dataset",
+      "status": "catalogued",
+      "priority": 1,
+      "url": "https://databrowser.uis.unesco.org/resources/bulk",
+      "critical_note": "Use sex-disaggregated indicators when available; distinguish enrolment from completed attainment."
+    },
+    {
+      "id": "ilostat",
+      "name": "ILOSTAT",
+      "domains": [
+        "female_labour_participation",
+        "employment",
+        "unemployment",
+        "informality",
+        "working_hours",
+        "occupational_structure"
+      ],
+      "coverage": "Global; annual, quarterly and monthly datasets",
+      "access": "Bulk CSV/GZip and SDMX tools",
+      "license": "Check dataset metadata and terms",
+      "status": "catalogued",
+      "priority": 1,
+      "url": "https://ilostat.ilo.org/data/bulk/",
+      "critical_note": "Preserve sex, age, frequency, estimation status and break-in-series metadata."
+    },
+    {
+      "id": "un_family_planning",
+      "name": "UN World Contraceptive Use / Family Planning Indicators",
+      "domains": [
+        "contraceptive_prevalence",
+        "unmet_need",
+        "family_planning",
+        "women_in_union"
+      ],
+      "coverage": "Around 200 countries and areas; historical survey observations and modelled estimates/projections",
+      "access": "XLSX observations and CSV estimates/projections",
+      "license": "Review dataset documentation and terms",
+      "status": "catalogued",
+      "priority": 1,
+      "url": "https://www.un.org/development/desa/pd/data/family-planning-data",
+      "critical_note": "Survey observations and modelled projections must be stored as different observation types."
+    },
+    {
+      "id": "undp_hdr",
+      "name": "UNDP Human Development Reports",
+      "domains": [
+        "HDI",
+        "gender_inequality",
+        "gender_development",
+        "multidimensional_poverty",
+        "education",
+        "income"
+      ],
+      "coverage": "Global; composite indicator histories generally from 1990",
+      "access": "Bulk statistical tables and DataPRISM API",
+      "license": "Check each downloadable table's terms",
+      "status": "catalogued",
+      "priority": 2,
+      "url": "https://hdr.undp.org/data-center/documentation-and-downloads",
+      "critical_note": "Composite indices are correlated with their component indicators; avoid treating them as independent measurements."
+    },
+    {
+      "id": "oecd_family",
+      "name": "OECD Family Database",
+      "domains": [
+        "family_policy",
+        "childcare",
+        "parental_leave",
+        "family_structure",
+        "fertility",
+        "marriage",
+        "divorce",
+        "work_family"
+      ],
+      "coverage": "OECD, EU members and partner countries; 70 indicators",
+      "access": "Dataset / SDMX where available",
+      "license": "OECD data terms",
+      "status": "catalogued",
+      "priority": 2,
+      "url": "https://www.oecd.org/en/data/datasets/oecd-family-database.html",
+      "critical_note": "Strong policy variables but narrower country coverage; do not impute missing policy values as zero."
+    },
+    {
+      "id": "wiid",
+      "name": "UNU-WIDER World Income Inequality Database",
+      "domains": [
+        "income_inequality",
+        "income_distribution",
+        "poverty",
+        "rural_urban_inequality"
+      ],
+      "coverage": "201 countries and economies; historical and recent observations",
+      "access": "Free downloads; release-specific archive",
+      "license": "Review WIID user guide and release terms",
+      "status": "catalogued",
+      "priority": 2,
+      "url": "https://www.wider.unu.edu/database/world-income-inequality-database-wiid",
+      "critical_note": "Multiple observations may exist for a country-year; preserve survey, income concept, welfare definition and quality flags."
+    },
+    {
+      "id": "eurostat",
+      "name": "Eurostat Demography and Social Statistics",
+      "domains": [
+        "monthly_births",
+        "live_births",
+        "deaths",
+        "marriages",
+        "divorces",
+        "migration",
+        "education",
+        "employment",
+        "income"
+      ],
+      "coverage": "EU/EEA and candidate countries; detailed monthly and annual series",
+      "access": "Eurostat API and bulk download",
+      "license": "Eurostat reuse policy",
+      "status": "catalogued",
+      "priority": 2,
+      "url": "https://ec.europa.eu/eurostat/web/main/data/database",
+      "critical_note": "Monthly births are not TFR; age-specific female exposure is required to derive age-specific rates."
+    },
+    {
+      "id": "ipums_international",
+      "name": "IPUMS International",
+      "domains": [
+        "census_age_sex",
+        "education",
+        "marital_status",
+        "children_ever_born",
+        "household_structure",
+        "migration",
+        "labour"
+      ],
+      "coverage": "104 countries; 656 censuses and surveys",
+      "access": "Registered, user-selected microdata extracts",
+      "license": "Extract-specific terms and citation requirements",
+      "status": "catalogued_manual_extract",
+      "priority": 2,
+      "url": "https://international.ipums.org/international/",
+      "critical_note": "Use local aggregation to country/age/sex/cohort panels; do not publish person-level data."
+    },
+    {
+      "id": "dhs_program",
+      "name": "DHS Program",
+      "domains": [
+        "children_ever_born",
+        "birth_intervals",
+        "contraception",
+        "marital_status",
+        "education",
+        "infant_child_mortality",
+        "fertility_intentions"
+      ],
+      "coverage": "Participating low- and middle-income countries; survey waves",
+      "access": "Registration / dataset download",
+      "license": "DHS terms of use",
+      "status": "catalogued_manual_extract",
+      "priority": 2,
+      "url": "https://dhsprogram.com/data/",
+      "critical_note": "Survey microdata should be aggregated locally with survey weights and design information retained."
+    },
+    {
+      "id": "nes_rusfmd",
+      "name": "NES Russian Fertility and Mortality Database",
+      "domains": [
+        "Russia_regional_ASFR",
+        "Russia_regional_mortality"
+      ],
+      "coverage": "Russian regions; historical series",
+      "access": "Agreement / restricted use",
+      "license": "Agreement prohibits redistribution of observations",
+      "status": "restricted_local_only",
+      "priority": 3,
+      "url": "https://www.nes.ru/research-main/research-centers/demogr/demogr-fermort-data",
+      "critical_note": "Never commit raw or normalized NES observations or upload them to public Actions artifacts."
+    }
+  ]
+}
