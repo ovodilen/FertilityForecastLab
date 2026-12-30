@@ -8,7 +8,11 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from fertility_lab.ffn_training import _make_residual_targets, train_fertility_fusion_net
+from fertility_lab.ffn_training import (
+    _conformal_interval_calibration,
+    _make_residual_targets,
+    train_fertility_fusion_net,
+)
 
 
 FEATURES = [
@@ -139,6 +143,10 @@ def test_end_to_end_training_writes_weights_forecasts_and_metrics(tmp_path):
     assert manifest["temporal_test_target_cells"] > 0
     assert manifest["country_holdout_test_target_cells"] > 0
     assert manifest["target_transform"] == "future_tfr_minus_latest_observed_tfr_at_feature_cutoff"
+    assert manifest["interval_calibration"]["method"] == "horizonwise_split_conformal"
+    assert manifest["interval_calibration"]["fit_split"] == "validation"
+    assert manifest["interval_calibration"]["test_labels_used_for_calibration"] is False
+    assert len(manifest["interval_calibration"]["adjustments"]) == 15
     assert manifest["split_target_year_ranges"]["train"] == {"min": 1991, "max": 2000}
     assert manifest["split_target_year_ranges"]["validation"] == {"min": 2001, "max": 2005}
     assert manifest["split_target_year_ranges"]["temporal_test"] == {"min": 2006, "max": 2025}
@@ -183,3 +191,30 @@ def test_residual_targets_use_persistence_and_zero_only_for_missing_baseline():
     np.testing.assert_allclose(residual[0], np.array([0.2, 0.4], dtype=np.float32), atol=1e-6)
     assert residual[1, 0] == pytest.approx(1.5)
     assert np.isnan(residual[1, 1])
+
+
+
+def test_conformal_interval_calibration_uses_only_validation_rows_and_preserves_order():
+    predictions = np.tile(
+        np.array([0.5, 1.0, 1.5, 2.0, 2.5], dtype=np.float32),
+        (5, 1, 1),
+    )
+    targets = np.array([[0.0], [1.5], [3.0], [1.5], [1000.0]], dtype=np.float32)
+    validation_mask = np.array([[True], [True], [True], [True], [False]])
+
+    calibrated, adjustments = _conformal_interval_calibration(
+        predictions, targets, validation_mask
+    )
+
+    assert adjustments[0]["validation_n"] == 4
+    assert adjustments[0]["delta_80"] == pytest.approx(1.0)
+    assert adjustments[0]["delta_95"] == pytest.approx(0.5)
+    assert np.array_equal(calibrated[:, 0, 2], predictions[:, 0, 2])
+    assert np.all(calibrated[:, 0, 0] <= calibrated[:, 0, 1])
+    assert np.all(calibrated[:, 0, 1] <= calibrated[:, 0, 2])
+    assert np.all(calibrated[:, 0, 2] <= calibrated[:, 0, 3])
+    assert np.all(calibrated[:, 0, 3] <= calibrated[:, 0, 4])
+    assert calibrated[0, 0, 1] == pytest.approx(0.0)
+    assert calibrated[0, 0, 3] == pytest.approx(3.0)
+    assert calibrated[0, 0, 0] == pytest.approx(0.0)
+    assert calibrated[0, 0, 4] == pytest.approx(3.0)
