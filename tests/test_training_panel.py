@@ -78,6 +78,10 @@ def make_database(path):
                 "death_rate_per_1000_person_years_female": 2.0 / (900.0 + age) * 1000,
                 "female_qx": 0.005 + age / 100000,
                 "asfr_female": 0.01 * (year - 1998) if 15 <= age <= 49 else np.nan,
+                "births_age_female": (
+                    0.01 * (year - 1998) * (900.0 + age)
+                    if 15 <= age <= 49 else np.nan
+                ),
                 "is_projection": projection,
                 "observation_status": "projection" if projection else "model_estimate",
                 "feature_role": "scenario_only" if projection else "predictor",
@@ -176,11 +180,22 @@ def test_training_panel_uses_only_pre_origin_features_and_future_empirical_label
     assert manifest["projection_rows_used"] == 0
     assert manifest["rows"] == 2
     assert manifest["cohort_sequence_rows"] == 70
-    assert manifest["cohort_count"] == 35
+    assert manifest["cohort_count"] == 70
+    assert manifest["distinct_birth_cohort_years"] == 35
     assert set(cohort_sequences["years_before_feature_year"]) == {0, 1}
     assert set(cohort_sequences["age_at_feature_year"]) == set(range(15, 50))
     assert cohort_sequences["source_year"].max() == 2000
     assert (cohort_sequences["source_year"] <= cohort_sequences["feature_year"]).all()
+    fertility_row = cohort_sequences.loc[
+        (cohort_sequences["age_at_feature_year"] == 15)
+        & (cohort_sequences["source_year"] == 2000)
+    ].iloc[0]
+    assert fertility_row["asfr_female"] == 0.02
+    assert fertility_row["female_qx"] == 0.00515
+    assert fertility_row["female_exposure"] == 915.0
+    assert np.isclose(fertility_row["births_age_female"], 18.3, atol=1e-12)
+    assert np.isclose(fertility_row["log_female_exposure"], np.log1p(915.0))
+    assert np.isclose(fertility_row["log_births_age_female"], np.log1p(18.3))
 
     provenance = pd.read_parquet(output / "ffn_feature_provenance.parquet")
     assert (provenance["source_year_max"] <= provenance["feature_year"]).all()
