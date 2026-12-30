@@ -12,7 +12,7 @@
 - The WPP2024 latest-release benchmark records every observed country-year, each model's forecast availability and the reason a cell is excluded from the three-model common cohort.
 - Full-country report generator and workflow are implemented; WPP frames are now partitioned once by ISO3 to avoid repeated scans of the 3.6-million-row panel.
 - **64 Python tests passed** on `main` commit `fb936c1`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346505
-- The global benchmark now fails closed unless all three models (ABM-reconstruction, NeuralTFR and BayesTFR), all three origins (1995, 2000, 2006), and at least one common observed country-origin-year cell per origin survive the final observed-outcome intersection.
+- The updated global historical benchmark fails closed unless all four models (ABM-reconstruction, NeuralTFR, PooledSplineQR and BayesTFR), all three origins (1995, 2000, 2006), and at least one common observed country-origin-year cell per origin survive the final observed-outcome intersection.
 - Local-only NES/RusFMD importer added; it validates and normalizes locally downloaded fertility/mortality TXT files, preserves region/sex codes, and keeps observations out of Git under the provider's data-use restrictions. Real NES files have not yet been imported or validated in CI.
 
 ## Integration under review: pooled spline quantile regression
@@ -105,11 +105,11 @@ The benchmark code now also writes `coverage_by_country_year.csv`, showing which
 
 ## Long-run 2023–2100 experiment — in progress
 
-Current independent-seed main workflow: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346534
+Current resumable main workflow: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52698202272
 
-The run has downloaded WPP2024 inputs and HSE RFD files, built the WPP single-age panel and empirical TFR panel, prepared the BayesTFR annual input through 2023, and installed the R/BayesTFR dependencies. The active step is the full BayesTFR posterior to 2100. Later steps import the published NeuralTFR direct forecast through 2038 and the IHME GBD 2021 Reference forecast through 2100, run ABM with WPP2024 Medium future mortality, and combine the trajectories. **No completed posterior diagnostics or final 2100 scenario quantiles have been published yet.**
+Preparation completed successfully: WPP2024 inputs and HSE RFD files were downloaded, the WPP single-age panel and empirical TFR panel were built, and the BayesTFR annual input through 2023 was prepared. The active job is the first Phase-II BayesTFR MCMC chunk. The five-method integration is staged in PR #30; it is deliberately not merged while this main-branch MCMC run is active, because the workflow cancels an older run when a new main revision starts. **No completed posterior diagnostics or final 2100 scenario quantiles have been published yet.**
 
-The separate all-territory ABM scenario (237 WPP areas through 2100) with the current seed scheme is running at https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346492. The four-way scenario comparison is for 2024–2038; from 2039–2100 the three directly available methods are ABM, BayesTFR and IHME GBD. NeuralTFR is not extrapolated beyond its published horizon.
+The separate all-territory ABM scenario (237 WPP areas through 2100) with the current seed scheme is running at https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346492. The five-way scenario comparison is for 2024–2038; from 2039–2100 the three directly available methods are ABM, BayesTFR and IHME GBD. Neither NeuralTFR nor PooledSplineQR is extrapolated beyond its published horizon.
 
 ## NeuralTFR refresh: новая обученная версия, origin=2025
 
