@@ -80,3 +80,21 @@ def test_import_pooled_spline_rejects_crossing_quantiles(tmp_path):
 
     with pytest.raises(ValueError, match="quantiles cross"):
         module.import_predictions(predictions, wpp, tmp_path / "out.csv")
+
+
+@pytest.mark.parametrize(
+    ("loc_ids", "iso3_codes", "error"),
+    [
+        ([643, 643], ["RUS", "CHN"], "loc_id maps to more than one ISO3"),
+        ([643, 644], ["RUS", "RUS"], "ISO3 code maps to more than one loc_id"),
+    ],
+)
+def test_import_pooled_spline_rejects_ambiguous_wpp_mapping(
+    tmp_path, loc_ids, iso3_codes, error
+):
+    module = load_module()
+    predictions, wpp = write_inputs(tmp_path)
+    pd.DataFrame({"loc_id": loc_ids, "iso3": iso3_codes}).to_csv(wpp, index=False)
+
+    with pytest.raises(ValueError, match=error):
+        module.import_predictions(predictions, wpp, tmp_path / "out.csv")
