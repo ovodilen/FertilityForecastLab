@@ -31,3 +31,6 @@ data/local/hfd/
 data/local/hfc/
 data/local/fertility_sources.duckdb
 data/local/fertility_sources.manifest.json
+
+# Generated model-ready panel and feature metadata.
+data/training/
