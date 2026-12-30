@@ -117,8 +117,8 @@ def _make_splits(
         raise ValueError("heldout_country_fraction must be between 0 and 0.5")
     if not (
         train_target_end_year < validation_target_end_year
-        and validation_origin_start_year > train_target_end_year
-        and test_origin_start_year > validation_origin_end_year(validation_target_end_year)
+        and validation_origin_start_year >= train_target_end_year
+        and test_origin_start_year >= validation_target_end_year
     ):
         raise ValueError("temporal split boundaries must be strictly increasing")
 
@@ -171,11 +171,6 @@ def _make_splits(
     if np.any(train_mask & validation_mask) or np.any(train_mask & temporal_test_mask):
         raise AssertionError("training targets overlap validation/test target cells")
     return masks, heldout, heldout_countries
-
-
-def validation_origin_end_year(validation_target_end_year: int) -> int:
-    """The latest origin allowed by a 15-year model before the temporal test."""
-    return validation_target_end_year
 
 
 def _make_age_profile(
@@ -458,8 +453,8 @@ def train_fertility_fusion_net(
     seed: int = 1234,
     train_target_end_year: int = 2000,
     validation_target_end_year: int = 2005,
-    validation_origin_start_year: int = 2001,
-    test_origin_start_year: int = 2006,
+    validation_origin_start_year: int = 2000,
+    test_origin_start_year: int = 2005,
     heldout_country_fraction: float = 0.20,
     epochs: int = 30,
     batch_size: int = 128,
@@ -722,10 +717,12 @@ def train_fertility_fusion_net(
         "metrics": str(scores_path),
         "checkpoint": str(checkpoint_path),
         "validation_protocol": (
-            "Training labels target_year<=2000; validation uses forecast origins>=2001 "
-            "and target_year 2001-2005; temporal test uses forecast origins>=2006 and "
-            "target_year>=2006. Twenty percent of ISO3 countries are excluded from all "
-            "training/validation and reported as a separate country-held-out test."
+            "Training labels target_year<=2000; validation uses forecast origins>=2000 "
+            "and target_year 2001-2005; temporal test uses forecast origins>=2005 and "
+            "target_year>=2006. Since all horizons are positive, validation origins end "
+            "in 2004 and do not overlap temporal-test origins. Twenty percent of ISO3 "
+            "countries are excluded from all training/validation and reported as a "
+            "separate country-held-out test."
         ),
         "metrics_summary": {
             split: scores.loc[scores["split"] == split].to_dict(orient="records")
