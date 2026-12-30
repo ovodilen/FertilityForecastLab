@@ -213,7 +213,8 @@ jobs:
           git add \
             models/fertility-fusion-net/full/ \
             models/fertility-fusion-net/static-only/ \
-            models/fertility-fusion-net/ffn_ablation_comparison.csv
+            models/fertility-fusion-net/ffn_ablation_comparison.csv \
+            models/fertility-fusion-net/ffn_statistical_comparison.json
           if git diff --cached --quiet; then
             echo "Model artifacts are unchanged; no commit is needed."
             exit 0
