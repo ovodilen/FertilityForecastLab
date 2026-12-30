@@ -665,6 +665,20 @@ def train_fertility_fusion_net(
     forecasts.to_csv(forecast_path, index=False)
     scores.to_csv(scores_path, index=False)
 
+    split_target_year_ranges = {
+        name: {
+            "min": int(target_years[mask].min()),
+            "max": int(target_years[mask].max()),
+        }
+        for name, mask in split_masks.items()
+    }
+    split_origin_year_ranges = {
+        name: {
+            "min": int(origins.loc[mask.any(axis=1), "origin_year"].min()),
+            "max": int(origins.loc[mask.any(axis=1), "origin_year"].max()),
+        }
+        for name, mask in split_masks.items()
+    }
     manifest = {
         "schema_version": "1.0.0",
         "model_name": model_name,
@@ -695,6 +709,8 @@ def train_fertility_fusion_net(
         "validation_target_cells": int(split_masks["validation"].sum()),
         "temporal_test_target_cells": int(split_masks["temporal_test"].sum()),
         "country_holdout_test_target_cells": int(split_masks["country_holdout_test"].sum()),
+        "split_target_year_ranges": split_target_year_ranges,
+        "split_origin_year_ranges": split_origin_year_ranges,
         "epochs_requested": epochs,
         "epochs_completed": int(len(history)),
         "best_validation_pinball": best_validation,
