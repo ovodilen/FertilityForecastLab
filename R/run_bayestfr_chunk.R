@@ -29,7 +29,14 @@ buffer.size <- as.integer(Sys.getenv("BAYESTFR_BUFFER_SIZE", "100"))
 parallel.chains <- tolower(Sys.getenv("BAYESTFR_PARALLEL", "true")) %in% c("1", "true", "yes")
 
 if (is.na(origin) || origin < 1950) stop("Invalid forecast origin")
-if (is.na(chunk.iter) || chunk.iter < 1) stop("Chunk iterations must be positive")
+if (is.na(buffer.size) || buffer.size < 1) stop("Buffer size must be positive")
+if (stage == "finalize") {
+  if (chunk.iter != 0) stop("Finalization uses chunk_iterations=0")
+} else {
+  if (is.na(chunk.iter) || chunk.iter < 1 || chunk.iter %% buffer.size != 0) {
+    stop("Chunk iterations must be a positive multiple of buffer.size")
+  }
+}
 if (packageVersion("bayesTFR") != "7.4.5") {
   stop("Expected bayesTFR 7.4-5, found ", as.character(packageVersion("bayesTFR")))
 }
