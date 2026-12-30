@@ -64,7 +64,7 @@ def test_score_window_uses_one_common_country_year_cohort():
             central = actual + adjustment
             records.append({
                 "model": model, "iso3": iso3, "origin": 2023 if model != "IHME GBD 2021" else 2021, "year": 2024,
-                "tfr_calibration_source": (
+                "abm_calibration_source": (
                     "wpp_asfr_fallback" if model == "ABM" and iso3 == "AAA" else "empirical_tfr"
                 ) if model == "ABM" else None,
                 "q025": central - 0.5, "q10": float("nan") if model == "IHME GBD 2021" else central - 0.2,
@@ -73,7 +73,7 @@ def test_score_window_uses_one_common_country_year_cohort():
             })
     records.append({
         "model": "ABM", "iso3": "CCC", "origin": 2023, "year": 2024,
-        "tfr_calibration_source": "wpp_asfr_fallback",
+        "abm_calibration_source": "wpp_asfr_fallback",
         "q025": 1.7, "q10": 1.9, "central": 2.2, "q90": 2.4, "q975": 2.7,
     })
     predictions = pd.DataFrame(records)
