@@ -153,7 +153,7 @@ def test_training_panel_uses_only_pre_origin_features_and_future_empirical_label
 
     row = panel.loc[panel["horizon"] == 1].iloc[0]
     assert row["predictor__world_bank_wdi__ny_gdp_pcap_pp_kd"] == 20.0
-    assert row["lagged__world_bank_wdi__sp_dyn_tf rt_in"] if False else True
+    assert row["lagged__world_bank_wdi__sp_dyn_tfrt_in"] == 2.0
     assert row["empirical_tfr_latest_asof"] == 2.0
     assert row["empirical_tfr_lag_1y"] == 2.0
     assert row["empirical_tfr_lag_2y"] == 2.2
