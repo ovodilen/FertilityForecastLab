@@ -106,6 +106,48 @@ def import_neural(path: Path, mapping: pd.DataFrame, origin: int) -> pd.DataFram
     return frame[["model", "release", "iso3", "loc_id", "origin", "year", *QCOLS]]
 
 
+def import_spline(path: Path, wpp_panel_file: Path, origin: int) -> pd.DataFrame:
+    """Import the authors' direct pooled spline QR forecast without full-horizon filtering."""
+    with tempfile.TemporaryDirectory(prefix="fertility-spline-") as directory:
+        frame = import_spline_predictions(
+            path,
+            wpp_panel_file,
+            Path(directory) / "spline.csv",
+            include_unbalanced=True,
+        )
+    frame = frame.loc[frame["origin"].eq(origin)].copy()
+    if frame.empty:
+        raise ValueError(f"No PooledSplineQR forecasts for origin={origin}")
+    frame = frame.rename(columns={"median": "central"})
+    frame["release"] = f"PooledSplineQR origin={origin}; recorded upstream forecast"
+    ordered = (
+        (frame.q025 <= frame.q10)
+        & (frame.q10 <= frame["central"])
+        & (frame["central"] <= frame.q90)
+        & (frame.q90 <= frame.q975)
+    )
+    if not ordered.all():
+        raise ValueError("PooledSplineQR quantiles are not ordered")
+    return frame[["model", "release", "iso3", "loc_id", "origin", "year", *QCOLS]]
+
+
+def import_ihme(path: Path, wpp_panel_file: Path) -> pd.DataFrame:
+    """Import IHME rows only into memory; the source-country forecast table is never exported."""
+    with tempfile.TemporaryDirectory(prefix="fertility-ihme-") as directory:
+        frame = import_gbd(
+            path,
+            wpp_panel_file,
+            Path(directory) / "ihme_ephemeral.csv",
+            min_mapped_locations=204,
+        )
+    frame = frame.rename(columns={"median": "central"})
+    frame["release"] = "IHME GBD 2021 Reference; origin=2021; val central with 95% bounds"
+    frame["model"] = "IHME GBD 2021"
+    if frame["q10"].notna().any() or frame["q90"].notna().any():
+        raise ValueError("IHME GBD 2021 provides 95% bounds only")
+    return frame[["model", "release", "iso3", "loc_id", "origin", "year", *QCOLS]]
+
+
 def import_abm(path: Path, origin: int) -> pd.DataFrame:
     frame = pd.read_csv(path)
     required = {"iso3", "loc_id", "origin", "year", "q025", "q10", "median", "q90", "q975"}
