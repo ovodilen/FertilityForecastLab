@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare ABM and NeuralTFR with pinned official UN WPP BayesTFR vintages."""
+"""Compare five fertility forecasting methods on recent observed TFR outcomes."""
 from __future__ import annotations
 
 import argparse
@@ -19,9 +19,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from import_ihme_gbd import import_gbd
 from import_pooled_spline import import_predictions as import_spline_predictions
 
-ORIGIN = 2021
-WPP_REPOSITORY = "PPgp/wpp2022"
-WPP_COMMIT = "9442c8f8cb3c32937f9a00039830ec50374e329f"
+ORIGIN = 2023
+WPP_REPOSITORY = "PPgp/wpp2024"
+WPP_COMMIT = "2da7768ae64fc74105d3f9e98f9a74d37b62f99a"
 FILES = {
     "central": "tfrprojMed.txt",
     "q10": "tfrproj80l.txt",
@@ -316,6 +316,49 @@ def pairwise(country: pd.DataFrame) -> pd.DataFrame:
         result["p_holm"] = adjusted
     return result
 
+def validate_five_model_forecasts(forecasts: pd.DataFrame, forecast_origin: int) -> None:
+    required = {"model", "iso3", "origin", "year", "q025", "q10", "central", "q90", "q975"}
+    missing = required - set(forecasts.columns)
+    if missing:
+        raise ValueError(f"five-model forecast table lacks {sorted(missing)}")
+    expected = {
+        "ABM": forecast_origin,
+        "NeuralTFR": forecast_origin,
+        "PooledSplineQR": forecast_origin,
+        "BayesTFR": forecast_origin,
+        "IHME GBD 2021": 2021,
+    }
+    present = set(forecasts["model"].dropna().unique())
+    if present != set(expected):
+        raise ValueError(f"expected exactly {sorted(expected)}, found {sorted(present)}")
+    if forecasts.duplicated(["model", "iso3", "origin", "year"]).any():
+        raise ValueError("duplicate model/ISO3/origin/year rows")
+    for model, origin in expected.items():
+        subset = forecasts.loc[forecasts["model"].eq(model)]
+        if set(pd.to_numeric(subset["origin"], errors="raise").astype(int)) != {origin}:
+            raise ValueError(f"{model} must use origin={origin}")
+        if (pd.to_numeric(subset["year"], errors="raise") <= origin).any():
+            raise ValueError(f"{model} contains years at or before origin={origin}")
+        lower = pd.to_numeric(subset["q025"], errors="raise").to_numpy(float)
+        central = pd.to_numeric(subset["central"], errors="raise").to_numpy(float)
+        upper = pd.to_numeric(subset["q975"], errors="raise").to_numpy(float)
+        if not (np.isfinite(lower).all() and np.isfinite(central).all() and np.isfinite(upper).all()):
+            raise ValueError(f"{model} lacks finite central/95% forecasts")
+        if not ((lower <= central) & (central <= upper)).all():
+            raise ValueError(f"{model} central forecast is outside its 95% bounds")
+        if model == "IHME GBD 2021":
+            if subset[["q10", "q90"]].notna().any().any():
+                raise ValueError("IHME GBD 2021 provides 95% bounds only")
+        else:
+            values = subset[["q025", "q10", "central", "q90", "q975"]].apply(
+                pd.to_numeric, errors="raise"
+            ).to_numpy(float)
+            if not np.isfinite(values).all():
+                raise ValueError(f"{model} lacks finite five-quantile forecasts")
+            if (values[:, 1:] < values[:, :-1]).any():
+                raise ValueError(f"{model} forecast quantiles cross")
+
+
 def write_public_outputs(
     outdir: Path,
     scores: pd.DataFrame,
@@ -353,9 +396,9 @@ def main() -> None:
     parser.add_argument("--origin", type=int, default=ORIGIN)
     parser.add_argument("--wpp-repository", default=WPP_REPOSITORY)
     parser.add_argument("--wpp-commit", default=WPP_COMMIT)
-    parser.add_argument("--release", default="WPP2022")
-    parser.add_argument("--years", type=int, nargs="+", default=[2022, 2023, 2024, 2025])
-    parser.add_argument("--primary-years", type=int, nargs="+", default=[2022, 2023])
+    parser.add_argument("--release", default="WPP2024")
+    parser.add_argument("--years", type=int, nargs="+", default=[2024, 2025])
+    parser.add_argument("--primary-years", type=int, nargs="+", default=[2024])
     args = parser.parse_args()
 
     mapping = pd.read_csv(args.panel, usecols=["loc_id", "iso3"])
@@ -374,6 +417,7 @@ def main() -> None:
         import_bayes(wpp_files, mapping, tuple(args.years), args.origin, args.release),
         import_ihme(args.ihme_gbd, args.panel),
     ], ignore_index=True)
+    validate_five_model_forecasts(forecasts, args.origin)
 
     observed = pd.read_csv(args.observed)
     if "is_observed" in observed:
