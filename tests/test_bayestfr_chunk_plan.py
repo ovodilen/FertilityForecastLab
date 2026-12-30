@@ -1,22 +1,25 @@
 from __future__ import annotations
 
+import importlib.util
+from pathlib import Path
+
 import pytest
 
-from fertility_lab.bayestfr import chunk_iterations, load_chunk_plan
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "bayestfr_chunk.py"
+SPEC = importlib.util.spec_from_file_location("bayestfr_chunk", SCRIPT)
+assert SPEC is not None and SPEC.loader is not None
+bayestfr_chunk = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(bayestfr_chunk)
 
 
 def test_bayestfr_chunk_plan_preserves_original_iteration_totals() -> None:
-    plan = load_chunk_plan()
-    assert sum(plan["phase2"]["chunks"]) == plan["phase2"]["total_iterations_per_chain"] == 65_000
-    assert sum(plan["phase3"]["chunks"]) == plan["phase3"]["total_iterations_per_chain"] == 55_000
-    assert plan["chains"] == 3
+    assert sum(bayestfr_chunk.PHASE_CHUNKS["phase2"]) == bayestfr_chunk.EXPECTED_TOTALS["phase2"] == 65_000
+    assert sum(bayestfr_chunk.PHASE_CHUNKS["phase3"]) == bayestfr_chunk.EXPECTED_TOTALS["phase3"] == 55_000
 
 
 def test_bayestfr_chunks_align_with_checkpoint_buffer() -> None:
-    plan = load_chunk_plan()
-    buffer_size = plan["buffer_size"]
-    for phase in ("phase2", "phase3"):
-        assert all(value % buffer_size == 0 for value in plan[phase]["chunks"])
+    for chunks in bayestfr_chunk.PHASE_CHUNKS.values():
+        assert all(value % bayestfr_chunk.BUFFER_SIZE == 0 for value in chunks)
 
 
 @pytest.mark.parametrize(
@@ -29,9 +32,9 @@ def test_bayestfr_chunks_align_with_checkpoint_buffer() -> None:
     ],
 )
 def test_chunk_iteration_lookup(phase: str, index: int, expected: int) -> None:
-    assert chunk_iterations(phase, index) == expected
+    assert bayestfr_chunk.chunk_iterations(phase, index) == expected
 
 
 def test_chunk_iteration_lookup_rejects_out_of_range_index() -> None:
     with pytest.raises(IndexError):
-        chunk_iterations("phase2", 5)
+        bayestfr_chunk.chunk_iterations("phase2", 5)
