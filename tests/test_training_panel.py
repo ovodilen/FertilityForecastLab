@@ -110,6 +110,13 @@ def make_database(path):
                 "feature_role": "scenario_only" if projection else "predictor",
             })
     age_pyramid = pd.DataFrame(pyramid_rows)
+    cohort_population = age_demography[
+        [
+            "iso3", "loc_id", "geo_name", "year", "birth_cohort",
+            "population_female", "population_male", "population_both",
+            "is_projection", "observation_status", "feature_role",
+        ]
+    ].copy()
 
     connection = duckdb.connect(str(path))
     try:
@@ -122,6 +129,9 @@ def make_database(path):
         connection.register("_pyramid", age_pyramid)
         connection.execute("CREATE TABLE age_pyramid AS SELECT * FROM _pyramid")
         connection.unregister("_pyramid")
+        connection.register("_cohorts", cohort_population)
+        connection.execute("CREATE TABLE cohort_population AS SELECT * FROM _cohorts")
+        connection.unregister("_cohorts")
         connection.execute("""
             CREATE VIEW target_tfr AS
             SELECT * FROM observations
@@ -145,6 +155,7 @@ def test_training_panel_uses_only_pre_origin_features_and_future_empirical_label
         feature_lag_years=1,
     )
     panel = pd.read_parquet(output / "ffn_training_panel.parquet")
+    cohort_sequences = pd.read_parquet(output / "ffn_cohort_sequences.parquet")
     assert len(panel) == 2
     assert set(panel["target_year"]) == {2002, 2003}
     assert set(panel["target_tfr"]) == {1.7, 1.6}
@@ -164,6 +175,13 @@ def test_training_panel_uses_only_pre_origin_features_and_future_empirical_label
     assert not any("target_tfr" == column for column in panel.columns if column.startswith("predictor"))
     assert manifest["projection_rows_used"] == 0
     assert manifest["rows"] == 2
+    assert manifest["cohort_sequence_rows"] == 70
+    assert manifest["cohort_count"] == 35
+    assert set(cohort_sequences["years_before_feature_year"]) == {0, 1}
+    assert set(cohort_sequences["age_at_feature_year"]) == set(range(15, 50))
+    assert cohort_sequences["source_year"].max() == 2000
+    assert (cohort_sequences["source_year"] <= cohort_sequences["feature_year"]).all()
+    assert not cohort_sequences["is_projection"].any() if "is_projection" in cohort_sequences else True
 
     provenance = pd.read_parquet(output / "ffn_feature_provenance.parquet")
     assert (provenance["source_year_max"] <= provenance["feature_year"]).all()
