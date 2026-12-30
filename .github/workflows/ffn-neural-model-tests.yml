@@ -41,23 +41,6 @@ jobs:
         run: python -m pytest -q tests/test_fertility_fusion_net.py tests/test_ffn_training.py tests/test_ffn_ablation.py
       - name: Run Ruff on new model and training code
         run: |
-          ruff check --fix \
-            src/fertility_lab/fertility_fusion_net.py \
-            src/fertility_lab/ffn_training.py \
-            scripts/train_fertility_fusion_net.py \
-            scripts/compare_ffn_ablation.py
-          echo "----- Ruff auto-fix diff -----"
-          git diff -- \
-            src/fertility_lab/fertility_fusion_net.py \
-            src/fertility_lab/ffn_training.py \
-            scripts/train_fertility_fusion_net.py \
-            scripts/compare_ffn_ablation.py
-          echo "----- Auto-fixed source headers -----"
-          sed -n '1,24p' src/fertility_lab/fertility_fusion_net.py
-          sed -n '1,28p' src/fertility_lab/ffn_training.py
-          sed -n '1,18p' scripts/train_fertility_fusion_net.py
-          sed -n '1,18p' scripts/compare_ffn_ablation.py
-          echo "----- Validate Ruff after auto-fix -----"
           ruff check \
             src/fertility_lab/fertility_fusion_net.py \
             src/fertility_lab/ffn_training.py \
