@@ -7,7 +7,6 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-
 QUANTILES = (0.025, 0.10, 0.50, 0.90, 0.975)
 ASFR_AGE_FEATURES = tuple(f"wpp_asfr_age_{age:03d}" for age in range(15, 50))
 QX_AGE_FEATURES = tuple(f"wpp_female_qx_age_{age:03d}" for age in range(101))
