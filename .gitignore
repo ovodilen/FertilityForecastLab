@@ -20,3 +20,7 @@ reports/
 # NES data-use terms prohibit publishing or transferring raw observations.
 data/raw/russia_nes/
 data/local/russia_nes/
+
+# Reproducible demographic database is generated as a workflow artifact.
+data/database/
+*.duckdb
