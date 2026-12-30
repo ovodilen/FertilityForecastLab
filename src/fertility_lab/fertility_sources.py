@@ -29,6 +29,12 @@ FERTILITY_COLUMNS = [
     "public_release_allowed",
     "iso3",
     "area_code",
+    "location_name",
+    "access_type",
+    "previous_birth",
+    "duration_interval",
+    "parity",
+    "parity_interval",
     "sex",
     "year",
     "year_start",
@@ -225,7 +231,8 @@ def _normalise_hfd_file(
     if frame.empty:
         return pd.DataFrame(columns=FERTILITY_COLUMNS)
 
-    country_col = _find_column(frame.columns, "Country", "ISO", "ISO3", "PopName")
+    country_col = _find_column(frame.columns, "Country", "ISO", "ISO3")
+    location_name_col = _find_column(frame.columns, "PopName")
     if country_col is None and not location:
         return pd.DataFrame(columns=FERTILITY_COLUMNS)
 
@@ -256,6 +263,11 @@ def _normalise_hfd_file(
     cohort_int_col = _find_column(long.columns, "CohInt")
     order_col = _find_column(long.columns, "BirthOrder", "Order")
     order_int_col = _find_column(long.columns, "OrderInt")
+    previous_birth_col = _find_column(long.columns, "PrevBirth")
+    duration_col = _find_column(long.columns, "DurInt")
+    parity_col = _find_column(long.columns, "Parity")
+    parity_int_col = _find_column(long.columns, "ParityInt")
+    access_col = _find_column(long.columns, "Access")
     area_col = _find_column(long.columns, "Area")
     lex_col = _find_column(long.columns, "Lexis")
     vital_col = _find_column(long.columns, "Vital", "Vitality")
@@ -271,6 +283,12 @@ def _normalise_hfd_file(
     long["birth_order"] = long[order_col].map(_clean) if order_col else None
     long["birth_order_interval"] = long[order_int_col].map(_clean) if order_int_col else None
     long["area_code"] = long[area_col].map(_clean) if area_col else location
+    long["location_name"] = long[location_name_col].map(_clean) if location_name_col else None
+    long["access_type"] = long[access_col].map(_clean) if access_col else None
+    long["previous_birth"] = long[previous_birth_col].map(_clean) if previous_birth_col else None
+    long["duration_interval"] = long[duration_col].map(_clean) if duration_col else None
+    long["parity"] = long[parity_col].map(_clean) if parity_col else None
+    long["parity_interval"] = long[parity_int_col].map(_clean) if parity_int_col else None
     long["lexis_shape"] = long[lex_col].map(_clean) if lex_col else suffix
     long["vitality"] = long[vital_col].map(_clean) if vital_col else None
     long["ref_code"] = long[ref_col].map(_clean) if ref_col else None
@@ -410,6 +428,12 @@ def _normalise_hfc_file(
     region_col = _find_column(long.columns, "Region")
     long["region"] = long[region_col].map(_clean) if region_col else None
     long["area_code"] = long["region"].fillna(location) if region_col else location
+    long["location_name"] = long[country_col].map(_clean) if country_col else location
+    long["access_type"] = None
+    long["previous_birth"] = None
+    long["duration_interval"] = None
+    long["parity"] = None
+    long["parity_interval"] = None
     urban_col = _find_column(long.columns, "Urban")
     origin_col = _find_column(long.columns, "Origin")
     vitality_col = _find_column(long.columns, "Vitality")
@@ -505,10 +529,7 @@ def load_fertility_archives(
     observations = pd.concat(panels, ignore_index=True)
     observations["value"] = pd.to_numeric(observations["value"], errors="raise").astype("float64")
     observations = observations.drop_duplicates(
-        subset=[
-            "source_id", "source_file", "iso3", "year_start", "year_end", "age",
-            "birth_cohort", "birth_order", "indicator_code", "value",
-        ]
+        subset=FERTILITY_COLUMNS
     ).reset_index(drop=True)
     return observations.reindex(columns=FERTILITY_COLUMNS), pd.DataFrame(manifests)
 
