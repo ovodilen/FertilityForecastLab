@@ -205,7 +205,7 @@ def _query_cohort_sequences(
     )
     provenance["source_id"] = "un_wpp2024"
     provenance["feature_family"] = "cohort_trajectory"
-    provenance["n_features"] = 6
+    provenance["n_features"] = 8
     return sequences, provenance
 
 
