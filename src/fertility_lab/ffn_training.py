@@ -447,6 +447,7 @@ def _score_rows(
 
         country_mae = group.assign(abs_error=np.abs(actual - median)).groupby("iso3")["abs_error"].mean()
         baseline_error = np.abs(actual[baseline_valid] - last[baseline_valid])
+        model_error_on_baseline = np.abs(actual[baseline_valid] - median[baseline_valid])
         score_rows.append({
             "split": split_name,
             "horizon": int(horizon),
@@ -456,6 +457,13 @@ def _score_rows(
             "country_macro_MAE": float(country_mae.mean()),
             "RMSE": float(np.sqrt(np.mean(np.square(actual - median)))),
             "sMAPE_pct": float(100.0 * np.mean(smape_values)),
+            "model_MAE_on_baseline_subset": (
+                float(model_error_on_baseline.mean()) if baseline_valid.any() else np.nan
+            ),
+            "model_RMSE_on_baseline_subset": (
+                float(np.sqrt(np.mean(np.square(model_error_on_baseline))))
+                if baseline_valid.any() else np.nan
+            ),
             "baseline_last_tfr_MAE": float(np.mean(baseline_error)) if baseline_valid.any() else np.nan,
             "baseline_last_tfr_RMSE": float(np.sqrt(np.mean(np.square(baseline_error)))) if baseline_valid.any() else np.nan,
             "baseline_last_tfr_n": int(baseline_valid.sum()),
