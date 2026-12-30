@@ -30,7 +30,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ffn-training-panel-\${{ github.ref }}
+  group: ffn-training-panel-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -79,9 +79,9 @@ jobs:
           PY
       - name: Build leakage-aware country-origin-horizon panel
         env:
-          START_ORIGIN_YEAR: \${{ inputs.start_origin_year || '1960' }}
-          END_ORIGIN_YEAR: \${{ inputs.end_origin_year || '2024' }}
-          FEATURE_LAG_YEARS: \${{ inputs.feature_lag_years || '1' }}
+          START_ORIGIN_YEAR: ${{ inputs.start_origin_year || '1960' }}
+          END_ORIGIN_YEAR: ${{ inputs.end_origin_year || '2024' }}
+          FEATURE_LAG_YEARS: ${{ inputs.feature_lag_years || '1' }}
         run: |
           python scripts/build_training_panel.py \
             --database data/database/fertility_demography.duckdb \
@@ -111,7 +111,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: ffn-training-panel-\${{ github.run_number }}
+          name: ffn-training-panel-${{ github.run_number }}
           path: |
             data/training/ffn_training_panel.parquet
             data/training/ffn_feature_catalog.csv
