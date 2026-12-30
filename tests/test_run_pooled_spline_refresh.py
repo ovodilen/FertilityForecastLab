@@ -76,4 +76,6 @@ def test_refresh_runner_uses_requested_origin_and_pinned_spline_defaults(tmp_pat
     assert seen["tasks"][0]["lam"] == 0.1
     assert manifest["upstream_commit"] == "pinned-sha"
     assert manifest["forecast_years"] == list(range(2026, 2041))
+    assert manifest["training_panel_max_year"] == 2025
+    assert manifest["training_panel_areas"] == 1
     assert manifest["hyperparameters"]["knots_per_predictor"] == 9
