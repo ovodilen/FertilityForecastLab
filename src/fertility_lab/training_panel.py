@@ -749,8 +749,35 @@ def build_training_panel(
     if source_year_max > int(training["feature_year"].max()):
         raise AssertionError("Provenance includes a source year after the feature cutoff")
 
+    cohort_catalog = [
+        {
+            "feature_name": name,
+            "source_id": "un_wpp2024",
+            "indicator_code": "cohort_population",
+            "feature_role": role,
+            "unit": unit,
+            "feature_family": "cohort_trajectory",
+            "transformation": transform,
+            "description": description,
+        }
+        for name, role, unit, transform, description in (
+            ("birth_cohort", "sequence_key", "calendar_year", "year - age", "Birth year identifying the tracked cohort"),
+            ("age_at_feature_year", "sequence_coordinate", "years", "feature_year - birth_cohort", "Cohort age at the feature cutoff"),
+            ("years_before_feature_year", "sequence_coordinate", "years", "feature_year - source_year", "Sequence step, zero at feature cutoff"),
+            ("source_year", "provenance", "calendar_year", "source observation year", "Year of the cohort population observation"),
+            ("age_at_source_year", "sequence_coordinate", "years", "source_year - birth_cohort", "Cohort age at each historical sequence step"),
+            ("population_female", "supporting_raw", "persons", "identity", "Raw female cohort population before log transform"),
+            ("population_male", "supporting_raw", "persons", "identity", "Raw male cohort population before log transform"),
+            ("population_both", "supporting_raw", "persons", "identity", "Raw both-sex cohort population before log transform"),
+            ("log_population_female", "predictor", "log_persons", "log1p", "Log female population of the tracked cohort"),
+            ("log_population_male", "predictor", "log_persons", "log1p", "Log male population of the tracked cohort"),
+            ("log_population_both", "predictor", "log_persons", "log1p", "Log both-sex population of the tracked cohort"),
+            ("female_share_of_cohort", "predictor", "share", "female / both", "Female share of the cohort population"),
+            ("female_to_male_ratio", "predictor", "ratio", "female / male", "Female-to-male population ratio within the cohort"),
+        )
+    ]
     catalog = pd.DataFrame(
-        profile_catalog + pyramid_catalog + observed_catalog + tfr_catalog
+        profile_catalog + pyramid_catalog + observed_catalog + tfr_catalog + cohort_catalog
     ).drop_duplicates("feature_name", keep="first")
     catalog = catalog.sort_values(["feature_family", "feature_name"]).reset_index(drop=True)
     provenance_frames = [
