@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import zipfile
+
+import duckdb
 import pandas as pd
 
+import fertility_lab.demographic_database as database
 from fertility_lab.demographic_database import (
     _apply_update,
     _read_age_sex_measure,
@@ -156,3 +160,132 @@ def test_apply_update_replaces_only_matching_location_year():
     assert result.loc[
         (result["LocID"] == 1) & (result["Time"] == 2021), "Value"
     ].iloc[0] == 12
+
+
+
+def test_build_database_writes_age_demography_and_targets(tmp_path, monkeypatch):
+    raw_dir = tmp_path / "raw"
+    raw_dir.mkdir()
+    paths = {}
+
+    indicator_path = raw_dir / "indicators.csv"
+    pd.DataFrame({
+        "LocID": [1, 1],
+        "ISO3_code": ["TST", "TST"],
+        "Location": ["Testland", "Testland"],
+        "LocTypeName": ["Country/Area", "Country/Area"],
+        "Time": [2000, 2024],
+        "Variant": ["Medium", "Medium"],
+        "TFR": [1.5, 1.4],
+        "Births": [100.0, 95.0],
+        "Deaths": [50.0, 52.0],
+    }).to_csv(indicator_path, index=False)
+    paths["indicators"] = indicator_path
+
+    notes_path = raw_dir / "notes.csv"
+    pd.DataFrame({
+        "IndicatorCode": ["TFR", "Births", "Deaths"],
+        "IndicatorName": ["Total fertility rate", "Births", "Deaths"],
+        "Unit": ["children per woman", "thousands", "thousands"],
+    }).to_csv(notes_path, index=False)
+    paths["indicator_notes"] = notes_path
+
+    def age_file(name, year, prefix, values):
+        path = raw_dir / name
+        row = {
+            "LocID": 1,
+            "ISO3_code": "TST",
+            "Location": "Testland",
+            "LocTypeName": "Country/Area",
+            "Time": year,
+            "AgeGrpStart": 20,
+            "Variant": "Medium",
+            **{f"{prefix}{sex}": value for sex, value in values.items()},
+        }
+        pd.DataFrame([row]).to_csv(path, index=False)
+        return path
+
+    for measure, prefix, values in (
+        ("population", "Pop", {"Male": 50.0, "Female": 60.0, "Total": 110.0}),
+        ("deaths", "Death", {"Male": 0.1, "Female": 0.2, "Total": 0.3}),
+        ("exposure", "Pop", {"Male": 45.0, "Female": 55.0, "Total": 100.0}),
+    ):
+        for period, year in (("past", 2000), ("future", 2024)):
+            key = f"{measure}_{period}"
+            paths[key] = age_file(f"{key}.csv", year, prefix, values)
+
+    update_zip = raw_dir / "updates.zip"
+    with zipfile.ZipFile(update_zip, "w"):
+        pass
+    paths["update"] = update_zip
+
+    wpp_panel = raw_dir / "asfr.csv"
+    pd.DataFrame({
+        "iso3": ["TST", "TST"],
+        "year": [2000, 2024],
+        "age": [20, 20],
+        "asfr_per_woman_year": [0.1, 0.09],
+    }).to_csv(wpp_panel, index=False)
+
+    empirical = raw_dir / "empirical.csv"
+    pd.DataFrame({
+        "iso3": ["TST"],
+        "year": [2000],
+        "tfr": [1.6],
+        "country": ["Testland"],
+        "is_observed": [True],
+        "sources": ["national statistics"],
+    }).to_csv(empirical, index=False)
+
+    monkeypatch.setattr(
+        database,
+        "download_wpp_files",
+        lambda _raw_dir, timeout=180: (
+            paths, [{"source_id": "un_wpp2024", "asset": "fixture", "sha256": "abc"}]
+        ),
+    )
+    monkeypatch.setattr(
+        database,
+        "world_bank_observations",
+        lambda **_kwargs: (
+            pd.DataFrame(columns=database.BASE_OBSERVATION_COLUMNS), []
+        ),
+    )
+
+    db_path = tmp_path / "database" / "fertility.duckdb"
+    manifest = database.build_database(
+        raw_dir=raw_dir,
+        db_path=db_path,
+        empirical_tfr_path=empirical,
+        wpp_panel_path=wpp_panel,
+        start_year=1960,
+        end_year=2026,
+    )
+    assert manifest["counts"]["age_demography_rows"] == 2
+    assert manifest["counts"]["empirical_tfr_observations"] == 1
+
+    connection = duckdb.connect(str(db_path), read_only=True)
+    try:
+        historical = connection.execute(
+            """
+            SELECT population_female, deaths_female, exposure_female,
+                   death_rate_per_1000_person_years_female,
+                   asfr_female, births_age_female, is_projection
+            FROM age_demography WHERE year = 2000
+            """
+        ).fetchone()
+        projected = connection.execute(
+            "SELECT is_projection FROM age_demography WHERE year = 2024"
+        ).fetchone()[0]
+        target_count = connection.execute("SELECT COUNT(*) FROM target_tfr").fetchone()[0]
+        assert historical[0] == 60000
+        assert historical[1] == 200
+        assert historical[2] == 55000
+        assert abs(historical[3] - (200 / 55000 * 1000)) < 1e-10
+        assert historical[4] == 0.1
+        assert historical[5] == 5500
+        assert historical[6] is False
+        assert projected is True
+        assert target_count == 1
+    finally:
+        connection.close()
