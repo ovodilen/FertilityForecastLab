@@ -1,0 +1,87 @@
+name: global-historical-detailed-analysis
+
+on:
+  workflow_run:
+    workflows: ["global-historical-backtest"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Completed global-historical-backtest workflow run ID"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  analyze:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout FertilityForecastLab
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install project
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Download completed full-country benchmark artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: fertilityforecastlab-global-historical-backtest
+          path: input-artifact
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.source_run_id || github.event.workflow_run.id }}
+
+      - name: Locate and validate downloaded artifact inputs
+        id: inputs
+        run: |
+          observed="$(find input-artifact -type f -name empirical_tfr.csv -print -quit)"
+          forecasts="$(find input-artifact -type f -name all_models_global.csv -print -quit)"
+          wpp="$(find input-artifact -type f -name wpp2024_fertility_age.csv.gz -print -quit)"
+          test -n "$observed" && test -s "$observed"
+          test -n "$forecasts" && test -s "$forecasts"
+          test -n "$wpp" && test -s "$wpp"
+          echo "observed=$observed" >> "$GITHUB_OUTPUT"
+          echo "forecasts=$forecasts" >> "$GITHUB_OUTPUT"
+          echo "wpp=$wpp" >> "$GITHUB_OUTPUT"
+          python - "$observed" "$forecasts" "$wpp" <<'PY'
+          import sys
+          import pandas as pd
+          observed, forecasts, wpp = sys.argv[1:]
+          observed_frame = pd.read_csv(observed, nrows=1)
+          forecast_frame = pd.read_csv(forecasts, nrows=1)
+          wpp_frame = pd.read_csv(wpp, nrows=1)
+          assert {"iso3", "year", "tfr"} <= set(observed_frame.columns)
+          assert {"model", "iso3", "origin", "year", "q025", "q10", "median", "q90", "q975"} <= set(forecast_frame.columns)
+          assert {"iso3", "year", "age", "female_exposure_thousands"} <= set(wpp_frame.columns)
+          PY
+
+      - name: Run detailed weighted, lead-wise and quantile-calibration analysis
+        run: |
+          python scripts/analyze_global_backtest_detail.py \
+            --observed "${{ steps.inputs.outputs.observed }}" \
+            --forecasts "${{ steps.inputs.outputs.forecasts }}" \
+            --wpp-panel "${{ steps.inputs.outputs.wpp }}" \
+            --out-dir reports/global-backtest-detailed
+
+      - name: Upload detailed analysis only
+        uses: actions/upload-artifact@v4
+        with:
+          name: fertilityforecastlab-global-historical-detailed-${{ inputs.source_run_id || github.event.workflow_run.id }}
+          path: reports/global-backtest-detailed/**
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 30
