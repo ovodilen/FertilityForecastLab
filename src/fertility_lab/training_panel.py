@@ -150,7 +150,7 @@ def _query_cohort_sequences(
                 c.year AS source_year,
                 c.year - c.birth_cohort AS age_at_source_year,
                 c.population_female, c.population_male, c.population_both,
-                a.asfr_female, a.female_exposure, a.births_age_female, a.female_qx
+                a.asfr_female, a.exposure_female AS female_exposure, a.births_age_female, a.female_qx
             FROM _training_origins AS o
             JOIN cohort_population AS c
               ON c.iso3 = o.iso3
