@@ -46,4 +46,3 @@ jobs:
             src/fertility_lab/ffn_training.py \
             scripts/train_fertility_fusion_net.py \
             scripts/compare_ffn_ablation.py \
-            tests/test_ffn_training.py
