@@ -65,7 +65,7 @@ WDI_INDICATORS = {
 }
 
 BASE_OBSERVATION_COLUMNS = [
-    "iso3", "geo_name", "year", "age", "sex", "birth_cohort",
+    "iso3", "loc_id", "geo_name", "year", "age", "sex", "birth_cohort",
     "age_group", "indicator_code", "value", "unit", "category",
     "source_id", "source_release", "observation_status", "is_projection",
     "feature_role", "source_note",
@@ -190,6 +190,10 @@ def _country_rows(frame: pd.DataFrame) -> pd.DataFrame:
         raise ValueError("WPP file must contain ISO3_code and Time")
     data = frame.copy()
     data["iso3"] = data["ISO3_code"].astype("string").str.strip().str.upper()
+    data["loc_id"] = (
+        pd.to_numeric(data["LocID"], errors="coerce").astype("Int64")
+        if "LocID" in data.columns else pd.Series(pd.NA, index=data.index, dtype="Int64")
+    )
     data["geo_name"] = data.get("Location", "").astype("string").str.strip()
     data["year"] = pd.to_numeric(data["Time"], errors="coerce")
     valid = data["iso3"].str.fullmatch(r"[A-Z]{3}", na=False) & data["year"].notna()
@@ -256,7 +260,7 @@ def _read_age_sex_measure(
     frame = frame.loc[frame["age"].between(0, 100)].copy()
 
     columns = _sex_value_columns(frame, prefix)
-    result = frame[["iso3", "geo_name", "year", "age"]].copy()
+    result = frame[["iso3", "loc_id", "geo_name", "year", "age"]].copy()
     for sex, source_column in columns.items():
         result[f"{output_prefix}_{sex}"] = (
             pd.to_numeric(frame[source_column], errors="coerce") * scale
@@ -270,11 +274,11 @@ def _read_age_sex_measure(
         result[both_column] = result[f"{output_prefix}_male"] + result[f"{output_prefix}_female"]
     result["year"] = result["year"].astype("int16")
     result["age"] = result["age"].astype("int8")
-    keys = ["iso3", "year", "age"]
+    keys = ["loc_id", "iso3", "year", "age"]
     if result.duplicated(keys).any():
         raise ValueError(f"{path.name} has duplicate country/year/age rows after Medium filtering")
     return result[
-        ["iso3", "geo_name", "year", "age",
+        ["iso3", "loc_id", "geo_name", "year", "age",
          f"{output_prefix}_male", f"{output_prefix}_female", f"{output_prefix}_both"]
     ]
 
@@ -307,7 +311,10 @@ def wpp_age_demography(
     age = measures["population"]
     for output in ("deaths", "exposure"):
         other = measures[output].drop(columns=["geo_name"])
-        age = age.merge(other, on=["iso3", "year", "age"], how="left", validate="one_to_one")
+        age = age.merge(
+            other, on=["loc_id", "iso3", "year", "age"],
+            how="left", validate="one_to_one",
+        )
 
     age["birth_cohort"] = age["year"].astype(int) - age["age"].astype(int)
     age["is_projection"] = age["year"] > 2023
@@ -327,14 +334,15 @@ def wpp_age_demography(
     if Path(wpp_panel_path).is_file():
         asfr = pd.read_csv(
             wpp_panel_path,
-            usecols=["iso3", "year", "age", "asfr_per_woman_year"],
+            usecols=["loc_id", "iso3", "year", "age", "asfr_per_woman_year"],
         ).dropna(subset=["asfr_per_woman_year"])
         asfr["iso3"] = asfr["iso3"].astype(str).str.upper()
+        asfr["loc_id"] = pd.to_numeric(asfr["loc_id"], errors="raise").astype("Int64")
         asfr["year"] = pd.to_numeric(asfr["year"], errors="raise").astype("int16")
         asfr["age"] = pd.to_numeric(asfr["age"], errors="raise").astype("int8")
         asfr = asfr.rename(columns={"asfr_per_woman_year": "asfr_female"})
         age = age.merge(
-            asfr, on=["iso3", "year", "age"], how="left", validate="one_to_one"
+            asfr, on=["loc_id", "iso3", "year", "age"], how="left", validate="one_to_one"
         )
     else:
         age["asfr_female"] = np.nan
@@ -351,7 +359,7 @@ def wpp_age_demography(
     age["exposure_unit"] = "person_years"
     age["death_rate_unit"] = "deaths_per_1000_person_years"
     age["asfr_unit"] = "births_per_woman_year"
-    age = age.sort_values(["iso3", "year", "age"]).reset_index(drop=True)
+    age = age.sort_values(["iso3", "loc_id", "year", "age"]).reset_index(drop=True)
     age_pyramid, cohort_population = population_age_tables(age)
     return age, age_pyramid, cohort_population
 
@@ -463,6 +471,10 @@ def empirical_tfr_observations(path: Path) -> pd.DataFrame:
         frame = frame.loc[frame["is_observed"].fillna(False).astype(bool)].copy()
     result = pd.DataFrame({
         "iso3": frame["iso3"].astype(str).str.upper(),
+        "loc_id": (
+            pd.to_numeric(frame["loc_id"], errors="coerce").astype("Int64")
+            if "loc_id" in frame.columns else pd.Series(pd.NA, index=frame.index, dtype="Int64")
+        ),
         "geo_name": frame.get("country", "").astype(str),
         "year": pd.to_numeric(frame["year"], errors="raise").astype(int),
         "age": pd.NA, "sex": pd.NA, "birth_cohort": pd.NA, "age_group": pd.NA,
@@ -519,6 +531,7 @@ def _fetch_wdi_indicator(code: str, start_year: int, end_year: int, timeout: int
             spec = WDI_INDICATORS[code]
             records.append({
                 "iso3": iso3,
+                "loc_id": None,
                 "geo_name": country.get("value", ""),
                 "year": int(year),
                 "age": None,
@@ -602,8 +615,11 @@ def population_age_tables(age_demography: pd.DataFrame) -> tuple[pd.DataFrame, p
         column for column in ("is_projection", "observation_status", "feature_role")
         if column in age_demography.columns
     ]
+    if "loc_id" not in age_demography.columns:
+        age_demography = age_demography.copy()
+        age_demography["loc_id"] = pd.NA
     pop = age_demography[
-        ["iso3", "geo_name", "year", "age", "birth_cohort", *pop_columns, *metadata_columns]
+        ["iso3", "loc_id", "geo_name", "year", "age", "birth_cohort", *pop_columns, *metadata_columns]
     ].copy()
     pop["age_group_start"] = (pop["age"].astype(int) // 5) * 5
     pop.loc[pop["age"].astype(int) >= 100, "age_group_start"] = 100
@@ -612,14 +628,14 @@ def population_age_tables(age_demography: pd.DataFrame) -> tuple[pd.DataFrame, p
     )
     cohort = (
         pop.groupby(
-            ["iso3", "geo_name", "year", "birth_cohort", *metadata_columns],
+            ["loc_id", "iso3", "geo_name", "year", "birth_cohort", *metadata_columns],
             as_index=False, dropna=False,
         )[pop_columns]
         .sum()
     )
     pyramid = (
         pop.groupby(
-            ["iso3", "geo_name", "year", "age_group_start", "age_group", *metadata_columns],
+            ["loc_id", "iso3", "geo_name", "year", "age_group_start", "age_group", *metadata_columns],
             as_index=False, dropna=False,
         )[pop_columns].sum()
     )
@@ -705,7 +721,7 @@ def build_database(raw_dir: Path, db_path: Path, empirical_tfr_path: Path,
     observations["value"] = pd.to_numeric(observations["value"], errors="coerce").astype("float64")
     observations = observations.dropna(subset=["iso3", "year", "indicator_code", "value"])
     observations = observations.sort_values(
-        ["iso3", "year", "indicator_code", "age", "sex"], na_position="last"
+        ["iso3", "loc_id", "year", "indicator_code", "age", "sex"], na_position="last"
     ).reset_index(drop=True)
 
     indicator_catalog = pd.concat([
@@ -746,10 +762,10 @@ def build_database(raw_dir: Path, db_path: Path, empirical_tfr_path: Path,
 
     geo = (
         pd.concat([
-            observations[["iso3", "geo_name"]],
-            age_demography[["iso3", "geo_name"]],
+            observations[["iso3", "loc_id", "geo_name"]],
+            age_demography[["iso3", "loc_id", "geo_name"]],
         ], ignore_index=True)
-        .groupby("iso3", as_index=False)
+        .groupby(["iso3", "loc_id"], as_index=False, dropna=False)
         .agg(geo_name=("geo_name", lambda s: next((x for x in s if isinstance(x, str) and x), "")))
     )
     source_catalog = _source_catalog()
