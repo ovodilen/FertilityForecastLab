@@ -147,7 +147,7 @@ def summarize_milestones(
             total_weight = block["female_exposure_weight"].sum()
             summaries.append({
                 "year": year,
-                "comparison": "four-way" if year == 2038 else "three-way",
+                "comparison": "five-way" if year == 2038 else "three-way",
                 "model": model,
                 "origin": ORIGINS[model],
                 "common_countries": len(common),
