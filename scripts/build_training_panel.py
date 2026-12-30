@@ -43,6 +43,12 @@ def main() -> None:
         nargs="+",
         default=[1, 2, 3, 5],
     )
+    parser.add_argument(
+        "--cohort-lookback-years",
+        type=int,
+        default=10,
+        help="Number of historical years retained for each cohort aged 15-49 at the feature cutoff.",
+    )
     args = parser.parse_args()
     manifest = build_training_panel(
         args.database,
@@ -52,6 +58,7 @@ def main() -> None:
         horizons=args.horizons,
         feature_lag_years=args.feature_lag_years,
         tfr_lags=args.tfr_lags,
+        cohort_lookback_years=args.cohort_lookback_years,
     )
     print(json.dumps(manifest, ensure_ascii=False, indent=2))
 
