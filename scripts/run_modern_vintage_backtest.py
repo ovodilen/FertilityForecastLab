@@ -559,7 +559,27 @@ def main() -> None:
         )
     lines += [
         "",
-        "IHME GBD publishes 95% uncertainty bounds only. Its 80% coverage/Winkler values and q10/q90 pinball losses are intentionally n/a; they are not derived from the 95% interval.",
+        "## Pinball loss and quantile calibration — primary 2024 cohort",
+        "",
+        "For nominal quantile q, the empirical fraction of observed TFR values at or below the predicted q-quantile should be close to q. Lower pinball loss is better. These are aggregate unconditional calibration diagnostics.",
+        "",
+        "| Модель | PB 2.5% | PB 10% | PB 50% | PB 90% | PB 97.5% | Below Q2.5 | Below Q10 | Below Q50 | Below Q90 | Below Q97.5 |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    primary_scores = scores.loc[scores["window"].eq("primary")]
+    for row in primary_scores.sort_values("model").itertuples(index=False):
+        def shown_percent(value):
+            return "n/a" if pd.isna(value) else f"{100 * value:.1f}%"
+        lines.append(
+            f"| {row.model} | {shown(row.pinball025)} | {shown(row.pinball10)} | "
+            f"{shown(row.pinball50)} | {shown(row.pinball90)} | {shown(row.pinball975)} | "
+            f"{shown_percent(row.calibration025)} | {shown_percent(row.calibration10)} | "
+            f"{shown_percent(row.calibration50)} | {shown_percent(row.calibration90)} | "
+            f"{shown_percent(row.calibration975)} |"
+        )
+    lines += [
+        "",
+        "IHME GBD publishes 95% uncertainty bounds only. Its 80% coverage/Winkler values, q10/q90 pinball losses and Q10/Q90 calibration are intentionally n/a; they are not derived from the 95% interval.",
         "",
         "## Аудит общей выборки",
         "",
