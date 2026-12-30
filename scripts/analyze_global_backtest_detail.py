@@ -201,9 +201,8 @@ def score_group(group: pd.DataFrame, weighted: bool = False) -> dict:
     return {
         "country_years": int(len(group)),
         "countries": int(group["iso3"].nunique()),
-        "total_female_exposure_millions": float(
-            group.groupby(["iso3", "year"])["female_exposure_thousands"].first().sum()
-            / 1000.0
+        "female_exposure_weight_sum_millions": float(
+            group["female_exposure_thousands"].sum() / 1000.0
         ),
         "MAE": avg(np.abs(y - median)),
         "RMSE": float(np.sqrt(avg(np.square(y - median)))),
