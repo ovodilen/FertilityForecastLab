@@ -67,7 +67,43 @@ jobs:
           row_count = db.execute("SELECT COUNT(*) FROM observations").fetchone()[0]
           if row_count <= 0:
               raise SystemExit("Demographic database is empty")
-          print(f"Validated {len(found)} tables and {row_count:,} observations")
+          qx_rows = db.execute(
+              "SELECT COUNT(*) FROM age_demography WHERE year <= 2023 AND female_qx IS NOT NULL"
+          ).fetchone()[0]
+          qx_out_of_range = db.execute(
+              """
+              SELECT COUNT(*) FROM age_demography
+              WHERE female_qx IS NOT NULL AND (female_qx < 0 OR female_qx > 1)
+              """
+          ).fetchone()[0]
+          if qx_rows <= 0 or qx_out_of_range:
+              raise SystemExit(f"Invalid female qx coverage/range: rows={qx_rows}, invalid={qx_out_of_range}")
+          bad_pyramids = db.execute(
+              """
+              SELECT COUNT(*) FROM (
+                  SELECT loc_id, iso3, year, is_projection,
+                         SUM(share_female) AS female_share,
+                         SUM(share_male) AS male_share,
+                         SUM(share_both) AS total_share
+                  FROM age_pyramid
+                  GROUP BY loc_id, iso3, year, is_projection
+                  HAVING ABS(female_share - 1) > 0.0001
+                      OR ABS(male_share - 1) > 0.0001
+                      OR ABS(total_share - 1) > 0.0001
+              )
+              """
+          ).fetchone()[0]
+          if bad_pyramids:
+              raise SystemExit(f"Age-pyramid sex shares fail normalization in {bad_pyramids} groups")
+          leaked = db.execute(
+              "SELECT COUNT(*) FROM historical_predictors WHERE is_projection"
+          ).fetchone()[0]
+          if leaked:
+              raise SystemExit(f"Historical predictor view contains {leaked} WPP projection rows")
+          print(
+              f"Validated {len(found)} tables, {row_count:,} observations, "
+              f"{qx_rows:,} historical female qx values and normalized age pyramids"
+          )
           PY
       - uses: actions/upload-artifact@v4
         with:
