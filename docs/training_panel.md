@@ -96,12 +96,14 @@ Each sequence row is keyed by country, location ID, origin, birth cohort and sou
 
 - birth cohort and age at the feature cutoff;
 - age at the historical source year and years before feature cutoff (zero at the latest input step);
-- female, male and both-sex cohort population counts;
-- log1p population values, female share of the cohort, and female-to-male ratio.
+- female, male and both-sex cohort population counts and log1p values;
+- female share of the cohort and female-to-male ratio;
+- female ASFR and female mortality probability (qx) at that cohort's age and calendar year;
+- female population exposure and estimated births by maternal age (ASFR × exposure), plus their log1p forms.
 
 Only `cohort_population` rows with `is_projection=false` and source years no later than `feature_year` are retained. The sequence file is keyed by `ISO3 × loc_id × origin_year` and is shared by all forecast horizons for that origin; join the static training labels on those keys. This representation allows a TCN/attention cohort encoder to follow the same birth cohort across time rather than treating every age band as an unrelated cross-section.
 
-Cohort sequence fields are described in the same feature catalog. The manifest records sequence row counts, cohort counts, lookback length and the cohort source-year leakage check.
+Cohort sequence fields are described in the same feature catalog. The manifest records sequence row counts, unique country/origin/cohort combinations, distinct birth-cohort years, lookback length and the cohort source-year leakage check. Raw supporting columns are catalogued separately from the 12 sequence inputs intended for the cohort encoder.
 
 ## HFD/HFC policy
 
