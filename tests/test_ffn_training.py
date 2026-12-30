@@ -8,7 +8,7 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from fertility_lab.ffn_training import train_fertility_fusion_net
+from fertility_lab.ffn_training import _make_residual_targets, train_fertility_fusion_net
 
 
 FEATURES = [
@@ -138,11 +138,13 @@ def test_end_to_end_training_writes_weights_forecasts_and_metrics(tmp_path):
     assert manifest["validation_target_end_year"] == 2005
     assert manifest["temporal_test_target_cells"] > 0
     assert manifest["country_holdout_test_target_cells"] > 0
+    assert manifest["target_transform"] == "future_tfr_minus_latest_observed_tfr_at_feature_cutoff"
     assert manifest["split_target_year_ranges"]["train"] == {"min": 1991, "max": 2000}
     assert manifest["split_target_year_ranges"]["validation"] == {"min": 2001, "max": 2005}
     assert manifest["split_target_year_ranges"]["temporal_test"] == {"min": 2006, "max": 2025}
     assert manifest["split_origin_year_ranges"]["validation"] == {"min": 2000, "max": 2004}
     assert manifest["split_origin_year_ranges"]["temporal_test"] == {"min": 2005, "max": 2010}
+    assert (forecasts[["q025", "q10", "median", "q90", "q975"]] >= 0).all().all()
     assert (forecasts["q025"] <= forecasts["q10"]).all()
     assert (forecasts["q10"] <= forecasts["median"]).all()
     assert (forecasts["median"] <= forecasts["q90"]).all()
@@ -168,3 +170,16 @@ def test_static_only_ablation_uses_identical_country_and_time_split(tmp_path):
     assert full["validation_target_cells"] == static["validation_target_cells"]
     assert static["use_cohort_encoder"] is False
     assert static["model_name"] == "FertilityFusionNet_static_only"
+
+
+
+def test_residual_targets_use_persistence_and_zero_only_for_missing_baseline():
+    targets = np.array([[2.0, 2.2], [1.5, np.nan]], dtype=np.float32)
+    baseline = np.array([1.8, np.nan], dtype=np.float32)
+
+    residual, baseline_for_model = _make_residual_targets(targets, baseline)
+
+    np.testing.assert_allclose(baseline_for_model, np.array([1.8, 0.0], dtype=np.float32))
+    np.testing.assert_allclose(residual[0], np.array([0.2, 0.4], dtype=np.float32), atol=1e-6)
+    assert residual[1, 0] == pytest.approx(1.5)
+    assert np.isnan(residual[1, 1])

@@ -182,21 +182,6 @@ jobs:
                   raise SystemExit(f"{name} model did not complete an epoch")
           print("Both checkpoints exist, checksums pass, and split membership is identical.")
           PY
-      - name: Commit trained model weights and reports to main
-        if: github.ref == 'refs/heads/main'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add \
-            models/fertility-fusion-net/full/ \
-            models/fertility-fusion-net/static-only/ \
-            models/fertility-fusion-net/ffn_ablation_comparison.csv
-          if git diff --cached --quiet; then
-            echo "Model artifacts are unchanged; no commit is needed."
-          else
-            git commit -m "Train FertilityFusionNet and matched static-only model"
-            git push origin HEAD:main
-          fi
       - uses: actions/upload-artifact@v4
         with:
           name: fertility-fusion-net-${{ github.run_number }}
@@ -208,3 +193,32 @@ jobs:
             data/training/ffn_feature_catalog.csv
           if-no-files-found: error
           retention-days: 90
+      - name: Commit trained model weights and reports to main
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add \
+            models/fertility-fusion-net/full/ \
+            models/fertility-fusion-net/static-only/ \
+            models/fertility-fusion-net/ffn_ablation_comparison.csv
+          if git diff --cached --quiet; then
+            echo "Model artifacts are unchanged; no commit is needed."
+            exit 0
+          fi
+          git commit -m "Train FertilityFusionNet and matched static-only model"
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git rebase origin/main
+            if git push origin HEAD:main; then
+              echo "Model weights and evaluation reports were committed to main."
+              exit 0
+            fi
+            git rebase --abort || true
+            sleep "$attempt"
+          done
+          echo "Unable to publish model artifacts after three fetch/rebase/push attempts." >&2
+          exit 1
+

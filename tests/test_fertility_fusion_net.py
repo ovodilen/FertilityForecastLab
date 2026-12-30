@@ -53,11 +53,15 @@ def test_full_fusion_model_outputs_ordered_five_quantiles_for_all_horizons():
     predictions = model(*inputs)
     assert predictions.shape == (2, 15, len(QUANTILES))
     assert torch.isfinite(predictions).all()
-    assert torch.all(predictions >= 0)
     assert torch.all(predictions[..., 0] <= predictions[..., 1])
     assert torch.all(predictions[..., 1] <= predictions[..., 2])
     assert torch.all(predictions[..., 2] <= predictions[..., 3])
     assert torch.all(predictions[..., 3] <= predictions[..., 4])
+    baseline = torch.tensor([1.7, 2.1]).view(2, 1, 1)
+    forecasts = torch.clamp(predictions + baseline, min=0.0)
+    assert torch.all(forecasts >= 0)
+    assert torch.all(forecasts[..., 0] <= forecasts[..., 1])
+    assert torch.all(forecasts[..., 3] <= forecasts[..., 4])
 
 
 def test_static_only_ablation_does_not_require_cohort_encoder():
@@ -71,7 +75,6 @@ def test_static_only_ablation_does_not_require_cohort_encoder():
     predictions = model(*inputs)
     assert predictions.shape == (2, 15, 5)
     assert torch.isfinite(predictions).all()
-    assert torch.all(predictions >= 0)
     assert model.cohort_encoder is not None
     assert model.use_cohort is False
 

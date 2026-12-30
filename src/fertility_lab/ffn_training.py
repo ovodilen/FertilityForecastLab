@@ -67,6 +67,18 @@ def _scale_values(
     return standardized.astype(np.float32), missing.astype(np.float32)
 
 
+def _make_residual_targets(
+    targets: np.ndarray,
+    baseline_values: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Express labels as changes from the last TFR available at the cutoff."""
+    baseline_for_model = np.nan_to_num(
+        np.asarray(baseline_values, dtype=np.float32),
+        nan=0.0,
+    )
+    return targets - baseline_for_model[:, None], baseline_for_model
+
+
 def _build_origins(
     panel: pd.DataFrame,
     feature_names: list[str],
@@ -529,6 +541,13 @@ def train_fertility_fusion_net(
     lookback_years = int(panel_manifest["cohort_lookback_years"])
     panel = pd.read_parquet(panel_path)
     origins, targets, target_years = _build_origins(panel, feature_names)
+    baseline_values = pd.to_numeric(
+        origins.get("empirical_tfr_latest_asof", pd.Series(np.nan, index=origins.index)),
+        errors="coerce",
+    ).to_numpy(dtype=np.float32)
+    residual_targets, baseline_for_model = _make_residual_targets(
+        targets, baseline_values
+    )
     split_masks, _, heldout_countries = _make_splits(
         origins, target_years, targets,
         train_target_end_year=train_target_end_year,
@@ -580,7 +599,7 @@ def train_fertility_fusion_net(
         "context": context_values,
         "cohorts": cohort_values,
         "cohort_mask": cohort_mask,
-        "targets": targets,
+        "targets": residual_targets,
     }
 
     train_weights = _country_balancing_weights(split_masks["train"], origins)
@@ -614,7 +633,9 @@ def train_fertility_fusion_net(
         for start in range(0, len(order), batch_size):
             batch_indices = order[start:start + batch_size]
             prediction = _forward(model, arrays, batch_indices, device)
-            target = _to_torch(np.nan_to_num(targets[batch_indices], nan=0.0), device)
+            target = _to_torch(
+                np.nan_to_num(residual_targets[batch_indices], nan=0.0), device
+            )
             mask = torch.as_tensor(
                 split_masks["train"][batch_indices], dtype=torch.bool, device=device
             )
@@ -664,10 +685,10 @@ def train_fertility_fusion_net(
                 model, arrays, batch_indices, device
             ).cpu().numpy()
 
-    baseline_values = pd.to_numeric(
-        origins.get("empirical_tfr_latest_asof", pd.Series(np.nan, index=origins.index)),
-        errors="coerce",
-    ).to_numpy(dtype=np.float32)
+    predictions = np.maximum(
+        predictions + baseline_for_model[:, None, None],
+        0.0,
+    )
     model_name = "FertilityFusionNet" if use_cohort else "FertilityFusionNet_static_only"
     temporal_forecasts, temporal_scores = _score_rows(
         origins, targets, target_years, split_masks["temporal_test"],
@@ -703,6 +724,8 @@ def train_fertility_fusion_net(
             "use_cohort": use_cohort,
         },
         "quantiles": list(QUANTILES),
+        "target_transform": "future_tfr_minus_latest_observed_tfr_at_feature_cutoff",
+        "forecast_reconstruction": "max(0, latest_observed_tfr + predicted_residual_quantiles)",
     }, checkpoint_path)
     pd.DataFrame(history).to_csv(history_path, index=False)
     forecasts.to_csv(forecast_path, index=False)
@@ -726,9 +749,11 @@ def train_fertility_fusion_net(
         "schema_version": "1.0.0",
         "model_name": model_name,
         "model_type": (
-            "multi_stream_gru_attention_quantile_forecaster"
-            if use_cohort else "age_profile_pyramid_context_quantile_ablation"
+            "multi_stream_gru_attention_residual_quantile_forecaster"
+            if use_cohort else "age_profile_pyramid_context_residual_quantile_ablation"
         ),
+        "target_transform": "future_tfr_minus_latest_observed_tfr_at_feature_cutoff",
+        "forecast_reconstruction": "max(0, latest_observed_tfr + predicted_residual_quantiles)",
         "use_cohort_encoder": use_cohort,
         "created_utc": pd.Timestamp.now(tz="UTC").isoformat(),
         "seed": seed,
