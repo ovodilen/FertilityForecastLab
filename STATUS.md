@@ -15,6 +15,15 @@
 - The global benchmark now fails closed unless all three models (ABM-reconstruction, NeuralTFR and BayesTFR), all three origins (1995, 2000, 2006), and at least one common observed country-origin-year cell per origin survive the final observed-outcome intersection.
 - Local-only NES/RusFMD importer added; it validates and normalizes locally downloaded fertility/mortality TXT files, preserves region/sex codes, and keeps observations out of Git under the provider's data-use restrictions. Real NES files have not yet been imported or validated in CI.
 
+## Integration under review: pooled spline quantile regression
+
+The NeuralTFR paper's pooled spline quantile-regression baseline is integrated on branch `codex/add-pooled-spline-qr-2026-12-30`. The importer uses the authors' recorded forecasts at pinned upstream commit `376fb7611a368f9e79d739a36612981cc35e77d7`; it does not retrain the model or copy upstream data/code into this repository.
+
+- The historical full-country backtest adds PooledSplineQR as a fourth method at origins 1995, 2000 and 2006, with the same strict observed country-origin-year intersection as ABM, NeuralTFR and BayesTFR.
+- The 2023-origin long-run scenario adds PooledSplineQR as a fifth method only through 2038. It is not extrapolated to 2100; the post-2038 comparison remains ABM, BayesTFR and IHME GBD 2021.
+- The importer validates WPP location mapping, test-row selection, all five quantiles and non-crossing quantile order.
+- New forecast scores are pending CI and reruns. The archived three-model figures below are not results for the four-model benchmark.
+
 ## Historical ABM v0.2 pilot — current independent-seed baseline
 
 Current independent-seed run on `main`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346421  
