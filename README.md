@@ -85,15 +85,15 @@ Current independent-seed WPP pilot and artifact (main, 29 December 2026): https:
 
 Detailed results, scores by origin, country MAE and paired tests: [v0.2 representative-agent report](reports/pilot/v0.2-representative-agent-results.md). The earlier ABM v0.1 report is retained as a superseded audit baseline. See [the Russian HSE/WPP fertility-source sensitivity report](docs/russia-abm-source-sensitivity.md) for a controlled four-variant ABM comparison through 2036. It is a source-sensitivity experiment, not an accuracy ranking.
 
-## WPP2024 latest-release benchmark — prior shared-seed baseline; rerun in progress
+## Modern-vintage WPP2024 benchmark — five models, observed 2024–2025
 
-The previously completed three-method comparison (run 52599369534) is a pre-independent-seed baseline. A fresh WPP2024 evaluation with the current country-origin-replicate seed scheme is running at [run 52615346311](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346311); until it completes, the old numerical values below should be read as historical baseline results, not current-seed performance. The comparison evaluates the published WPP2024 BayesTFR trajectory, NeuralTFR's 10-seed forecast ensemble and ABM v0.2 from origin 2023. The 2024 primary common cohort contains 69 countries. NeuralTFR has the lowest MAE (0.0986) and sMAPE (5.13%); ABM has a slightly lower RMSE (0.1802 vs 0.1843). The country-paired comparison does not establish a significant MAE difference between ABM and NeuralTFR after Holm correction. BayesTFR's MAE is 0.1774 on this cohort.
+The updated workflow now compares **five methods** on observed country-year outcomes: ABM v0.2, NeuralTFR, PooledSplineQR, WPP2024 BayesTFR and IHME GBD 2021 Reference. It uses the official WPP2024 vintage and the pinned NeuralTFR outputs. The run is initiated by the five-model integration PR; **new numerical scores are pending**.
 
-Only 70 observed country-year records are available for 2024 and 10 for 2025; the three-model common cohort retains 69 and 9 respectively. The 2025 sample is sparse and is not the primary basis for conclusions. The report documents the distinct central-forecast and interval constructions, revised-input vintage limitation, and the exact multiple-testing procedure.
+The primary evaluation is 2024; 2024–2025 is an extended window, with 2025 treated as sparse/descriptive. The comparison uses the exact common country-year cohort across all five models. ABM, NeuralTFR, PooledSplineQR and BayesTFR use forecast origin 2023; IHME GBD uses its published origin 2021. Thus it is aligned by calendar year, but not by identical information cutoff.
 
-Detailed methodology and archived results: [WPP2024 latest-release benchmark](docs/wpp2024-latest-results.md). Prior shared-seed run and artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52599369534. Current independent-seed rerun: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346311.
+The report includes MAE, RMSE, sMAPE, bias, five-quantile pinball losses where available, 80%/95% interval coverage and Winkler scores where defined, exposure-weighted MAE, country-cluster bootstrap intervals, Wilcoxon tests and Holm correction. IHME publishes 95% bounds only, so no 80% interval is inferred. Its country-year forecasts and country-level scores are not uploaded; only aggregate IHME metrics and paired aggregate comparisons are published.
 
-This is a three-method modern-vintage benchmark, not the four-method global historical backtest: IHME GBD 2021 has a different forecast origin and is handled in the separate long-run scenario.
+The earlier three-model numbers in [the WPP2024 report](docs/wpp2024-latest-results.md) are retained as an archived baseline, **not** as the result of this five-model rerun. The detailed source, vintage and uncertainty caveats are documented there.
 
 ## Full-country historical backtest — prior shared-seed baseline; rerun in progress
 
