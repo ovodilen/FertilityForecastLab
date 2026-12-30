@@ -9,7 +9,7 @@
 - ABM fertility age schedules are harmonized to observed empirical TFR through each forecast origin; historical backtests exclude future observed TFR values.
 - ABM simulation seeds are deterministically derived by BLAKE2b from base seed, ISO3, forecast origin and replicate index; repeated country-origin-replicate runs are reproducible and distinct countries/origins do not reuse the same initial stream.
 - NeuralTFR, PooledSplineQR and BayesTFR recorded forecast importers, common-cohort evaluation, pooled and origin-specific scores, country-level errors and country-paired bootstrap/Holm comparisons.
-- The WPP2024 latest-release benchmark records every observed country-year, each model's forecast availability and the reason a cell is excluded from the three-model common cohort.
+- The WPP2024 latest-release benchmark records every observed country-year, each model's forecast availability and the reason a cell is excluded from the four-model common cohort.
 - Full-country report generator and workflow are implemented; WPP frames are now partitioned once by ISO3 to avoid repeated scans of the 3.6-million-row panel.
 - **90 Python tests passed** on the current pooled-spline PR head `453add64` in both push run [52703408421](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52703408421) and pull-request run [52703414523](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52703414523).
 - The updated global historical benchmark fails closed unless all four models (ABM-reconstruction, NeuralTFR, PooledSplineQR and BayesTFR), all three origins (1995, 2000, 2006), and at least one common observed country-origin-year cell per origin survive the final observed-outcome intersection.
