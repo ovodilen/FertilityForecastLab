@@ -64,7 +64,7 @@ The reference fit uses 8,250 common historical country-origin-year rows over 214
 | 6–10 years | 0.395 | 0.327 | 0.278 |
 | 11–15 years | 0.286 | 0.353 | 0.361 |
 
-These coefficients are re-estimated from the historical inputs when the benchmark runs. The JSON manifest records training rows, countries, target cutoff, weights and fallback counts.
+A reference origin-2023 weight snapshot is committed at [models/fertility-forecast-stack/weights_origin_2023.json](../models/fertility-forecast-stack/weights_origin_2023.json). These coefficients are re-estimated from the historical inputs when the benchmark runs. The JSON manifest records training rows, countries, target cutoff, weights and fallback counts.
 
 ## Reproduction
 
