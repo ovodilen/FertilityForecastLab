@@ -28,7 +28,7 @@ permissions:
 
 concurrency:
   group: demographic-database
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -57,7 +57,7 @@ jobs:
           db = duckdb.connect("data/database/fertility_demography.duckdb", read_only=True)
           required = {
               "observations", "indicator_catalog", "source_catalog",
-              "source_manifest", "geo_dimension", "age_pyramid",
+              "source_manifest", "geo_dimension", "age_demography", "age_pyramid",
               "cohort_population",
           }
           found = {row[0] for row in db.execute("SHOW TABLES").fetchall()}
