@@ -188,6 +188,7 @@ class FertilityFusionNet(nn.Module):
         if min(pyramid_input_dim, context_input_dim, horizon_count) <= 0:
             raise ValueError("pyramid, context and horizon dimensions must be positive")
         self.horizon_count = horizon_count
+        self.branch_dim = branch_dim
         self.use_cohort = bool(use_cohort)
         self.profile_encoder = _AgeProfileEncoder(branch_dim, dropout)
         self.pyramid_encoder = _DenseEncoder(pyramid_input_dim, branch_dim, dropout)
@@ -225,7 +226,7 @@ class FertilityFusionNet(nn.Module):
         cohort_features = (
             self.cohort_encoder(cohort_sequences, cohort_mask)
             if self.use_cohort
-            else profile.new_zeros((profile.shape[0], self.profile_encoder.convolutions[-2].out_features))
+            else profile.new_zeros((profile.shape[0], self.branch_dim))
         )
         encoded = torch.cat(
             [
