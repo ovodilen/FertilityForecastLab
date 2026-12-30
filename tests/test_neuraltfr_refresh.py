@@ -1,6 +1,9 @@
 import zipfile
+from pathlib import Path
 
 import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
 
 from scripts.prepare_neuraltfr_refresh import build_refresh_panel, read_hfc_tfr_archive
 
