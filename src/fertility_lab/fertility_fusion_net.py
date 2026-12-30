@@ -193,11 +193,10 @@ class FertilityFusionNet(nn.Module):
         self.profile_encoder = _AgeProfileEncoder(branch_dim, dropout)
         self.pyramid_encoder = _DenseEncoder(pyramid_input_dim, branch_dim, dropout)
         self.context_encoder = _DenseEncoder(context_input_dim, branch_dim, dropout)
-        self.cohort_encoder = (
-            _CohortSequenceEncoder(
-                cohort_input_dim, hidden_dim=48, output_dim=branch_dim, dropout=dropout
-            )
-            if self.use_cohort else None
+        # Instantiate the cohort branch in both full and ablation models so
+        # all shared layers receive identical initial weights under the same seed.
+        self.cohort_encoder = _CohortSequenceEncoder(
+            cohort_input_dim, hidden_dim=48, output_dim=branch_dim, dropout=dropout
         )
         self.fusion = nn.Sequential(
             nn.Linear(branch_dim * 4, 160),
