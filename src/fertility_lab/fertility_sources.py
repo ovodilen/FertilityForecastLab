@@ -184,6 +184,33 @@ def _family_name(filename_measure: str, value_column: str) -> str:
     return filename_measure.casefold()
 
 
+def _extra_dimensions_json(
+    frame: pd.DataFrame,
+    dimension_columns: list[str],
+    known_dimensions: set[str],
+) -> pd.Series:
+    """Serialize only unmodeled dimensions; common source fields live in columns."""
+    extras = [
+        column for column in dimension_columns
+        if column.strip().casefold() not in known_dimensions
+    ]
+    if not extras:
+        return pd.Series("{}", index=frame.index, dtype="string")
+    records = frame[extras].to_dict(orient="records")
+    return pd.Series(
+        [
+            json.dumps(
+                {key: _clean(value) for key, value in row.items()},
+                ensure_ascii=False,
+                default=str,
+            )
+            for row in records
+        ],
+        index=frame.index,
+        dtype="string",
+    )
+
+
 def _hfd_filename(name: str) -> tuple[str, str, str] | None:
     """Return location code, measure token and Lexis/order suffix for HFD output files."""
     stem = Path(name).stem
@@ -325,8 +352,9 @@ def _normalise_hfd_file(
         "predictor",
         "target_proxy",
     )
-    long["dimensions_json"] = long[dimensions].to_dict(orient="records")
-    long["dimensions_json"] = [json.dumps(row, ensure_ascii=False, default=str) for row in long["dimensions_json"]]
+    long["dimensions_json"] = _extra_dimensions_json(
+        long, dimensions, HFD_DIMENSION_COLUMNS
+    )
     return long.reindex(columns=FERTILITY_COLUMNS)
 
 
@@ -484,11 +512,9 @@ def _normalise_hfc_file(
     long["sex"] = sex
     long["observation_status"] = "hfc_pooled_or_single_source_estimate"
     long["feature_role"] = "target_proxy"
-    long["dimensions_json"] = [
-        json.dumps({column: value for column, value in row.items() if column in dimensions},
-                   ensure_ascii=False, default=str)
-        for row in long[dimensions].to_dict(orient="records")
-    ]
+    long["dimensions_json"] = _extra_dimensions_json(
+        long, dimensions, HFC_DIMENSION_COLUMNS
+    )
     return long.reindex(columns=FERTILITY_COLUMNS)
 
 
