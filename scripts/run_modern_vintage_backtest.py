@@ -21,6 +21,7 @@ from fertility_lab.forecast_stack import (
     blend_forecasts,
     fit_horizon_weights,
     historical_country_bootstrap,
+    historical_country_holdout_validation,
     historical_forecast_wide,
     historical_rolling_validation,
 )
@@ -504,6 +505,9 @@ def main() -> None:
     stack_coverage = None
     stack_validation = pd.DataFrame()
     stack_bootstrap = pd.DataFrame()
+    stack_holdout_scores = pd.DataFrame()
+    stack_holdout_bootstrap = pd.DataFrame()
+    stack_holdout_split = None
     if any(supplied_history):
         if not all(supplied_history):
             raise ValueError("provide all three --history-neural/--history-spline/--history-abm files")
@@ -520,6 +524,18 @@ def main() -> None:
             historical_forecasts, observed_all, origins=(2000, 2006),
             replicates=5000, seed=1234,
         )
+        (
+            stack_holdout_scores,
+            stack_holdout_bootstrap,
+            stack_holdout_split,
+        ) = historical_country_holdout_validation(
+            historical_forecasts,
+            observed_all,
+            origins=(2000, 2006),
+            holdout_fraction=0.20,
+            seed=20261230,
+            bootstrap_replicates=5000,
+        )
         stack_forecasts, stack_coverage = blend_forecasts(forecasts, stack_manifest)
         forecasts = pd.concat([forecasts, stack_forecasts], ignore_index=True)
         args.outdir.mkdir(parents=True, exist_ok=True)
@@ -534,6 +550,15 @@ def main() -> None:
         )
         stack_bootstrap.to_csv(
             args.outdir / "ensemble_country_bootstrap.csv", index=False
+        )
+        stack_holdout_scores.to_csv(
+            args.outdir / "ensemble_country_holdout_scores.csv", index=False
+        )
+        stack_holdout_bootstrap.to_csv(
+            args.outdir / "ensemble_country_holdout_bootstrap.csv", index=False
+        )
+        (args.outdir / "ensemble_country_holdout_split.json").write_text(
+            json.dumps(stack_holdout_split, indent=2, ensure_ascii=False), encoding="utf-8"
         )
 
     observed = observed_all.copy()
@@ -664,6 +689,9 @@ def main() -> None:
             "training_cutoff": f"observed target year < {args.origin}",
             "validation_origins": [2000, 2006],
             "bootstrap_replicates": 5000,
+            "country_holdout_scores": "ensemble_country_holdout_scores.csv",
+            "country_holdout_bootstrap": "ensemble_country_holdout_bootstrap.csv",
+            "country_holdout_split": stack_holdout_split,
         }
     (args.outdir / "manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8"
@@ -719,7 +747,33 @@ def main() -> None:
             )
         lines += [
             "",
-            "The historical validation origins are retrospective pseudo-real-time tests using current revised source vintages. They are evidence for this candidate, not a fully vintage-frozen historical forecast test.",
+            "## Country-held-out validation",
+            "",
+            f"Holdout: {stack_holdout_split['holdout_country_count']} countries; weight fitting: {stack_holdout_split['training_country_count']} other countries; deterministic seed {stack_holdout_split['holdout_seed']}. No held-out country's target values enter weight fitting.",
+            "",
+            "| Origin | Model | Held-out countries | Cells | MAE | RMSE | Country-macro MAE |",
+            "|---:|---|---:|---:|---:|---:|---:|",
+        ]
+        for row in stack_holdout_scores.sort_values(["origin", "model"]).itertuples(index=False):
+            lines.append(
+                f"| {row.origin} | {row.model} | {row.n_countries} | {row.n_cells} | "
+                f"{row.MAE:.4f} | {row.RMSE:.4f} | {row.country_macro_MAE:.4f} |"
+            )
+        lines += [
+            "",
+            "| Origin | Baseline | Held-out countries | Stack − baseline country-macro MAE | 95% CI | P(stack MAE lower) |",
+            "|---:|---|---:|---:|---:|---:|",
+        ]
+        for row in stack_holdout_bootstrap.itertuples(index=False):
+            lines.append(
+                f"| {row.origin} | {row.baseline_model} | {row.n_countries} | "
+                f"{row.stack_minus_baseline_country_macro_mae:+.4f} | "
+                f"[{row.mae_ci95_low:+.4f}; {row.mae_ci95_high:+.4f}] | "
+                f"{row.bootstrap_probability_stack_lower_mae:.3f} |"
+            )
+        lines += [
+            "",
+            "The historical validation origins are retrospective pseudo-real-time tests using current revised source vintages. The country-held-out split is deterministic, and the same held-out countries are scored at each origin. These are candidate diagnostics, not a fully vintage-frozen historical forecast test.",
             "",
         ]
     for row in scores.sort_values(["window", "model"]).itertuples(index=False):
