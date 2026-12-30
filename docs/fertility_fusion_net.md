@@ -45,7 +45,7 @@ The four 64-dimensional representations are concatenated and fused through an ML
 
 \(q_{0.025}, q_{0.10}, q_{0.50}, q_{0.90}, q_{0.975}\).
 
-Positive softplus increments enforce non-crossing quantiles by construction. The loss is the masked, country-balanced sum of quantile pinball losses.
+The median is constrained positive by softplus. Lower quantiles are positive sigmoid fractions of the median, and upper quantiles are formed by adding positive softplus increments. This enforces nonnegative, non-crossing TFR quantiles by construction. The loss is the masked, country-balanced sum of quantile pinball losses.
 
 The initial version predicts total fertility rate directly. It does not yet predict ASFR curves as a coupled decoder or impose the identity \(\mathrm{TFR}=\sum_a\mathrm{ASFR}_a\) on the final forecast. Those should be evaluated as a second model version after the direct-TFR baseline is trained and scored.
 
