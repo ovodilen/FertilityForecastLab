@@ -782,6 +782,8 @@ def build_training_panel(
             ("population_female", "supporting_raw", "persons", "identity", "Raw female cohort population before log transform"),
             ("population_male", "supporting_raw", "persons", "identity", "Raw male cohort population before log transform"),
             ("population_both", "supporting_raw", "persons", "identity", "Raw both-sex cohort population before log transform"),
+            ("female_exposure", "supporting_raw", "person_years", "identity", "Raw female exposure for the cohort at its age in the source year"),
+            ("births_age_female", "supporting_raw", "births", "identity", "Raw estimated births for the cohort at its age in the source year"),
             ("log_population_female", "predictor", "log_persons", "log1p", "Log female population of the tracked cohort"),
             ("log_population_male", "predictor", "log_persons", "log1p", "Log male population of the tracked cohort"),
             ("log_population_both", "predictor", "log_persons", "log1p", "Log both-sex population of the tracked cohort"),
@@ -849,11 +851,15 @@ def build_training_panel(
         "distinct_birth_cohort_years": (
             int(cohort_sequences["birth_cohort"].nunique()) if not cohort_sequences.empty else 0
         ),
-        "cohort_sequence_numeric_fields": [
+        "cohort_sequence_model_input_fields": [
             "age_at_feature_year", "years_before_feature_year", "age_at_source_year",
             "log_population_female", "log_population_male", "log_population_both",
             "female_share_of_cohort", "female_to_male_ratio",
             "asfr_female", "female_qx", "log_female_exposure", "log_births_age_female",
+        ],
+        "cohort_sequence_raw_support_fields": [
+            "population_female", "population_male", "population_both",
+            "female_exposure", "births_age_female",
         ],
         "rows": int(len(training)),
         "countries": int(training["iso3"].nunique()),
