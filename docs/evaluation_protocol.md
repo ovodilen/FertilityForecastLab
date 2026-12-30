@@ -2,13 +2,13 @@
 
 ## A. Primary historical test: same 15-year window
 
-Run forecast origins `1995`, `2000`, `2006`, each with horizon `15`. These are the historical origins used by the NeuralTFR paper/repository. This historical comparison covers ABM, NeuralTFR and BayesTFR; IHME GBD 2021 is not used at these earlier origins because its published data include information through 2021.
+Run forecast origins `1995`, `2000`, `2006`, each with horizon `15`. These are the historical origins used by the NeuralTFR paper/repository. This historical comparison covers ABM, NeuralTFR, the authors’ pooled spline quantile regression (PooledSplineQR) and BayesTFR. The spline forecasts are imported from the pinned NeuralTFR repository; they are not refitted by FertilityForecastLab. IHME GBD 2021 is not used at these earlier origins because its published data include information through 2021.
 
 For every origin:
 
 1. Cut all model input data at the origin. No later fertility observations, later revisions, future WPP mortality, or future WPP age-specific rates may enter fitting or calibration.
 2. Produce annual predictive distributions for years `origin+1` through `origin+15`.
-3. Build the **common evaluation cohort** from country-years with reported TFR outcomes and valid forecasts from all three methods.
+3. Build the **common evaluation cohort** from country-years with reported TFR outcomes and valid forecasts from all four methods.
 4. Retain the same ISO3 countries and target years for each paired model comparison.
 5. Score only reported outcomes. Never score linearly interpolated gaps as if they were observations.
 
@@ -31,12 +31,12 @@ Show each published/modelled horizon with its actual forecast origin:
 
 - BayesTFR posterior median and 80%/95% intervals from origin 2023 to 2100;
 - ABM median and 80%/95% simulation intervals from origin 2023 to 2100, with its mortality, migration and latent-prior assumptions;
-- published NeuralTFR direct forecast from origin 2023 only to 2038 (15 years);
+- published NeuralTFR and PooledSplineQR direct forecasts from origin 2023 only to 2038 (15 years); the spline regression is a pooled quantile model with coefficients shared across countries;
 - IHME GBD 2021 Reference forecast from origin 2021 to 2100, with its published 95% uncertainty intervals.
 
-The four-way comparison is calendar-year aligned for 2024–2038 and must use the exact intersection of country/territory coverage for all four methods. It is **not** a same-origin comparison: IHME GBD has a two-year-earlier information cutoff. Record this caveat alongside all summary results. From 2039 to 2100 compare only ABM, BayesTFR and IHME GBD because NeuralTFR has no published direct forecast beyond 2038.
+The five-way comparison is calendar-year aligned for 2024–2038 and must use the exact intersection of country/territory coverage for all five methods. It is **not** a same-origin comparison: IHME GBD has a two-year-earlier information cutoff. Record this caveat alongside all summary results. From 2039 to 2100 compare only ABM, BayesTFR and IHME GBD because neither NeuralTFR nor PooledSplineQR has a published direct forecast beyond 2038.
 
-Do not present a single 2100 ranking as if all methods were validated over equal horizons. Report the four-way common-horizon scenario comparison separately from the three-method post-2038 scenario comparison. Do not construct recursive NeuralTFR values after 2038 and treat them as published forecasts.
+Do not present a single 2100 ranking as if all methods were validated over equal horizons. Report the five-way common-horizon scenario comparison separately from the three-method post-2038 scenario comparison. Do not construct recursive NeuralTFR values after 2038 and treat them as published forecasts.
 
 The GBD 2021 historical estimates through 2021 must not be inserted into the 1995/2000/2006 historical backtests. Those are retrospective GBD estimates built with data through 2021, not forecasts that could have been issued at those earlier origins.
 
