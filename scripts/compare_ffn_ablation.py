@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Compare the full FertilityFusionNet with the matched static-only ablation."""
 from __future__ import annotations
 
