@@ -633,7 +633,7 @@ def population_age_tables(age_demography: pd.DataFrame) -> tuple[pd.DataFrame, p
     ]
     if "loc_id" not in age_demography.columns:
         age_demography = age_demography.copy()
-        age_demography["loc_id"] = pd.NA
+        age_demography["loc_id"] = -1
     pop = age_demography[
         ["iso3", "loc_id", "geo_name", "year", "age", "birth_cohort", *pop_columns, *metadata_columns]
     ].copy()
