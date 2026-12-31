@@ -2,7 +2,7 @@
 
 ## ABM implementation-vintage note
 
-The previously published long-run ABM artifact was produced by the pre-R0-02 implementation, which initialized its weighted agents from WPP female person-year exposure. The corrected implementation initializes from WPP single-age female population stocks and estimates simulated person-years separately from stocks and age-specific mortality. Existing 2023–2100 ABM results are therefore archived audit baselines until the long-run workflow is rerun with the corrected code. Do not mix the prior trajectory with forecasts from the corrected implementation.
+The previously published long-run ABM artifact was produced before both the R0-02 stock/exposure correction and the R0-03 person-count event correction. It initialized weighted representatives from WPP female exposure and sampled birth/death events at representative level. The stock-based R0-02 implementation fixes the initial population measure; the R0-03 candidate additionally draws events over the integer people assigned to compressed latent states. Existing 2023–2100 ABM results are archived audit baselines until the scenario is rerun with the candidate and reviewed. Do not mix the prior trajectory with forecasts from either corrected implementation.
 
 ## Purpose
 
@@ -77,10 +77,10 @@ IHME use is governed by its non-commercial user agreement, not a permissive open
 
 ## Agent-based model
 
-The ABM starts with weighted representative female agents at 2023 and runs for every one of the 237 ISO3 areas mapped in the pinned WPP2024 panel. It uses:
+The archived ABM scenario starts with weighted representative female agents at 2023 and runs for every one of the 237 ISO3 areas mapped in the pinned WPP2024 panel. It used:
 
 - 20 independent stochastic replicates;
-- 32 representative agents per single age (a compute-budget setting, not a population count);
+- 32 representative prototypes per single age (a latent-state resolution setting, not a population count; this event mechanism predates R0-03);
 - the 2023 WPP female population stock and mortality schedule; future person-years are estimated internally from simulated stocks and `qx`;
 - empirical-TFR harmonization through 2023 for the 230 territories with observed empirical TFR;
 - unchanged WPP age-specific ASFR as an explicit fallback for ESH, FLK, LKA, PSE, SDN, VAT and WLF, which have no observed empirical TFR in the pinned source file;
