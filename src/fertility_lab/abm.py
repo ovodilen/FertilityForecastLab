@@ -6,6 +6,7 @@ cohorts with parity and latent behavioural/socio-economic attributes.
 """
 from __future__ import annotations
 
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 import hashlib
 
@@ -442,3 +443,24 @@ def forecast_country(
     summary["replicates"] = replicates
     return summary[["model", "iso3", "loc_id", "origin", "year", "q025", "q10", "median",
                    "q90", "q975", "mean", "replicates"]]
+
+
+
+def _forecast_country_task(task):
+    key, forecast_args = task
+    return key, forecast_country(*forecast_args)
+
+
+def forecast_countries(tasks, workers: int = 1):
+    """Run independent country forecasts in parallel without changing their RNG streams.
+
+    Results preserve task order. Each country-origin-replicate has its own stable
+    seed, so worker count does not affect the simulated draws.
+    """
+    tasks = list(tasks)
+    if workers < 1:
+        raise ValueError("workers must be at least 1")
+    if workers == 1 or len(tasks) < 2:
+        return [_forecast_country_task(task) for task in tasks]
+    with ProcessPoolExecutor(max_workers=min(workers, len(tasks))) as executor:
+        return list(executor.map(_forecast_country_task, tasks, chunksize=1))
