@@ -276,7 +276,7 @@ def main() -> None:
         "",
         "## Scenario assumptions",
         "",
-        f"- ABM covers all {len(abm_countries)} WPP territories; {args.abm_replicates} independent stochastic replicates; {args.agents_per_age} weighted representatives per single age.",
+        f"- ABM covers all {len(abm_countries)} WPP territories; {args.abm_replicates} independent stochastic replicates; {args.agents_per_age} latent-state prototypes per single age (pre-R0-03 weighted-event implementation).",
         f"- ABM empirical-TFR calibration: {len(empirical_areas)} territories; HSE RFD all-birth ASFR override: {len(hse_rfd_areas)} ({', '.join(hse_rfd_areas) or 'none'}); WPP-ASFR fallback: {len(fallback_areas)} ({', '.join(fallback_areas) or 'none'}).",
         "- Russian ABM fertility uses HSE RFD all-birth ASFR when supplied; WPP2024 female exposure and mortality qx remain the population and mortality inputs. HSE RFD territory is Russia within borders as of 17 March 2014; this hybrid source definition is not fully boundary-harmonized with WPP2024.",
         "- ABM mortality uses WPP2024 Medium female age-specific qx projections from 2024 onward.",
