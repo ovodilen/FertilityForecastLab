@@ -487,6 +487,7 @@ jobs:
             --panel processed/wpp2024_fertility_age.csv.gz \
             --observed processed/empirical_tfr.csv \
             --expected-country-count 237 \
+            --workers 4 \
             --origin 2023 \
             --horizon 77 \
             --replicates 20 \
