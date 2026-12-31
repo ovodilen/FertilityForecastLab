@@ -1,0 +1,140 @@
+# Scientific audit findings
+
+**Audit date:** 2027-01-01  
+**Audited revision:** `main` at `eb27810bdba7328776044db3dd63399d977dae20`  
+**Scope:** source tree, model specifications, training/evaluation code, benchmark reports and current GitHub Actions state. This is a source review and artifact review; it is not a complete independent rerun of every raw-data pipeline.
+
+Each finding is linked to the roadmap in `/ROADMAP.md`. Findings stay OPEN until the acceptance evidence is committed.
+
+## Executive assessment
+
+The repository has a strong engineering foundation: pinned external references, source manifests, data hashes, explicit leakage checks, common-cohort comparisons, country-cluster resampling, and careful license handling. The leading point-forecast evidence currently favours PooledSplineQR and NeuralTFR in the full historical benchmark; the derived FertilityForecastStack is promising but has not established a robust advantage. FertilityFusionNet is an experimental architecture, not yet a demonstrated improvement. ABM is a fertility-focused reconstruction and must not be described as a complete demographic digital twin.
+
+Successful CI establishes software checks, not scientific validity. Current documentation also contains older benchmark snapshots and should always identify the run SHA and evaluation cohort.
+
+## Findings and required corrections
+
+### F-01 — Initial ABM population stock is initialized from exposure
+**Roadmap:** R0-02  
+**Severity:** Critical  
+**Evidence:** `src/fertility_lab/abm.py`, `make_initial_agents()` converts `female_exposure_thousands` into represented women. The code then advances those weighted representatives through survival and ageing.  
+**Issue:** female person-year exposure is a denominator/rate measure, not automatically a point-in-time population stock. It may approximate an average population under specific assumptions, but the model must not silently equate the two, particularly where migration and within-year population change matter.  
+**Correction:** initialize agents from a declared population stock (mid-year or start-year, consistently defined); use annual female exposure for ASFR calibration and birth calculations. Record the stock/exposure conversion when only one is available. Add accounting tests for age transitions, births and deaths.
+
+### F-02 — ABM stochastic events operate on weighted representatives
+**Roadmap:** R0-03  
+**Severity:** Critical  
+**Evidence:** `_representative_births()` samples binomial events over `agent_count`, then multiplies by `unit_weight`; the number of representatives per age is configurable.  
+**Issue:** one event for a representative can represent many real women. This makes the variance of births and deaths depend on the representative resolution and can create artificial over-dispersion or under-dispersion. Increasing replicate count only reduces Monte Carlo error; it does not repair the event model.  
+**Correction:** define the stochastic unit and conditional distribution explicitly. For homogeneous weighted groups, model real birth/survival counts with binomial or multinomial event counts, or use agent weights only as numerical quadrature for expected outcomes. If retaining representative agents, run resolution-convergence tests and calibrate the induced variance against observed birth/death count variation.
+
+### F-03 — Parity initialization is a rough reconstruction, not an observed parity distribution
+**Roadmap:** R0-03, R3-01  
+**Severity:** High  
+**Evidence:** `_cohort_parity()` approximates parity from accumulated period ASFR and `make_initial_agents()` samples a Poisson count, clipped at max parity.  
+**Issue:** a mean/accumulated rate does not identify the distribution of women by parity. A Poisson law can misrepresent zero-child shares and high-parity tails; it also omits differential exposure, mortality, migration and birth spacing.  
+**Correction:** calibrate parity by age from HFD/HFC or harmonized census/survey aggregates where licensing permits. Use a constrained parity distribution or parity-progression ratios; record missing-data and imputation uncertainty.
+
+### F-04 — ABM behavioural priors are mostly generic and fixed across countries
+**Roadmap:** R0-03, R3-01  
+**Severity:** High  
+**Evidence:** `configs/abm_priors.json` assigns global probabilities for desired family size, education, income, housing and behaviour, with fixed coefficients. The current model documentation correctly says these are latent priors, not observed microdata.  
+**Issue:** countries with very different socioeconomic, cultural, institutional and fertility-transition histories receive essentially the same latent prior distributions. Calibrating intercepts to the observed ASFR does not identify the behavioural mechanisms or their future evolution.  
+**Correction:** estimate country/region-specific hierarchical priors and transition parameters from harmonized microdata or published aggregates. Separate observed covariates from latent variables, carry uncertainty, and test out-of-country transfer.
+
+### F-05 — ABM long-run trend damping does not provide a complete fertility-transition mechanism
+**Roadmap:** R2-02  
+**Severity:** High  
+**Evidence:** `_trend_by_age()` estimates recent age-specific log-ASFR slopes, clips them, and damps future trend changes using a half-life.  
+**Issue:** this is a useful trend scenario, but not a full model of transition phases, post-transition fertility, tempo shifts, reversals or country-specific long-run levels. Its long-run output can diverge materially from BayesTFR and IHME.  
+**Correction:** add phase-aware long-run level and transition models as separate, testable alternatives. Calibrate them on rolling historical origins and report scenario sensitivity rather than treating one path as established.
+
+### F-06 — Empirical TFR panel uses annual medians across heterogeneous sources
+**Roadmap:** R0-01  
+**Severity:** Critical  
+**Evidence:** `scripts/prepare_empirical_tfr.py` aggregates country/location/year reports by median; `src/fertility_lab/evaluation.py` independently applies an annual median to observations.  
+**Issue:** source mix, registration completeness, reference population, territorial coverage, provisional status and methodology can differ. The median is robust to extreme values, but it does not resolve systematic measurement bias or source switching over time.  
+**Correction:** preserve source-level rows and status; create a source-quality and measurement-error model. Keep a documented baseline median for comparability, but compare it with source-specific and latent-truth alternatives.
+
+### F-07 — Period TFR is the only supervised target of the first FFN
+**Roadmap:** R1-01, R1-02  
+**Severity:** High  
+**Evidence:** `docs/fertility_fusion_net.md`, `src/fertility_lab/ffn_training.py` train residual changes in period TFR; the documentation notes no coupled ASFR decoder.  
+**Issue:** TFR alone does not identify the age schedule, timing (tempo), parity progression or absolute birth count. An accurate TFR forecast can still produce wrong births if the women-at-risk exposures or ASFR age profile are wrong.  
+**Correction:** make single-age ASFR the coherent forecast target; derive TFR from its sum. Forecast births using matching exposures. Add parity and cohort targets as distinct, separately evaluated estimands.
+
+### F-08 — Historical backtests are origin-cut pseudo-real-time, not exact vintage-matched
+**Roadmap:** R1-03  
+**Severity:** High  
+**Evidence:** `docs/evaluation_protocol.md`, `docs/training_panel.md` and benchmark reports explicitly disclose current revised WPP/WDI/empirical histories clipped by calendar year.  
+**Issue:** later revisions can embody information unavailable at the historical origin, even when future calendar-year rows are excluded.  
+**Correction:** archive source vintages and reproduce the information set that would have been available at each origin. Keep current-vintage pseudo-real-time results as a separate benchmark.
+
+### F-09 — Historical origin diversity is limited
+**Roadmap:** R1-04  
+**Severity:** High  
+**Evidence:** main historical comparison uses origins 1995, 2000 and 2006.  
+**Issue:** many country-year rows do not substitute for independent time regimes. Fertility transition phases, crisis periods and policy changes are underrepresented.  
+**Correction:** expand rolling origins and evaluate multiple non-overlapping forecast windows, with repeated country-held-out splits and regime-stratified results.
+
+### F-10 — Proper probabilistic evaluation is not uniform across candidate methods
+**Roadmap:** R1-05, R2-03  
+**Severity:** High  
+**Evidence:** `src/fertility_lab/evaluation.py` reports several quantile losses and Winkler intervals, while model-specific reports use differing central functionals and uncertainty definitions.  
+**Issue:** interval coverage alone is insufficient; ensemble quantile barycenters are not exact mixture quantiles, ABM process intervals omit major sources of uncertainty, and a mean forecast is not interchangeable with a median.  
+**Correction:** standardize a probabilistic scorecard using pinball loss, WIS and/or CRPS where distributions are available; report PIT/quantile reliability, interval width, calibration by lead and country, and central-functional metadata.
+
+### F-11 — FertilityForecastStack has only limited evidence of robust superiority
+**Roadmap:** R2-03  
+**Severity:** High  
+**Evidence:** `docs/fertility_forecast_stack.md` reports two rolling test origins and a deterministic 20% country holdout. Several paired confidence intervals versus NeuralTFR/PooledSplineQR include zero.  
+**Issue:** weights are learned using country-balanced MAE; this does not ensure optimal probabilistic calibration. A small set of origins and one holdout split is insufficient for a global winner claim.  
+**Correction:** retain research-candidate status. Add repeated temporal origins and country partitions, optimize distribution scores separately from point MAE, and evaluate all methods on a strict common cohort.
+
+### F-12 — FertilityFusionNet has not demonstrated incremental value
+**Roadmap:** R2-04  
+**Severity:** High  
+**Evidence:** checked-in comparison reports higher MAE for full FFN than leading external baselines on a shared historical subset; the training protocol itself requires beating persistence and static-only ablation.  
+**Issue:** four-branch architectural complexity is not itself evidence of forecast skill. The comparison also needs identical training origins/information sets for a definitive conclusion.  
+**Correction:** retain as experimental. Require full-vs-static-vs-persistence and leading external baselines on the same origin, target, countries and feature vintage, plus repeated seeds and cluster uncertainty.
+
+### F-13 — Long-run scenario outputs are not accuracy validation
+**Roadmap:** R2-02, R2-05  
+**Severity:** High  
+**Evidence:** `docs/long_run_scenario.md` correctly describes 2100 as a scenario comparison, not a validated accuracy contest.  
+**Issue:** long-run divergence is sensitive to different model origins, assumptions, mortality treatment and uncertainty constructions.  
+**Correction:** publish assumption-conditioned scenarios, sensitivity decomposition and cohort-component accounting; do not rank models on 2100 medians.
+
+### F-14 — Documentation contains historical snapshots that can be mistaken for current status
+**Roadmap:** R0-05, R2-05  
+**Severity:** Medium  
+**Evidence:** README/STATUS include results from earlier workflow runs, while newer main commits and workflows have since been added.  
+**Issue:** readers can confuse a successful older run or earlier sample with the newest benchmark.  
+**Correction:** include run SHA, run ID, source vintage, common-cohort size and retrieval date next to every published result. Update status docs when new artifacts become authoritative.
+
+### F-15 — 2026 births cannot yet be summarized as a worldwide actual-vs-forecast error
+**Roadmap:** R0-05  
+**Severity:** Critical  
+**Evidence:** as of 2027-01-01, national agencies have published only partial-year, provisional or rolling-12-month 2026 counts. UN WPP2024 2026 figures are medium-variant projections.  
+**Issue:** no complete, harmonized, worldwide 2026 actual birth total is available at this date. Comparing country partial totals directly with annual projections would be invalid.  
+**Correction:** store each official observation with exact dates and status; nowcast annual totals only where same-period prior-year counts and prior-year full-year actuals are available. Keep a country coverage denominator and publish a global deviation only after sufficiently complete, definition-compatible actuals are available.
+
+## Existing strengths to preserve
+
+- Source manifests, checksums and pinned external reference commits.
+- Explicit separation of WPP, HSE/RFD, HFC, NES and IHME licence restrictions.
+- Common-cohort comparisons and country-cluster rather than row bootstrap.
+- Honest distinction between pseudo-real-time backtests and strict vintage reconstruction.
+- Explicit model passports and central-functional/uncertainty definitions.
+- Tests that prevent future target rows from entering training features.
+
+## Audit update protocol
+
+When a finding is fixed:
+1. change its status and reference the implementation commit/PR;
+2. add a regression test for the failure mode;
+3. rerun the scientific workflow that exercises the affected pathway;
+4. publish before/after metrics on the same untouched cohort;
+5. retain old output as an audit baseline rather than silently overwriting it.
+
+No item above is considered fixed by this documentation change.
