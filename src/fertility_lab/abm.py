@@ -1,4 +1,4 @@
-"""Weighted synthetic-agent fertility microsimulation.
+"""Compressed person-state fertility microsimulation.
 
 The model is an explicit reconstruction of the published high-level design,
 not the unpublished original simulator. It uses representative female-agent
@@ -440,8 +440,8 @@ def simulate_replicate(
         newborns["age"] = 0
         newborns["parity"] = 0
 
-        # Apply mortality as agent-level survival events to existing and newborn
-        # representatives, then age survivors into the next annual census.
+        # Draw survival for all represented people, then age survivors into
+        # the next annual census.
         agents = pd.concat([no_births, mothers_who_gave_birth], ignore_index=True)
         ages_now = agents["age"].to_numpy(dtype=int)
         survival = 1.0 - qx[ages_now]
@@ -477,7 +477,7 @@ def forecast_country(
     loc_id: int | None = None,
     mortality_projection: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
-    """Run an ensemble of weighted agent-based fertility projections."""
+    """Run an ensemble of compressed person-state fertility projections."""
     config = config or ABMConfig()
     runs = []
     for rep in range(replicates):
