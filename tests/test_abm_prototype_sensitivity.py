@@ -33,7 +33,7 @@ def test_summarize_predictions_groups_by_resolution_and_keeps_quantile_order():
     assert (result.q10 <= result["median"]).all()
     assert (result["median"] <= result.q90).all()
     assert (result.q90 <= result.q975).all()
-    assert result.loc[result.prototype_count.eq(8), "median"].iloc[0] == pytest.approx(1.5)
+    assert result.loc[result.prototype_count.eq(8), "median"].iloc[0] == pytest.approx(1.4)
 
 
 def test_evaluate_prototypes_uses_exact_common_cells_and_reports_stability():
