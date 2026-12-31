@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from fertility_lab.abm import ABMConfig, calibrate_asfr_to_observed_tfr, forecast_country
+from fertility_lab.abm import ABMConfig, calibrate_asfr_to_observed_tfr, forecast_countries
 from fertility_lab.rfd import load_russia_rfd_asfr
 
 
@@ -37,6 +37,7 @@ def run_scenarios(
     seed: int,
     config_path: Path,
     russia_rfd_asfr: Path | None = None,
+    workers: int = 1,
 ) -> pd.DataFrame:
     config = load_config(config_path, agents_per_age, seed)
     country_groups = {code: group for code, group in panel.groupby("iso3", sort=True)}
@@ -46,7 +47,8 @@ def run_scenarios(
     if missing_codes:
         raise ValueError(f"WPP panel lacks requested ISO3 areas: {', '.join(missing_codes)}")
 
-    outputs = []
+    tasks = []
+    calibration_sources = {}
     for code in codes:
         country = country_groups[code]
         historical = country[country.year <= origin]
@@ -67,23 +69,19 @@ def run_scenarios(
                 fertility, observed_country, origin
             )
         loc_id = int(country.loc_id.dropna().iloc[0])
-        result = forecast_country(
-            fertility_history=fertility,
-            population_at_origin=population,
-            mortality_at_origin=mortality,
-            origin=origin,
-            horizon=horizon,
-            replicates=replicates,
-            config=config,
-            iso3=code,
-            loc_id=loc_id,
-            mortality_projection=future_mortality,
-        )
-        result["tfr_calibration_source"] = calibration_source
+        tasks.append((code, (
+            fertility, population, mortality, origin, horizon, replicates,
+            config, code, loc_id, future_mortality
+        )))
+        calibration_sources[code] = calibration_source
+
+    outputs = []
+    for code, result in forecast_countries(tasks, workers=workers):
+        result["tfr_calibration_source"] = calibration_sources[code]
         outputs.append(result)
         print(
             f"{code}: {len(result)} years, {replicates} replicates, "
-            f"{agents_per_age} agents per age, calibration={calibration_source}"
+            f"{agents_per_age} agents per age, calibration={calibration_sources[code]}"
         )
     if not outputs:
         raise ValueError("No country scenarios were run")
@@ -101,6 +99,8 @@ def main() -> None:
     parser.add_argument("--origin", type=int, default=2023)
     parser.add_argument("--horizon", type=int, default=77)
     parser.add_argument("--replicates", type=int, default=20)
+    parser.add_argument("--workers", type=int, default=1,
+                        help="parallel country workers; independent seeded runs are reproducible")
     parser.add_argument("--agents-per-age", type=int, default=32)
     parser.add_argument("--seed", type=int, default=20261229)
     parser.add_argument("--mortality-mode", choices=["wpp-medium"], default="wpp-medium",
@@ -122,6 +122,7 @@ def main() -> None:
     result = run_scenarios(
         panel, observed, countries, args.origin, args.horizon,
         args.replicates, args.agents_per_age, args.seed, args.config, args.russia_rfd_asfr,
+        args.workers,
     )
     if set(result.iso3.unique()) != set(countries):
         missing = sorted(set(countries) - set(result.iso3.unique()))
