@@ -47,7 +47,7 @@ Status values: **OPEN**, **IN PROGRESS**, **BLOCKED**, **VALIDATION**, **DONE**.
 |---|---|---|---|---|
 | R0-01 | P0 | IN PROGRESS | Measurement model and source harmonization for observed TFR/births | Source-level errors, revisions, territorial scope and status are represented; no blind pooling of incompatible estimates |
 | R0-02 | P0 | IN PROGRESS | Separate population stocks from person-year exposure in ABM and demographic database | Population transitions use stocks; rates use matched exposures; accounting checks pass |
-| R0-03 | P0 | OPEN | Rebuild ABM representative-agent event sampling and parity initialization | Results converge as representative resolution increases; event variance is interpretable; parity schedule is data-calibrated |
+| R0-03 | P0 | IN PROGRESS | Replace weighted-representative event draws with compressed person-count events; calibrate parity initialization | Birth/death trials are over integer people, not prototype weights; population totals reconcile; outputs are stable across prototype resolutions; parity schedule is data-calibrated and event variance is checked against observed counts |
 | R0-04 | P0 | OPEN | Full uncertainty decomposition for ABM | Separate process, parameter, prior, data-vintage and structural uncertainty; out-of-sample interval calibration acceptable |
 | R0-05 | P0 | IN PROGRESS | 2026 observed births versus UN WPP2024 monitoring | Country-period snapshots with official sources, comparable windows and transparent nowcasts; no false global actual |
 | R1-01 | P1 | OPEN | Build ASFR-first forecasting target and coherent age-specific decoder | Forecast TFR equals sum of single-age ASFR under declared age support; births reconcile with exposures |
@@ -69,7 +69,7 @@ Status values: **OPEN**, **IN PROGRESS**, **BLOCKED**, **VALIDATION**, **DONE**.
 
 1. **R0-01 / R0-05:** maintain a country-period births monitor; validate a machine-readable input registry and a reproducible partial-year nowcast. Keep WPP2024 medium-variant values as the frozen benchmark vintage.
 2. **R0-02:** validate the ABM population-stock/exposure correction on the new matched WPP panel before further behavioural additions.
-3. **R0-03 / R0-04:** repair simulation semantics and uncertainty before treating ABM intervals or long-run scenarios as decision-grade.
+3. **R0-03 / R0-04:** validate the compressed person-count event candidate across prototype resolutions and demographic event data; then complete uncertainty decomposition before treating ABM intervals or long-run scenarios as decision-grade.
 4. **R1-01 / R1-02:** make ASFR and births first-class model outputs; keep TFR as a derived indicator.
 5. **R1-03–R1-07:** strengthen temporal validation, probabilistic evaluation, demographic baselines and run-scoped artifact integrity before promoting any model or changing ensemble weights.
 6. Revisit long-run mechanisms, the neural architecture and the ensemble only after the data and evaluation gates are satisfied.
