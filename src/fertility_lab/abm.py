@@ -93,6 +93,16 @@ def make_initial_agents(
     needed = {"age", "female_population_thousands"}
     if needed - set(population_at_origin.columns):
         raise ValueError(f"population_at_origin needs columns {sorted(needed - set(population_at_origin.columns))}")
+    ages = pd.to_numeric(population_at_origin["age"], errors="coerce").to_numpy(dtype=float)
+    stocks = pd.to_numeric(
+        population_at_origin["female_population_thousands"], errors="coerce"
+    ).to_numpy(dtype=float)
+    if not np.isfinite(ages).all() or not np.equal(ages, np.floor(ages)).all():
+        raise ValueError("population_at_origin ages must be finite integers")
+    if ((ages < 0) | (ages > 100)).any() or len(np.unique(ages)) != len(ages):
+        raise ValueError("population_at_origin ages must be unique values from 0 to 100")
+    if not np.isfinite(stocks).all() or (stocks < 0).any():
+        raise ValueError("female population stocks must be finite and non-negative")
     fertility_history = fertility_history[fertility_history["year"] <= origin].copy()
     if not {"year", "age", "asfr_per_woman_year"}.issubset(fertility_history.columns):
         raise ValueError("fertility_history must contain year, age, asfr_per_woman_year")
@@ -111,10 +121,10 @@ def make_initial_agents(
     income_probs = np.asarray(config.income_probabilities, dtype=float)
     behavior_probs = np.asarray(config.behavior_probabilities, dtype=float)
     rows = []
-    for row in population_at_origin.itertuples(index=False):
-        age = int(row.age)
-        women = max(0.0, float(row.female_population_thousands) * 1000.0)
-        if women <= 0 or age > 100:
+    for age_value, stock_thousands in zip(ages, stocks, strict=True):
+        age = int(age_value)
+        women = float(stock_thousands) * 1000.0
+        if women <= 0:
             continue
         n = config.agents_per_age
         weights = np.full(n, women / n, dtype=float)
