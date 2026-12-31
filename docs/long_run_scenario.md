@@ -1,5 +1,9 @@
 # Long-run fertility scenario protocol (origins 2021/2023; forecasts 2022–2100)
 
+## ABM implementation-vintage note
+
+The previously published long-run ABM artifact was produced by the pre-R0-02 implementation, which initialized its weighted agents from WPP female person-year exposure. The corrected implementation initializes from WPP single-age female population stocks and estimates simulated person-years separately from stocks and age-specific mortality. Existing 2023–2100 ABM results are therefore archived audit baselines until the long-run workflow is rerun with the corrected code. Do not mix the prior trajectory with forecasts from the corrected implementation.
+
 ## Purpose
 
 This scenario compares five published/modelled paths through 2038; it is deliberately **not** a same-origin validated forecast contest to 2100:
