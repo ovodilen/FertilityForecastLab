@@ -67,7 +67,9 @@ def test_compare_versions_uses_exact_common_cells_and_country_cluster_bootstrap(
 
 def test_compare_versions_fails_when_no_common_cells():
     module = load_module()
-    observed = pd.DataFrame({"iso3": ["AAA"], "year": [2001], "tfr": [1.5]})
+    observed = pd.DataFrame({
+        "iso3": ["AAA", "BBB"], "year": [2001, 2001], "tfr": [1.5, 1.3]
+    })
     old = _forecasts([("AAA", 2001, 1.4)])
     new = _forecasts([("BBB", 2001, 1.4)])
     with pytest.raises(ValueError, match="no common observed forecast cells"):
