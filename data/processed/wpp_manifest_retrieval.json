@@ -1,6 +1,6 @@
 {
   "manifest_url": "https://population.un.org/wpp/assets/downloads.json",
-  "retrieved_utc": "2026-12-30T17:36:53.003269+00:00",
+  "retrieved_utc": "2026-12-31T23:35:35.592241+00:00",
   "catalogue_sha256": "5a088f7691f39ad5f1a7e11dccd149b481f88adf77705ffc907a31cada07df1a",
   "files": {
     "WPP2024_Fertility_by_Age1.csv.gz": {
@@ -8,6 +8,18 @@
       "sha256": "b2a1ab1f6dff7c7bc2ae90323486b5ab086f48c21ad99ae95aed127cc2e7a985",
       "last_modified": "Fri, 13 Dec 2024 19:12:05 GMT",
       "url": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_Fertility_by_Age1.csv.gz"
+    },
+    "WPP2024_PopulationBySingleAgeSex_Medium_1950-2023.csv.gz": {
+      "bytes": 62082217,
+      "sha256": "f84c75789ccbd385122ad19bac70026d6306878442afbaa24e8e50a23b4bee2f",
+      "last_modified": "Fri, 13 Dec 2024 19:12:07 GMT",
+      "url": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationBySingleAgeSex_Medium_1950-2023.csv.gz"
+    },
+    "WPP2024_PopulationBySingleAgeSex_Medium_2024-2100.csv.gz": {
+      "bytes": 66954143,
+      "sha256": "31804a296b663716236cd26c46415271cc9386fb3b2be56aff6467ad32283dc8",
+      "last_modified": "Fri, 13 Dec 2024 19:11:26 GMT",
+      "url": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationBySingleAgeSex_Medium_2024-2100.csv.gz"
     },
     "WPP2024_PopulationExposureBySingleAgeSex_Medium_1950-2023.csv.gz": {
       "bytes": 62422453,
