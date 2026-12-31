@@ -5,6 +5,7 @@ import pytest
 from fertility_lab.abm import (
     ABMConfig,
     _birth_probability_from_asfr,
+    _group_birth_events,
     _person_year_exposure_fraction,
     _replicate_seed,
     calibrate_asfr_to_observed_tfr,
@@ -48,8 +49,10 @@ def test_initial_agent_weights_match_population_stock_not_exposure():
     agents = make_initial_agents(pop, hist, 2023, cfg, np.random.default_rng(42))
     assert np.sum(agents.weight) == pytest_approx(pop.female_population_thousands.sum() * 1000)
     assert abs(np.sum(agents.weight) - pop.female_exposure_thousands.sum() * 1000) > 1.0
-    assert int(agents.agent_count.sum()) == len(pop) * cfg.agents_per_age
-    assert np.allclose(agents.weight, agents.agent_count * agents.unit_weight)
+    expected_people = round(pop.female_population_thousands.sum() * 1000)
+    assert int(agents.agent_count.sum()) == expected_people
+    assert np.all(agents.unit_weight.to_numpy() == 1.0)
+    assert np.allclose(agents.weight, agents.agent_count)
     assert agents.age.min() == 0 and agents.age.max() == 100
 
 
@@ -71,6 +74,33 @@ def test_initial_agent_builder_rejects_duplicate_age_rows():
     duplicated = pd.concat([pop, pop.iloc[[20]]], ignore_index=True)
     with pytest.raises(ValueError, match="ages must be unique"):
         make_initial_agents(duplicated, hist, 2023, ABMConfig(), np.random.default_rng(42))
+
+
+def test_initial_agent_count_is_population_not_prototype_count():
+    hist, pop, _ = synthetic_inputs()
+    low_resolution = make_initial_agents(
+        pop, hist, 2023, ABMConfig(agents_per_age=8), np.random.default_rng(42)
+    )
+    high_resolution = make_initial_agents(
+        pop, hist, 2023, ABMConfig(agents_per_age=64), np.random.default_rng(42)
+    )
+
+    expected_people = round(pop.female_population_thousands.sum() * 1000)
+    assert int(low_resolution.agent_count.sum()) == expected_people
+    assert int(high_resolution.agent_count.sum()) == expected_people
+    assert (low_resolution.unit_weight == 1.0).all()
+    assert (high_resolution.unit_weight == 1.0).all()
+
+
+def test_birth_events_are_sampled_over_real_people_in_compressed_groups():
+    rng = np.random.default_rng(20270101)
+    person_counts = np.array([250_000], dtype=np.int64)
+    probabilities = np.array([0.10], dtype=float)
+
+    births = _group_birth_events(rng, person_counts, probabilities)
+
+    assert births.shape == person_counts.shape
+    assert 24_500 <= births[0] <= 25_500
 
 
 def test_asfr_birth_probability_and_person_year_denominator_use_midyear_mortality():
