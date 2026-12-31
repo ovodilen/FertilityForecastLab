@@ -20,6 +20,8 @@ WPP_BASE = "https://population.un.org/wpp/"
 
 WPP_FILES = {
     "fertility": "WPP2024_Fertility_by_Age1.csv.gz",
+    "population_past": "WPP2024_PopulationBySingleAgeSex_Medium_1950-2023.csv.gz",
+    "population_future": "WPP2024_PopulationBySingleAgeSex_Medium_2024-2100.csv.gz",
     "exposure_past": "WPP2024_PopulationExposureBySingleAgeSex_Medium_1950-2023.csv.gz",
     "exposure_future": "WPP2024_PopulationExposureBySingleAgeSex_Medium_2024-2100.csv.gz",
     "female_life_past": "WPP2024_Life_Table_Complete_Medium_Female_1950-2023.csv.gz",
@@ -83,7 +85,7 @@ def _download(url: str, destination: Path, timeout: int) -> dict:
 
 
 def download_wpp(out_dir: Path, timeout: int = 180, include_update: bool = True) -> dict[str, Path]:
-    """Download five required WPP files and, by default, the 2026 Togo update."""
+    """Download the WPP inputs and, by default, the 2026 Togo exposure update."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     response = requests.get(MANIFEST_URL, timeout=timeout)
@@ -175,9 +177,17 @@ def _measure_chunks(path: Path, measure: str, variant: str | None,
 
 
 def prepare_wpp_panel(raw_dir: Path, out_file: Path, variant: str = "Medium") -> pd.DataFrame:
-    """Join female exposure, qx and ASFR to one country/year/single-age panel."""
+    """Join female population stocks, exposure, qx and ASFR to one single-age panel."""
     raw_dir, out_file = Path(raw_dir), Path(out_file)
     fertility, fert_map = _measure_chunks(raw_dir / WPP_FILES["fertility"], "ASFR", variant, 15, 49)
+    population_parts, population_maps = [], []
+    for key in ("population_past", "population_future"):
+        data, mapping = _measure_chunks(raw_dir / WPP_FILES[key], "PopFemale", variant)
+        population_parts.append(data)
+        population_maps.append(mapping)
+    population = pd.concat(population_parts, ignore_index=True)
+    population_map = pd.concat(population_maps, ignore_index=True).drop_duplicates("loc_id")
+
     exposure_parts, exposure_maps = [], []
     for key in ("exposure_past", "exposure_future"):
         data, mapping = _measure_chunks(raw_dir / WPP_FILES[key], "PopFemale", variant)
@@ -204,25 +214,36 @@ def prepare_wpp_panel(raw_dir: Path, out_file: Path, variant: str = "Medium") ->
         exposure = pd.concat([exposure.loc[~exposure_index.isin(update_index)], update], ignore_index=True)
         exposure_map = pd.concat([exposure_map, update_map]).drop_duplicates("loc_id")
 
+    population = population.rename(columns={"PopFemale": "female_population_thousands"})
+    exposure = exposure.rename(columns={"PopFemale": "female_exposure_thousands"})
     keys = ["loc_id", "year", "age"]
-    for name, frame in (("exposure", exposure), ("female life table", life), ("fertility", fertility)):
+    for name, frame in (
+        ("population stock", population), ("exposure", exposure),
+        ("female life table", life), ("fertility", fertility),
+    ):
         if frame.duplicated(keys).any():
             duplicates = frame.loc[frame.duplicated(keys, keep=False), keys].head(5)
             raise ValueError(f"{name} contains duplicate location/year/age keys:\n{duplicates}")
 
-    panel = exposure.merge(life, on=keys, how="left", validate="one_to_one")
+    panel = population.merge(exposure, on=keys, how="left", validate="one_to_one")
+    panel = panel.merge(life, on=keys, how="left", validate="one_to_one")
     panel = panel.merge(fertility, on=keys, how="left", validate="one_to_one")
-    mapping = pd.concat([exposure_map, *life_maps, fert_map], ignore_index=True).drop_duplicates()
+    mapping = pd.concat(
+        [population_map, exposure_map, *life_maps, fert_map], ignore_index=True
+    ).drop_duplicates()
     conflict = mapping.groupby("loc_id")["iso3"].nunique(dropna=True)
     if (conflict > 1).any():
         raise ValueError(f"Conflicting WPP location mappings: {conflict[conflict > 1].index.tolist()}")
     mapping = mapping.drop_duplicates("loc_id")
     panel = panel.merge(mapping, on="loc_id", how="left", validate="many_to_one")
     panel["asfr_per_woman_year"] = (panel["ASFR"] / 1000.0).astype("float32")
-    panel = panel.rename(columns={"PopFemale": "female_exposure_thousands", "qx": "female_qx"})
+    panel = panel.rename(columns={"qx": "female_qx"})
     panel = panel[panel["iso3"].notna() & panel["iso3"].ne("")].copy()
-    panel = panel[["loc_id", "iso3", "country", "year", "age", "female_exposure_thousands",
-                   "female_qx", "asfr_per_woman_year"]]
+    panel = panel[[
+        "loc_id", "iso3", "country", "year", "age",
+        "female_population_thousands", "female_exposure_thousands",
+        "female_qx", "asfr_per_woman_year",
+    ]]
     panel = panel.sort_values(["iso3", "year", "age"]).reset_index(drop=True)
     out_file.parent.mkdir(parents=True, exist_ok=True)
     panel.to_csv(out_file, index=False, compression="gzip" if str(out_file).endswith(".gz") else None)
