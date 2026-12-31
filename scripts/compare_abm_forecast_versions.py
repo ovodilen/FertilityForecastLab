@@ -23,11 +23,15 @@ FORECAST_FIELDS = ["median", "q025", "q10", "q90", "q975"]
 
 
 def _load_forecasts(
-    forecast_path: Path,
+    forecast_source: pd.DataFrame | Path,
     observed: pd.DataFrame,
     label: str,
 ) -> pd.DataFrame:
-    forecasts = pd.read_csv(forecast_path)
+    forecasts = (
+        forecast_source.copy()
+        if isinstance(forecast_source, pd.DataFrame)
+        else pd.read_csv(forecast_source)
+    )
     required = {"iso3", "origin", "year", *FORECAST_FIELDS}
     if not required.issubset(forecasts.columns):
         raise ValueError(f"{label} forecast file lacks: {sorted(required - set(forecasts.columns))}")
