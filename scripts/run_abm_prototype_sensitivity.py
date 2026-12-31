@@ -50,6 +50,20 @@ def load_config(path: Path, agents_per_age: int, seed: int) -> ABMConfig:
     return ABMConfig(**{key: value for key, value in raw.items() if key in allowed})
 
 
+def load_config(path: Path, agents_per_age: int, seed: int) -> ABMConfig:
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw["agents_per_age"] = agents_per_age
+    raw["seed"] = seed
+    tuple_fields = {
+        "desired_children_probabilities", "education_probabilities",
+        "income_probabilities", "behavior_probabilities", "behavior_effects",
+    }
+    for key in tuple_fields & raw.keys():
+        raw[key] = tuple(raw[key])
+    allowed = ABMConfig.__dataclass_fields__
+    return ABMConfig(**{key: value for key, value in raw.items() if key in allowed})
+
+
 def file_sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with Path(path).open("rb") as stream:
@@ -81,6 +95,7 @@ def run_prototype_draws(
     horizon: int,
     replicates: int,
     prototype_counts: list[int],
+    config_path: Path,
     seed: int,
 ) -> tuple[pd.DataFrame, dict[str, str]]:
     country_groups = {code: group for code, group in panel.groupby("iso3", sort=True)}
@@ -92,7 +107,7 @@ def run_prototype_draws(
     rows = []
     calibration_sources: dict[str, str] = {}
     for prototype_count in prototype_counts:
-        config = ABMConfig(agents_per_age=prototype_count, seed=seed)
+        config = load_config(config_path, prototype_count, seed)
         for code in countries:
             country = country_groups[code]
             country_observed = observed_groups.get(code, observed.iloc[0:0])
@@ -320,6 +335,7 @@ def main() -> None:
         args.horizon,
         args.replicates,
         counts,
+        args.config,
         args.seed,
     )
     predictions = summarize_predictions(draws)
@@ -372,11 +388,11 @@ def main() -> None:
         "",
         "## Pooled scores on the exact common cohort",
         "",
-        scores.to_markdown(index=False, floatfmt=".4f"),
+        scores.to_string(index=False, float_format=lambda value: f"{value:.4f}"),
         "",
         "## Quantile stability relative to the highest prototype count",
         "",
-        stability.to_markdown(index=False, floatfmt=".5f"),
+        stability.to_string(index=False, float_format=lambda value: f"{value:.5f}"),
         "",
         "## Interpretation",
         "",
