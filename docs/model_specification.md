@@ -1,4 +1,4 @@
-## 2. Implemented fertility-focused reconstruction (v0.2 representative-agent transition)
+## 2. Fertility-focused reconstruction — compressed person-state transition
 
 The ABM uses a **compressed person-state microsimulation**. It does not allocate one Python object per real woman. Instead, it samples a finite set of latent-state prototypes for each single age and stores the exact integer number of women assigned to each prototype state. Birth and survival events are then drawn over those represented people, not over the number of prototypes.
 
