@@ -137,7 +137,7 @@ def main() -> None:
     lines = [
         "# FertilityForecastLab: historical pilot",
         "",
-        "This is a **five-country diagnostic pilot**, not a global model ranking. ABM v0.2 uses representative-agent birth and survival events. NeuralTFR and BayesTFR are imported as recorded upstream forecasts. Every direct model comparison below uses the identical observed country-origin-year intersection.",
+        "This is a **five-country diagnostic pilot**, not a global model ranking. This archived ABM v0.2 run uses the pre-R0-03 weighted-representative birth and survival mechanism. NeuralTFR and BayesTFR are imported as recorded upstream forecasts. Every direct model comparison below uses the identical observed country-origin-year intersection.",
         "",
         "## Input coverage",
         "",
@@ -147,7 +147,7 @@ def main() -> None:
         f"- Common comparison cohort: {len(common_countries)} countries ({', '.join(common_countries)}), {len(common_cells)} country-origin-year cells.",
         f"- Forecast origins: {', '.join(map(str, origins))}; direct horizon: 15 years.",
         f"- Methods present: {', '.join(models)}.",
-        f"- ABM configuration: {args.abm_replicates} independent replicates, {args.agents_per_age} weighted representatives per single age.",
+        f"- ABM configuration: {args.abm_replicates} independent replicates, {args.agents_per_age} latent-state prototypes per single age (pre-R0-03 weighted-event implementation).",
         "",
         "### Forecast availability by model",
         "",
