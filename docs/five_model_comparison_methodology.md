@@ -9,7 +9,7 @@ origin and horizon would be statistically misleading.
 
 | Method | Forecast mechanism | Inputs and temporal horizon | Central functional | Uncertainty represented |
 |---|---|---|---|---|
-| ABM v0.2 | Representative-agent, age-structured stochastic fertility microsimulation | WPP2024 single-age ASFR/exposure and observed empirical TFR calibration; direct forecasts from specified origin, up to 2100 | Median across stochastic simulation replicates | Variation across simulated agent events conditional on fixed behavioural priors and model structure |
+| ABM v0.2 | Representative-agent, age-structured stochastic fertility microsimulation | WPP2024 single-age population stocks, ASFR and mortality-adjusted person-year exposure; observed empirical TFR calibration; direct forecasts from specified origin, up to 2100 | Median across stochastic simulation replicates | Variation across simulated agent events conditional on fixed behavioural priors and model structure |
 | NeuralTFR | GRU encoder–decoder recurrent neural model | 12-year country histories; direct 15-year forecast; pinned multi-country empirical TFR panel | 50th predictive quantile; refreshed version uses component-wise median across 10 trained seeds | Predictive quantile spread; seed aggregation adds model-training variability but is not a Bayesian posterior |
 | PooledSplineQR | Pooled quantile regression with a linear-spline basis and coefficients shared across countries | End-of-history TFR level plus the three most recent annual changes; direct 15-year forecast | 50th predictive quantile | Quantile spread from the fitted pooled predictive model; no separate Bayesian posterior |
 | BayesTFR | Bayesian hierarchical fertility-transition model with Phase II and Phase III | Annual or five-year TFR histories; posterior forecasts depend on input vintage and MCMC configuration | Must be identified by release: the published WPP2024 projection uses a mean trajectory; historical upstream summaries may carry an explicit median; the custom 2023–2100 run reports posterior summaries | Posterior predictive uncertainty, conditional on model, prior, data and MCMC convergence |
@@ -18,8 +18,7 @@ origin and horizon would be statistically misleading.
 
 ### ABM v0.2
 
-The ABM represents the population in single ages with integer representative-agent
-counts and expansion weights. Fertility and survival events are sampled at the
+The ABM initializes its single-age stocks from WPP female population counts, not person-year exposure. It estimates simulated annual person-years from the beginning-of-year stock and age-specific `qx` using a `1 - qx/2` approximation (uniform deaths within the year, no migration). WPP's published person-year exposure remains a distinct source measure and must not be substituted for the population stock. Fertility and survival events are sampled at the
 representative-agent level; the weights translate events into represented population
 counts. Modern-vintage scoring used 100 stochastic replicates and 32 representatives
 per age. The 15-year historical backtest uses 10 replicates under the same structural
