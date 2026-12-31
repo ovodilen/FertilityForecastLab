@@ -47,6 +47,13 @@ def _replicate_seed(base_seed: int, iso3: str, origin: int, replicate: int) -> i
     return int.from_bytes(digest, byteorder="little", signed=False)
 
 
+def _initial_state_seed(base_seed: int, iso3: str, origin: int) -> int:
+    """Return a stable stream seed for one fixed country-origin latent population."""
+    key = f"{int(base_seed)}|{iso3.strip().upper()}|{int(origin)}|initial-state".encode("utf-8")
+    digest = hashlib.blake2b(key, digest_size=8, person=b"FertilityABM").digest()
+    return int.from_bytes(digest, byteorder="little", signed=False)
+
+
 def _sigmoid(x):
     x = np.asarray(x, dtype=float)
     out = np.empty_like(x)
@@ -334,10 +341,15 @@ def simulate_replicate(
     config: ABMConfig,
     seed: int,
     mortality_projection: pd.DataFrame | None = None,
+    initial_agents: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
-    """Simulate one path; future qx is optional and used only in scenario runs."""
+    """Simulate one path conditional on a fixed latent population state."""
     rng = np.random.default_rng(seed)
-    agents = make_initial_agents(population_at_origin, fertility_history, origin, config, rng)
+    agents = (
+        initial_agents.copy()
+        if initial_agents is not None
+        else make_initial_agents(population_at_origin, fertility_history, origin, config, rng)
+    )
     base_rates, slopes = _trend_by_age(fertility_history, origin, config)
 
     mortality = mortality_at_origin.set_index("age")["female_qx"].to_dict()
@@ -476,13 +488,20 @@ def forecast_country(
     loc_id: int | None = None,
     mortality_projection: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
-    """Run an ensemble of compressed person-state fertility projections."""
+    """Run process replicates conditional on one fixed country-origin latent state."""
     config = config or ABMConfig()
+    initial_rng = np.random.default_rng(_initial_state_seed(config.seed, iso3, origin))
+    initial_agents = make_initial_agents(
+        population_at_origin, fertility_history, origin, config, initial_rng
+    )
     runs = []
     for rep in range(replicates):
         seed = _replicate_seed(config.seed, iso3, origin, rep)
-        one = simulate_replicate(fertility_history, population_at_origin, mortality_at_origin,
-                                 origin, horizon, config, seed, mortality_projection)
+        one = simulate_replicate(
+            fertility_history, population_at_origin, mortality_at_origin,
+            origin, horizon, config, seed, mortality_projection,
+            initial_agents=initial_agents,
+        )
         one["replicate"] = rep
         runs.append(one)
     draws = pd.concat(runs, ignore_index=True)
