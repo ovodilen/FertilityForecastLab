@@ -170,3 +170,8 @@ The ABM input panel now imports both WPP female population stocks (`PopulationBy
 The single-age WPP downloader now obtains both historical and Medium-variant population-stock files. ABM country, historical, long-run and replicate-sensitivity runners now pass the stock column rather than exposure. Regression tests assert that the two measures remain separate and that the simulated exposure adjustment is applied.
 
 **Validation status:** code and documentation are in the R0-02 implementation branch; CI and the global historical/modern/long-run scientific workflows must pass before this is accepted. All numerical ABM results earlier in this file and in historical reports were produced by the former exposure-as-stock implementation. They remain audit baselines and must not be presented as validation of the corrected model. The correction does not yet solve R0-03 (weighted-agent event variance/parity distribution), R0-04 (full uncertainty) or migration.
+
+
+### R0-02 follow-up — fail-closed stock input validation
+
+The ABM now validates the initial single-age stock vector before creating agents. Non-finite or negative stock values, duplicate age rows, non-integer ages and ages outside 0–100 stop the run with an explicit error. Missing stock is no longer silently coerced to zero. Regression tests cover missing and negative stock values and duplicate age rows. R0-02 remains in progress until the new scientific workflows and exposure-accounting checks pass.
