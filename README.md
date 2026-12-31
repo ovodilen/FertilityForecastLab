@@ -70,11 +70,13 @@ PR [#24](https://github.com/ovodilen/FertilityForecastLab/pull/24) принят 
 Важно: при origin=2025 прогнозируются только территории с подходящей наблюдаемой историей, заканчивающейся фактом за 2025 год. Это не автоматически прогноз для всех 237 территорий WPP. Покрытие будет указано по фактическому файлу прогнозов; сравнение forecast vintage с origin=2023 само по себе не доказывает улучшение точности.
 
 
-## ABM v0.2: representative-agent events
+## ABM v0.2: compressed person-state microsimulation
+
+> **R0-03 candidate:** the current development branch samples birth/death events over person counts in compressed latent-state groups. It is not yet merged or scientifically accepted; the old pilot, full-country and 2100 ABM tables do not validate this event mechanism.
 
 The current ABM implementation initializes women from WPP single-age population stocks, keeps person-year exposure separate, and approximates simulated annual exposure using the stock and age-specific `qx`. This uses a uniform-within-year mortality assumption and does not model migration. Historical ABM result tables below were produced by the previous exposure-as-stock implementation; they remain audit baselines until the new code is rerun through the scientific backtests.
 
-Each row in the ABM state table records an integer number of representative agents and a separate per-agent expansion weight. Births and survival are sampled at representative-agent level; the weights translate simulated events into represented population counts. Compression merges agents only when both their simulated states and unit weights agree. This corrects the former aggregate-population draw, which suppressed simulation uncertainty.
+Each row in the ABM state table records an integer number of real women sharing one sampled latent state. `agents_per_age` controls the number of latent-state prototypes, not the number of people exposed to birth/death events; each represented woman has unit weight. Birth and survival counts are sampled with binomial events over the actual integer people in each compressed state group, then identical states are recompressed. The person-count event mechanism is under R0-03 validation; historical ABM scores below predate this change and are archived audit baselines, not results for the current candidate.
 
 Agent attributes for education, income, housing and reproductive behaviour still use explicit latent priors, not harmonized microdata estimates. The current ABM does not yet include male/couple matching, detailed kinship networks, migration or endogenous macro-social transitions. Its intervals cover stochastic agent events conditional on fixed priors and model structure, not full demographic forecast uncertainty.
 
