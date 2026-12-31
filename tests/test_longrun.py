@@ -26,6 +26,7 @@ def test_longrun_abm_scenario_uses_future_wpp_mortality(tmp_path):
                 "country": "Russian Federation",
                 "year": year,
                 "age": age,
+                "female_population_thousands": 12.0,
                 "female_exposure_thousands": 10.0,
                 "female_qx": 0.01,
                 "asfr_per_woman_year": asfr,
@@ -64,7 +65,8 @@ def test_longrun_abm_defaults_to_all_wpp_areas_and_marks_missing_empirical_tfr()
                 asfr = 0.05 * (1.0 - abs(age - 28) / 40) if 15 <= age <= 49 else float("nan")
                 rows.append({
                     "loc_id": loc_id, "iso3": code, "country": code, "year": year,
-                    "age": age, "female_exposure_thousands": 10.0,
+                    "age": age, "female_population_thousands": 12.0,
+                "female_exposure_thousands": 10.0,
                     "female_qx": 0.01, "asfr_per_woman_year": asfr,
                 })
     panel = pd.DataFrame(rows)
@@ -95,6 +97,7 @@ def test_longrun_abm_uses_hse_rfd_schedule_for_russia_only(tmp_path):
                 "country": "Russian Federation",
                 "year": year,
                 "age": age,
+                "female_population_thousands": 12.0,
                 "female_exposure_thousands": 10.0,
                 "female_qx": 0.01,
                 "asfr_per_woman_year": asfr,
