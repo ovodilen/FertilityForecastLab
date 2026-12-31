@@ -66,11 +66,11 @@ def main() -> None:
             country = country_groups[code]
             history = country[country.year <= origin]
             at_origin = country[country.year == origin]
-            population = at_origin[["age", "female_exposure_thousands"]]
+            population = at_origin[["age", "female_population_thousands"]]
             mortality = at_origin[["age", "female_qx"]].dropna()
             fertility = history[["year", "age", "asfr_per_woman_year"]]
             if population.empty or mortality.empty or fertility["asfr_per_woman_year"].notna().sum() == 0:
-                raise ValueError(f"{code} origin={origin}: incomplete WPP exposure, mortality or ASFR data")
+                raise ValueError(f"{code} origin={origin}: incomplete WPP population stock, mortality or ASFR data")
             if code == "RUS" and args.russia_rfd_asfr is not None:
                 fertility = load_russia_rfd_asfr(args.russia_rfd_asfr, origin)
                 calibration_source = "hse_rfd_asfr_all_births"
