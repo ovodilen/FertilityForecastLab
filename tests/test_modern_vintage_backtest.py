@@ -294,3 +294,44 @@ def test_import_abm_rejects_unknown_calibration_source(tmp_path):
     frame.to_csv(path, index=False)
     with pytest.raises(ValueError, match="Unknown or missing ABM calibration source"):
         modern.import_abm(path, 2023)
+
+
+
+def test_score_window_and_pairwise_include_forecast_stack_when_available():
+    rows = []
+    for model in [*modern.MODELS, "FertilityForecastStack"]:
+        origin = 2021 if model == "IHME GBD 2021" else 2023
+        for iso3, actual in [("AAA", 2.0), ("BBB", 1.8)]:
+            central = actual + 0.02
+            rows.append({
+                "model": model,
+                "iso3": iso3,
+                "origin": origin,
+                "year": 2024,
+                "abm_calibration_source": (
+                    "empirical_tfr" if model == "ABM" else None
+                ),
+                "q025": central - 0.5,
+                "q10": float("nan") if model == "IHME GBD 2021" else central - 0.2,
+                "central": central,
+                "q90": float("nan") if model == "IHME GBD 2021" else central + 0.2,
+                "q975": central + 0.5,
+            })
+    predictions = pd.DataFrame(rows)
+    observed = pd.DataFrame({
+        "iso3": ["AAA", "BBB"], "year": [2024, 2024], "tfr": [2.0, 1.8],
+    })
+    weights = pd.DataFrame({
+        "iso3": ["AAA", "BBB"], "exposure_weight": [10.0, 20.0],
+    })
+
+    scores, countries, summary, coverage = modern.score_window(
+        predictions, observed, weights, [2024], "primary"
+    )
+    pairs = modern.pairwise(countries)
+
+    assert set(scores.model) == {*modern.MODELS, "FertilityForecastStack"}
+    assert summary["available_cells_by_model"]["FertilityForecastStack"] == 2
+    assert "has_fertility_forecast_stack" in coverage.columns
+    assert coverage.has_fertility_forecast_stack.all()
+    assert "FertilityForecastStack" in set(pairs.model_a) | set(pairs.model_b)

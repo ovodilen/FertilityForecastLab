@@ -16,6 +16,15 @@ import pandas as pd
 from scipy.stats import wilcoxon
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fertility_lab.forecast_stack import (
+    STACK_MODEL,
+    blend_forecasts,
+    fit_horizon_weights,
+    historical_country_bootstrap,
+    historical_country_holdout_validation,
+    historical_forecast_wide,
+    historical_rolling_validation,
+)
 from import_ihme_gbd import import_gbd
 from import_pooled_spline import import_predictions as import_spline_predictions
 
@@ -215,7 +224,7 @@ def metrics(frame: pd.DataFrame) -> dict:
         return float(np.mean(actual <= prediction))
 
     model_name = str(frame["model"].iloc[0])
-    has_median_quantile = model_name in {"ABM", "NeuralTFR", "PooledSplineQR"}
+    has_median_quantile = model_name in {"ABM", "NeuralTFR", "PooledSplineQR", STACK_MODEL}
 
     return {
         "n_cells": len(frame),
@@ -247,14 +256,20 @@ def score_window(predictions: pd.DataFrame, observed: pd.DataFrame, weights: pd.
     ].drop_duplicates().itertuples(index=False, name=None)))
     part = predictions.loc[predictions.year.isin(years)].merge(
         observed, on=["iso3", "year"], how="inner", validate="many_to_one")
+    present = set(part.model.dropna().unique())
+    active_models = [model for model in MODELS if model in present]
+    if STACK_MODEL in present:
+        active_models.append(STACK_MODEL)
+    if set(MODELS) - set(active_models):
+        raise ValueError(f"missing benchmark models in {name}: {sorted(set(MODELS) - set(active_models))}")
     keys = {
         model: set(map(tuple, part.loc[part.model == model, ["iso3", "year"]].to_numpy()))
-        for model in MODELS
+        for model in active_models
     }
-    common = set.intersection(*(keys[model] for model in MODELS))
+    common = set.intersection(*(keys[model] for model in active_models))
     if not common:
         raise ValueError(f"No common country-year cohort for {name}")
-    non_ihme_models = [model for model in MODELS if model != "IHME GBD 2021"]
+    non_ihme_models = [model for model in active_models if model != "IHME GBD 2021"]
     non_ihme_common = set.intersection(*(keys[model] for model in non_ihme_models))
     abm_sources = {
         (row.iso3, int(row.year)): row.abm_calibration_source
@@ -265,7 +280,7 @@ def score_window(predictions: pd.DataFrame, observed: pd.DataFrame, weights: pd.
     for iso3, year in sorted(observed_keys):
         available = {model: (iso3, year) in keys[model] for model in non_ihme_models}
         abm_source = abm_sources.get((iso3, int(year)), "no_abm_forecast")
-        coverage_rows.append({
+        coverage_row = {
             "window": name,
             "iso3": iso3,
             "year": int(year),
@@ -279,12 +294,15 @@ def score_window(predictions: pd.DataFrame, observed: pd.DataFrame, weights: pd.
                 model for model in non_ihme_models if not available[model]
             ),
             "in_non_ihme_common_cohort": (iso3, year) in non_ihme_common,
-        })
+        }
+        if STACK_MODEL in available:
+            coverage_row["has_fertility_forecast_stack"] = available[STACK_MODEL]
+        coverage_rows.append(coverage_row)
     coverage = pd.DataFrame(coverage_rows)
     cohort = pd.DataFrame(sorted(common), columns=["iso3", "year"])
     part = part.merge(cohort, on=["iso3", "year"], validate="many_to_one")
     score_rows, country_rows = [], []
-    for model in MODELS:
+    for model in active_models:
         block = part.loc[part.model == model].copy()
         row = metrics(block) | {"model": model, "window": name}
         if model == "ABM":
@@ -313,7 +331,7 @@ def score_window(predictions: pd.DataFrame, observed: pd.DataFrame, weights: pd.
         "n_cells": len(common),
         "n_excluded_observed_cells": len(observed_keys - common),
         "n_countries": cohort.iso3.nunique(),
-        "available_cells_by_model": {model: len(keys[model]) for model in MODELS},
+        "available_cells_by_model": {model: len(keys[model]) for model in active_models},
         "countries_by_year": cohort.groupby("year").iso3.nunique().to_dict(),
         "abm_calibration_source_cells": {
             str(key): int(value)
@@ -335,7 +353,8 @@ def pairwise(country: pd.DataFrame) -> pd.DataFrame:
     for window, part in country.groupby("window"):
         for metric in metrics_to_compare:
             wide = part.pivot(index="iso3", columns="model", values=metric)
-            for model_a, model_b in combinations(MODELS, 2):
+            model_order = [model for model in [*MODELS, STACK_MODEL] if model in wide.columns]
+            for model_a, model_b in combinations(model_order, 2):
                 if model_a not in wide or model_b not in wide:
                     continue
                 paired = wide[[model_a, model_b]].dropna()
@@ -452,6 +471,9 @@ def main() -> None:
     parser.add_argument("--release", default="WPP2024")
     parser.add_argument("--years", type=int, nargs="+", default=[2024, 2025])
     parser.add_argument("--primary-years", type=int, nargs="+", default=[2024])
+    parser.add_argument("--history-neural", type=Path)
+    parser.add_argument("--history-spline", type=Path)
+    parser.add_argument("--history-abm", type=Path)
     args = parser.parse_args()
 
     mapping = pd.read_csv(args.panel, usecols=["loc_id", "iso3"])
@@ -472,7 +494,74 @@ def main() -> None:
     ], ignore_index=True)
     validate_five_model_forecasts(forecasts, args.origin)
 
-    observed = pd.read_csv(args.observed)
+    observed_all = pd.read_csv(args.observed)
+    history_paths = {
+        "NeuralTFR": args.history_neural,
+        "PooledSplineQR": args.history_spline,
+        "ABM": args.history_abm,
+    }
+    supplied_history = [path is not None for path in history_paths.values()]
+    stack_manifest = None
+    stack_coverage = None
+    stack_validation = pd.DataFrame()
+    stack_bootstrap = pd.DataFrame()
+    stack_holdout_scores = pd.DataFrame()
+    stack_holdout_bootstrap = pd.DataFrame()
+    stack_holdout_split = None
+    if any(supplied_history):
+        if not all(supplied_history):
+            raise ValueError("provide all three --history-neural/--history-spline/--history-abm files")
+        historical_forecasts = pd.concat(
+            [pd.read_csv(path) for path in history_paths.values()],
+            ignore_index=True,
+        )
+        historical_wide = historical_forecast_wide(historical_forecasts, observed_all)
+        stack_manifest = fit_horizon_weights(historical_wide, args.origin)
+        stack_validation = historical_rolling_validation(
+            historical_forecasts, observed_all, origins=(2000, 2006)
+        )
+        stack_bootstrap = historical_country_bootstrap(
+            historical_forecasts, observed_all, origins=(2000, 2006),
+            replicates=5000, seed=1234,
+        )
+        (
+            stack_holdout_scores,
+            stack_holdout_bootstrap,
+            stack_holdout_split,
+        ) = historical_country_holdout_validation(
+            historical_forecasts,
+            observed_all,
+            origins=(2000, 2006),
+            holdout_fraction=0.20,
+            seed=20261230,
+            bootstrap_replicates=5000,
+        )
+        stack_forecasts, stack_coverage = blend_forecasts(forecasts, stack_manifest)
+        forecasts = pd.concat([forecasts, stack_forecasts], ignore_index=True)
+        args.outdir.mkdir(parents=True, exist_ok=True)
+        (args.outdir / "ensemble_weights.json").write_text(
+            json.dumps(stack_manifest, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        (args.outdir / "ensemble_coverage.json").write_text(
+            json.dumps(stack_coverage, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        stack_validation.to_csv(
+            args.outdir / "ensemble_historical_validation.csv", index=False
+        )
+        stack_bootstrap.to_csv(
+            args.outdir / "ensemble_country_bootstrap.csv", index=False
+        )
+        stack_holdout_scores.to_csv(
+            args.outdir / "ensemble_country_holdout_scores.csv", index=False
+        )
+        stack_holdout_bootstrap.to_csv(
+            args.outdir / "ensemble_country_holdout_bootstrap.csv", index=False
+        )
+        (args.outdir / "ensemble_country_holdout_split.json").write_text(
+            json.dumps(stack_holdout_split, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+
+    observed = observed_all.copy()
     if "is_observed" in observed:
         observed = observed.loc[
             observed.is_observed.astype(str).str.lower().isin(["true", "1"])
@@ -587,12 +676,29 @@ def main() -> None:
             "frozen real-time vintages."
         ),
     }
+    if stack_manifest is not None:
+        manifest["FertilityForecastStack"] = {
+            "weight_manifest": stack_manifest,
+            "coverage": stack_coverage,
+            "historical_validation": "ensemble_historical_validation.csv",
+            "country_cluster_bootstrap": "ensemble_country_bootstrap.csv",
+            "history_input_sha256": {
+                name: hashlib.sha256(path.read_bytes()).hexdigest()
+                for name, path in history_paths.items()
+            },
+            "training_cutoff": f"observed target year < {args.origin}",
+            "validation_origins": [2000, 2006],
+            "bootstrap_replicates": 5000,
+            "country_holdout_scores": "ensemble_country_holdout_scores.csv",
+            "country_holdout_bootstrap": "ensemble_country_holdout_bootstrap.csv",
+            "country_holdout_split": stack_holdout_split,
+        }
     (args.outdir / "manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8"
     )
 
     lines = [
-        "# Современный backtest TFR: пять моделей на фактических данных 2024–2025",
+        "# Современный backtest TFR: пять внешних моделей и FertilityForecastStack",
         "",
         f"Forecast origin ABM/NeuralTFR/PooledSplineQR/BayesTFR — {args.origin}; IHME GBD 2021 — origin 2021.",
         f"WPP release — {args.release}; primary observed window — {primary}.",
@@ -603,11 +709,73 @@ def main() -> None:
         "IHME GBD: published Reference scenario; central value is the source val field, with 95% bounds only.",
         "ABM calibration source is tracked per country-year. WPP-ASFR fallback trajectories are distinguished from empirical-TFR calibrated trajectories and their counts in the five-model cohort are shown below.",
         "",
-        "## Метрики на общей выборке пяти моделей",
+        "## Метрики на общей выборке всех доступных методов",
         "",
         "| Окно | Модель | Стран | Ячеек | MAE | RMSE | sMAPE | Bias | Покрытие 80% | Покрытие 95% | Winkler 80 | Winkler 95 | Взвешенный MAE |",
         "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
+    if stack_manifest is not None:
+        lines += [
+            "",
+            "## FertilityForecastStack: leakage-safe horizon-banded quantile ensemble",
+            "",
+            f"Training targets are strictly before origin {args.origin}; latest training target year: {stack_manifest['training_target_year_max']}.",
+            "Weights minimize country-balanced MAE with simplex constraints and shrinkage toward equal weights. Weights are fitted separately for horizons 1–5, 6–10 and 11–15 years; sparse bands fall back to global weights.",
+            "Rows with fewer available base forecasts use renormalized weights over the available components. The output records component_count and components_used; one-model fallback rows are not treated as three-model ensemble evidence.",
+            "",
+            "| Rolling origin | Model | Countries | Cells | MAE | RMSE | Bias |",
+            "|---:|---|---:|---:|---:|---:|---:|",
+        ]
+        for row in stack_validation.sort_values(["origin", "model"]).itertuples(index=False):
+            lines.append(
+                f"| {row.origin} | {row.model} | {row.n_countries} | {row.n_cells} | "
+                f"{row.MAE:.4f} | {row.RMSE:.4f} | {row.bias:+.4f} |"
+            )
+        lines += [
+            "",
+            "Paired 95% confidence intervals resample whole ISO3 country clusters; country-years within each country are kept together.",
+            "",
+            "| Origin | Baseline | Countries | Stack − baseline country-macro MAE | 95% CI | P(stack MAE lower) |",
+            "|---:|---|---:|---:|---:|---:|",
+        ]
+        for row in stack_bootstrap.itertuples(index=False):
+            lines.append(
+                f"| {row.origin} | {row.baseline_model} | {row.n_countries} | "
+                f"{row.stack_minus_baseline_country_macro_mae:+.4f} | "
+                f"[{row.mae_ci95_low:+.4f}; {row.mae_ci95_high:+.4f}] | "
+                f"{row.bootstrap_probability_stack_lower_mae:.3f} |"
+            )
+        lines += [
+            "",
+            "## Country-held-out validation",
+            "",
+            f"Holdout: {stack_holdout_split['holdout_country_count']} countries; weight fitting: {stack_holdout_split['training_country_count']} other countries; deterministic seed {stack_holdout_split['holdout_seed']}. No held-out country's target values enter weight fitting.",
+            "",
+            "| Origin | Model | Held-out countries | Cells | MAE | RMSE | Country-macro MAE |",
+            "|---:|---|---:|---:|---:|---:|---:|",
+        ]
+        for row in stack_holdout_scores.sort_values(["origin", "model"]).itertuples(index=False):
+            lines.append(
+                f"| {row.origin} | {row.model} | {row.n_countries} | {row.n_cells} | "
+                f"{row.MAE:.4f} | {row.RMSE:.4f} | {row.country_macro_MAE:.4f} |"
+            )
+        lines += [
+            "",
+            "| Origin | Baseline | Held-out countries | Stack − baseline country-macro MAE | 95% CI | P(stack MAE lower) |",
+            "|---:|---|---:|---:|---:|---:|",
+        ]
+        for row in stack_holdout_bootstrap.itertuples(index=False):
+            lines.append(
+                f"| {row.origin} | {row.baseline_model} | {row.n_countries} | "
+                f"{row.stack_minus_baseline_country_macro_mae:+.4f} | "
+                f"[{row.mae_ci95_low:+.4f}; {row.mae_ci95_high:+.4f}] | "
+                f"{row.bootstrap_probability_stack_lower_mae:.3f} |"
+            )
+        lines += [
+            "",
+            "The historical validation origins are retrospective pseudo-real-time tests using current revised source vintages. The country-held-out split is deterministic, and the same held-out countries are scored at each origin. These are candidate diagnostics, not a fully vintage-frozen historical forecast test.",
+            "",
+        ]
     for row in scores.sort_values(["window", "model"]).itertuples(index=False):
         def shown(value, digits=4):
             return "n/a" if pd.isna(value) else f"{value:.{digits}f}"

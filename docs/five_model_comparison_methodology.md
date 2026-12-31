@@ -1,8 +1,9 @@
-# Methodological comparison of five fertility forecasting approaches
+# Methodological comparison: five reference methods and a derived ensemble
 
-This document defines what is compared in FertilityForecastLab. It separates forecast
-accuracy, uncertainty calibration and long-run scenario divergence. A single leaderboard
-across every origin and horizon would be statistically misleading.
+This document defines how the five external reference methods and the optional derived
+FertilityForecastStack are compared in FertilityForecastLab. It separates forecast accuracy,
+uncertainty calibration and long-run scenario divergence. A single leaderboard across every
+origin and horizon would be statistically misleading.
 
 ## Model passports
 
@@ -13,6 +14,7 @@ across every origin and horizon would be statistically misleading.
 | PooledSplineQR | Pooled quantile regression with a linear-spline basis and coefficients shared across countries | End-of-history TFR level plus the three most recent annual changes; direct 15-year forecast | 50th predictive quantile | Quantile spread from the fitted pooled predictive model; no separate Bayesian posterior |
 | BayesTFR | Bayesian hierarchical fertility-transition model with Phase II and Phase III | Annual or five-year TFR histories; posterior forecasts depend on input vintage and MCMC configuration | Must be identified by release: the published WPP2024 projection uses a mean trajectory; historical upstream summaries may carry an explicit median; the custom 2023–2100 run reports posterior summaries | Posterior predictive uncertainty, conditional on model, prior, data and MCMC convergence |
 | IHME GBD 2021 | Global Burden of Disease fertility model, published Reference scenario | Source origin 2021; forecasts for 2022–2100; 204 source countries/territories | Source val field; it is not relabelled as a posterior median | Published 95% uncertainty bounds only; the adapter does not invent an 80% interval |
+| FertilityForecastStack | Derived, non-negative horizon-banded quantile barycenter of NeuralTFR, PooledSplineQR and ABM | Forecast origin supplied at run time; up to 15 years; country-balanced MAE weights fitted only on outcomes strictly before origin | Weighted 50th quantile of available component forecasts | Quantile spread of the weighted component quantile curves; this is not an exact mixture posterior |
 
 ### ABM v0.2
 
@@ -92,7 +94,7 @@ not country-specific GBD values or country-level GBD availability.
 | Experiment | Methods | Targets / horizon | Valid interpretation |
 |---|---|---|---|
 | Historical pseudo-real-time backtest | ABM, NeuralTFR, PooledSplineQR, BayesTFR | Origins 1995, 2000, 2006; 15 leads per origin; observed outcomes on exact four-model common cells | Retrospective error, interval score and quantile calibration; source data are current revisions cut at each origin, not fully frozen historical vintages |
-| Modern observed-outcome benchmark | ABM, NeuralTFR, PooledSplineQR, WPP2024 BayesTFR, IHME GBD 2021 | Observed 2024 (primary), 2024–2025 (extended; 2025 sparse) | Realized short-horizon error on the exact five-model common country-year cohort; calendar-year aligned but information cutoffs differ |
+| Modern observed-outcome benchmark | ABM, NeuralTFR, PooledSplineQR, WPP2024 BayesTFR, IHME GBD 2021, FertilityForecastStack | Observed 2024 (primary), 2024–2025 (extended; 2025 sparse); direct paths available through 2038 | Realized short-horizon error on the exact six-method common country-year cohort; calendar-year aligned but information cutoffs differ |
 | Long-run scenario | ABM, NeuralTFR, PooledSplineQR, custom BayesTFR, IHME GBD 2021 | 2024–2038 five-way; 2039–2100 ABM/BayesTFR/IHME only | Scenario divergence, uncertainty width and sensitivity—not 2100 forecast accuracy |
 | Same-origin refresh | NeuralTFR-2025, PooledSplineQR-2025 | Same training panel truncated at 2025; direct 2026–2040 forecast | Difference between two forecast paths and interval widths on their common country-years; not an accuracy ranking because future observed TFR is unavailable |
 
@@ -124,6 +126,8 @@ The scoring functional matters:
 
 - ABM, NeuralTFR and PooledSplineQR provide median/quantile central forecasts; median
   pinball and median calibration are meaningful for them.
+- FertilityForecastStack is a weighted quantile barycenter of those three methods, so its
+  central value is a median-like weighted quantile and its intervals are assessed empirically.
 - The published WPP2024 BayesTFR central estimate is a mean trajectory.
 - IHME val is a source central estimate, not a documented posterior median.
 
@@ -142,8 +146,9 @@ Small cohorts (especially 2025) yield unstable intervals and low power.
 
 ## Interpretation rules
 
-1. The modern five-model comparison is not a same-origin tournament: IHME has origin
-   2021 and other methods origin 2023.
+1. The modern reference comparison is not a same-origin tournament: IHME has origin
+   2021 and other methods, including the stack, use origin 2023. The stack is scored only
+   when all five reference methods also have a valid observed country-year.
 2. Historical backtests use modern revised histories clipped at forecast origin. They
    are pseudo-real-time, not exact vintage-matched backtests.
 3. Common-cohort scores apply only to country-year cells with an observed outcome and
@@ -165,3 +170,20 @@ Small cohorts (especially 2025) yield unstable intervals and low power.
   https://arxiv.org/abs/2605.23858
 - WPP2024 BayesTFR source: PPgp/wpp2024@2da7768ae64fc74105d3f9e98f9a74d37b62f99a
 - IHME GBD 2021 study: https://doi.org/10.1016/S0140-6736(24)00550-6
+
+
+## Derived ensemble: FertilityForecastStack
+
+FertilityForecastStack is documented separately in [the stack specification](fertility_forecast_stack.md).
+It uses NeuralTFR, PooledSplineQR and ABM; BayesTFR received approximately zero weight in
+preliminary non-negative historical fits, while IHME GBD 2021 is not mixed into pre-2021
+training because its published origin differs and its country-level values are restricted.
+Weights are fitted on country-balanced MAE with simplex constraints, mild shrinkage toward
+equal weights, and separate lead bands 1–5, 6–10 and 11–15. Sparse lead bands use global
+weights. Every training outcome year must be strictly earlier than the deployment origin.
+
+At forecast time, the weights are renormalized over available component forecasts. The
+output records component_count and components_used, so a one-model or two-model fallback
+is distinguishable from a full stack. The current evidence is promising but limited to two
+rolling historical test origins and a one-year modern diagnostic; it does not yet establish
+universal superiority over NeuralTFR or PooledSplineQR.

@@ -1,0 +1,65 @@
+{
+  "schema_version": "1.0.0",
+  "model": "FertilityForecastStack",
+  "version": "0.1.0",
+  "forecast_origin": 2023,
+  "training": {
+    "training_rows": 8250,
+    "training_countries": 214,
+    "training_origin_min": 1995,
+    "training_origin_max": 2006,
+    "training_target_year_max": 2021,
+    "training_target_year_strictly_before_origin": true,
+    "weight_objective": "country-balanced MAE with L2 shrinkage toward equal weights",
+    "regularization": 0.005,
+    "minimum_band_rows": 150,
+    "minimum_band_countries": 30
+  },
+  "base_models": [
+    "NeuralTFR",
+    "PooledSplineQR",
+    "ABM"
+  ],
+  "global_weights": {
+    "NeuralTFR": 0.34839544920478144,
+    "PooledSplineQR": 0.3513532675635238,
+    "ABM": 0.3002512832316948
+  },
+  "horizon_bands": {
+    "1-5": {
+      "weights": {
+        "NeuralTFR": 0.423747,
+        "PooledSplineQR": 0.465448,
+        "ABM": 0.110805
+      },
+      "fallback_to_global": false
+    },
+    "6-10": {
+      "weights": {
+        "NeuralTFR": 0.395282,
+        "PooledSplineQR": 0.327065,
+        "ABM": 0.277653
+      },
+      "fallback_to_global": false
+    },
+    "11-15": {
+      "weights": {
+        "NeuralTFR": 0.285973,
+        "PooledSplineQR": 0.352687,
+        "ABM": 0.36134
+      },
+      "fallback_to_global": false
+    }
+  },
+  "reference_sources": {
+    "historical_forecasts_workflow_run": 52812364358,
+    "modern_forecast_validation_workflow_run": 52812364455,
+    "neural_and_spline_source_commit": "376fb7611a368f9e79d739a36612981cc35e77d7",
+    "wpp2024_source_commit": "2da7768ae64fc74105d3f9e98f9a74d37b62f99a"
+  },
+  "limitations": [
+    "Reference weights are trained on revised historical source vintages clipped at each origin, not fully frozen real-time vintages.",
+    "This file records the origin-2023 fit; every benchmark run re-estimates weights from its supplied history inputs.",
+    "The quantile barycenter is not an exact mixture-distribution posterior and weights are not posterior probabilities."
+  ]
+}

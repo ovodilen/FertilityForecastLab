@@ -128,3 +128,14 @@ The separate all-territory ABM scenario (237 WPP areas through 2100) with the cu
 ## Scientific status
 
 The agent model is a fertility-focused reconstruction, not the original authors' 193-country digital twin. The paper does not disclose its full birth-probability equations, parameter estimates, initial micro-population or source code. Any statement of parity with or superiority to published NeuralTFR must be supported by full-country leakage-controlled backtests and independent behavioural calibration.
+
+
+## FertilityForecastStack — research candidate v0.1.0
+
+- Added a horizon-banded, non-negative quantile ensemble of NeuralTFR, PooledSplineQR and ABM v0.2. The learned weights minimize country-balanced MAE with simplex constraints and shrinkage toward equal weights.
+- Fitting is leakage-aware: both forecast origin and actual target year must be strictly earlier than the deployment origin. Lead bands 1–5, 6–10 and 11–15 fall back to global weights when sample thresholds are not met.
+- Inference keeps partial coverage usable by renormalizing weights over available components; each output row records component_count and components_used.
+- Local exploratory revalidation on 30 December 2026: historical rolling-origin MAE/RMSE at origins 2000 and 2006 were 0.2441/0.3680 and 0.1986/0.2961 respectively. At origin 2006, a 5,000-replicate country-cluster bootstrap shows lower country-macro MAE than PooledSplineQR (95% interval −0.0097 to −0.0006 TFR), but not a conclusive advantage over NeuralTFR (−0.0092 to +0.0006).
+- The 2024 non-IHME diagnostic cohort (69 countries) gave MAE/RMSE 0.0981/0.1787 for the stack versus 0.0986/0.1843 for NeuralTFR; the bootstrap difference includes zero. This is not a complete six-method result.
+- The WPP2024 benchmark workflow is extended to train and score the stack alongside all five reference methods. The final six-method scores will only be claimed after that workflow succeeds on main.
+- Scientific status: promising candidate; not yet established as the most accurate model. A deterministic 20% country-held-out diagnostic now exists, but 95% country-cluster intervals overlap zero versus NeuralTFR and PooledSplineQR. More holdout seeds, rolling origins and the full six-method common-cohort benchmark remain required.
