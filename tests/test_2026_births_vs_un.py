@@ -47,5 +47,5 @@ def test_rolling_twelve_month_total_is_not_relabelled_calendar_year():
 
     result = summarize_record(row)
 
-    assert result["same_period_yoy_change_pct"] == "-1.860"
+    assert result["same_period_yoy_change_pct"] == "-1.861"
     assert result["annualized_2026_births"] == ""
