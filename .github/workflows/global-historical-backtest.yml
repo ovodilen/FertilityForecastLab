@@ -108,6 +108,7 @@ jobs:
             --observed data/processed/empirical_tfr.csv \
             --origins 1995 2000 2006 \
             --expected-country-count 237 \
+            --workers 4 \
             --horizon 15 \
             --replicates 10 \
             --agents-per-age 32 \
