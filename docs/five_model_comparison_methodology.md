@@ -18,7 +18,7 @@ origin and horizon would be statistically misleading.
 
 ### ABM v0.2
 
-The ABM initializes its single-age stocks from WPP female population counts, not person-year exposure. It estimates simulated annual person-years from the beginning-of-year stock and age-specific `qx` using a `1 - qx/2` approximation (uniform deaths within the year, no migration). WPP's published person-year exposure remains a distinct source measure and must not be substituted for the population stock. Fertility and survival events are sampled at the
+The ABM initializes its single-age stocks from WPP female population counts, not person-year exposure. It estimates simulated annual person-years over each annual transition from the WPP reference-date stock and age-specific `qx` using a `1 - qx/2` approximation (uniform deaths within the year, no migration). WPP's published person-year exposure remains a distinct source measure and must not be substituted for the population stock. Fertility and survival events are sampled at the
 representative-agent level; the weights translate events into represented population
 counts. Modern-vintage scoring used 100 stochastic replicates and 32 representatives
 per age. The 15-year historical backtest uses 10 replicates under the same structural
