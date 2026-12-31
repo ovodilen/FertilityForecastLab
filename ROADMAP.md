@@ -56,6 +56,7 @@ Status values: **OPEN**, **IN PROGRESS**, **BLOCKED**, **VALIDATION**, **DONE**.
 | R1-04 | P1 | OPEN | Expand rolling-origin and country/region validation | Broad set of origins and demographic regimes; repeated holdouts; country-cluster inference |
 | R1-05 | P1 | OPEN | Proper probabilistic evaluation and distribution calibration | Pinball/WIS/CRPS, PIT/quantile reliability, interval width and country/horizon strata are reported |
 | R1-06 | P1 | OPEN | Add strong demographic baselines | Persistence, drift, frozen ASFR, ASFR trend and cohort-component baselines included on matched samples |
+| R1-07 | P1 | IN PROGRESS | Run-scoped result and artifact integrity | Every uploaded table/report is regenerated from the same run's forecasts and observed panel; no stale checked-in outputs are bundled with current metrics |
 | R2-01 | P2 | OPEN | Cohort-component population forecast layer | Births, deaths, migration and age-sex stocks reconcile annually |
 | R2-02 | P2 | OPEN | Phase-aware long-run fertility transition model | Long-run levels and transitions are estimated, stress-tested and validated on pseudo-historical forecasts |
 | R2-03 | P2 | VALIDATION | FertilityForecastStack | Additional rolling origins, repeated country holdouts and proper-score ensemble calibration establish robust gain |
@@ -70,7 +71,7 @@ Status values: **OPEN**, **IN PROGRESS**, **BLOCKED**, **VALIDATION**, **DONE**.
 2. **R0-02:** validate the ABM population-stock/exposure correction on the new matched WPP panel before further behavioural additions.
 3. **R0-03 / R0-04:** repair simulation semantics and uncertainty before treating ABM intervals or long-run scenarios as decision-grade.
 4. **R1-01 / R1-02:** make ASFR and births first-class model outputs; keep TFR as a derived indicator.
-5. **R1-03–R1-06:** strengthen evaluation before promoting any model or changing ensemble weights.
+5. **R1-03–R1-07:** strengthen temporal validation, probabilistic evaluation, demographic baselines and run-scoped artifact integrity before promoting any model or changing ensemble weights.
 6. Revisit long-run mechanisms, the neural architecture and the ensemble only after the data and evaluation gates are satisfied.
 
 ## Review checklist for each PR
