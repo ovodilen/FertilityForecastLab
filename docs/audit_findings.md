@@ -119,6 +119,13 @@ Successful CI establishes software checks, not scientific validity. Current docu
 **Issue:** no complete, harmonized, worldwide 2026 actual birth total is available at this date. Comparing country partial totals directly with annual projections would be invalid.  
 **Correction:** store each official observation with exact dates and status; nowcast annual totals only where same-period prior-year counts and prior-year full-year actuals are available. Keep a country coverage denominator and publish a global deviation only after sufficiently complete, definition-compatible actuals are available.
 
+### F-16 — Current-run pilot artifacts can include stale checked-in reports
+**Roadmap:** R1-07  
+**Severity:** High  
+**Evidence:** data-pilot run `53055992106` (ABM stock/exposure correction, commit `19585ace329e893fd182121d413776a4d7ce496b`) generated a fresh `reports/pilot/README.md` with ABM MAE 0.2866, but the same uploaded artifact also contained legacy `paired_comparisons_v02.csv`, `country-mae-v02.csv` and `v0.2-representative-agent-results.md` from earlier snapshots. The README and the co-packaged legacy files therefore described different runs and different ABM results.  
+**Issue:** a user downloading the workflow artifact could combine the new model score with a stale country table or stale paired comparison and believe all outputs describe one experiment. This defeats the source-manifest and reproducibility guarantees even when the code and CI pass.  
+**Correction:** generate country-level scores from the exact common-cohort forecast frame in the same run; use an explicit artifact allowlist of freshly generated outputs; keep historical reports in their documented repository location but do not upload them as if they were current-run outputs. Add tests for the country-score generator and a CI/workflow check that the artifact list contains only the current run's outputs. The pilot artifact was corrected in the R1-07 implementation branch; this finding remains open until the workflow run passes and a downloaded artifact is inspected.
+
 ## Existing strengths to preserve
 
 - Source manifests, checksums and pinned external reference commits.
