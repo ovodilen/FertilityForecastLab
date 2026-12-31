@@ -11,7 +11,11 @@ This repository implements five external reference methods, one derived ensemble
 5. **IHME GBD 2021:** the Global Burden of Disease fertility model's published Reference-scenario forecast, used as an external pinned reference from the NeuralTFR source checkout. It is not re-estimated by this project: https://doi.org/10.1016/S0140-6736(24)00550-6
 6. **FertilityForecastStack:** a horizon-banded, country-balanced quantile ensemble of NeuralTFR, PooledSplineQR and ABM v0.2. It learns non-negative weights only from observed outcomes earlier than the forecast origin and records one-/two-model fallback rows separately. See [the stack specification and validation](docs/fertility_forecast_stack.md).
 
+**Scientific governance:** [ROADMAP.md](ROADMAP.md) is the authoritative research roadmap and required review checklist; [the audit findings register](docs/audit_findings.md) records unresolved methodological weaknesses and acceptance criteria. Every material change must update both.
+
 **Methodology:** see [the model comparison framework](docs/five_model_comparison_methodology.md) for reference-model definitions, forecast origins, central functionals, uncertainty interpretation and valid comparison scopes; see [FertilityForecastStack](docs/fertility_forecast_stack.md) for the learned ensemble.
+
+**2026 live births monitor:** [2026 births versus UN WPP2024](docs/2026_births_vs_un_wpp2024.md) records official partial-year national observations, transparent annualized estimates where supportable, and the frozen UN medium-variant benchmark. It explicitly does not claim a worldwide 2026 actual before national reporting is complete.
 
 ## Get started
 
@@ -25,7 +29,7 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
-GitHub Actions passes **64 Python tests** on `main`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346505
+See the latest [main-branch Python test workflow](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52934835660) for the current result. The historical test count and run IDs in older report snapshots are not the current CI status.
 
 ## Real data and reproducibility
 

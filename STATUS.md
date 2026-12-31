@@ -139,3 +139,25 @@ The agent model is a fertility-focused reconstruction, not the original authors'
 - The 2024 non-IHME diagnostic cohort (69 countries) gave MAE/RMSE 0.0981/0.1787 for the stack versus 0.0986/0.1843 for NeuralTFR; the bootstrap difference includes zero. This is not a complete six-method result.
 - The WPP2024 benchmark workflow is extended to train and score the stack alongside all five reference methods. The final six-method scores will only be claimed after that workflow succeeds on main.
 - Scientific status: promising candidate; not yet established as the most accurate model. A deterministic 20% country-held-out diagnostic now exists, but 95% country-cluster intervals overlap zero versus NeuralTFR and PooledSplineQR. More holdout seeds, rolling origins and the full six-method common-cohort benchmark remain required.
+
+
+
+## 2027-01-01 scientific roadmap baseline
+
+The project now uses [`ROADMAP.md`](ROADMAP.md) as the authoritative development plan and [`docs/audit_findings.md`](docs/audit_findings.md) as the unresolved scientific findings register. These must be checked and updated in every substantive model/data PR.
+
+Initial high-priority items:
+- **R0-01:** develop a source-aware measurement model; the median empirical TFR panel remains a useful baseline, not a fully harmonized latent-truth series.
+- **R0-02:** correct the ABM distinction between population stock and person-year exposure.
+- **R0-03/R0-04:** repair representative-agent event sampling, parity initialization and uncertainty decomposition.
+- **R0-05:** build the official 2026 births monitor against a frozen WPP2024 medium-variant baseline.
+- **R1-01/R1-02:** move toward coherent ASFR-first forecasting and separate period, tempo, cohort and absolute-birth outcomes.
+- **R1-03–R1-06:** strengthen vintage-matched backtesting, temporal/country holdouts, proper probabilistic scores and demographic baselines.
+
+### 2026 births monitoring — initial snapshot
+
+Added a sourced partial-year snapshot in `data/sources/births_2026_partial_vs_wpp2024.csv`, methodology and limitations in `docs/2026_births_vs_un_wpp2024.md`, and a reproducible summarizer in `scripts/summarize_2026_births_vs_un.py`.
+
+As of 1 January 2027, the worldwide actual-versus-UN deviation for 2026 is **not yet observable**: the snapshot contains provisional national partial-year and rolling-12-month observations, not complete worldwide calendar-year counts. A simple prior-year seasonal-share nowcast is computed only where same-period and full-prior-year counts are available. Direct ingestion and verification of the raw UN WPP2024 births indicator remains outstanding.
+
+This is an initial implementation of R0-05, not its completion. The first PR must pass the project test workflow before merge.
