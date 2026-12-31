@@ -3,7 +3,7 @@ import pandas as pd
 from fertility_lab.wpp import WPP_FILES, manifest_paths, _measure_chunks
 
 
-def test_manifest_finds_five_wpp_inputs_and_togo_update():
+def test_manifest_finds_all_wpp_inputs_and_togo_update():
     wanted = list(WPP_FILES.values()) + ["WPP2024_CSV_files_update.zip"]
     manifest = {"Folders": [{"MajorGroup": [{"SubGroup": [{"Item": [{"File": [
         {"Path": f"assets/{name}"} for name in wanted
