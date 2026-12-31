@@ -14,7 +14,11 @@ def synthetic_inputs():
             rate = 0.09 * np.exp(-0.005 * (year - 2000)) * np.exp(-((age - 28) / 11) ** 2 / 2)
             rows.append({"year": year, "age": age, "asfr_per_woman_year": rate})
     hist = pd.DataFrame(rows)
-    pop = pd.DataFrame({"age": np.arange(101), "female_exposure_thousands": np.full(101, 2.0)})
+    pop = pd.DataFrame({
+        "age": np.arange(101),
+        "female_population_thousands": np.full(101, 2.4),
+        "female_exposure_thousands": np.full(101, 2.0),
+    })
     mortality = pd.DataFrame({"age": np.arange(101), "female_qx": np.full(101, 0.005)})
     return hist, pop, mortality
 
@@ -28,11 +32,12 @@ def test_replicate_seed_is_stable_and_separate_by_country_origin_and_replicate()
     assert first != _replicate_seed(4321, "RUS", 2006, 0)
 
 
-def test_initial_agent_weights_match_population_exposure():
+def test_initial_agent_weights_match_population_stock_not_exposure():
     hist, pop, _ = synthetic_inputs()
     cfg = ABMConfig(agents_per_age=8)
     agents = make_initial_agents(pop, hist, 2023, cfg, np.random.default_rng(42))
-    assert np.sum(agents.weight) == pytest_approx(pop.female_exposure_thousands.sum() * 1000)
+    assert np.sum(agents.weight) == pytest_approx(pop.female_population_thousands.sum() * 1000)
+    assert np.sum(agents.weight) != pytest_approx(pop.female_exposure_thousands.sum() * 1000)
     assert int(agents.agent_count.sum()) == len(pop) * cfg.agents_per_age
     assert np.allclose(agents.weight, agents.agent_count * agents.unit_weight)
     assert agents.age.min() == 0 and agents.age.max() == 100
@@ -43,6 +48,12 @@ def pytest_approx(value):
     return pytest.approx(value, rel=1e-10)
 
 
+def test_asfr_birth_probability_and_person_year_denominator_use_midyear_mortality():
+    qx = np.array([0.0, 0.10, 0.20])
+    np.testing.assert_allclose(_person_year_exposure_fraction(qx), [1.0, 0.95, 0.90])
+    assert _birth_probability_from_asfr(0.10, 0.10) == pytest_approx(0.095)
+
+
 def test_simulation_returns_finite_nonnegative_tfr():
     hist, pop, mortality = synthetic_inputs()
     cfg = ABMConfig(agents_per_age=8)
@@ -51,6 +62,7 @@ def test_simulation_returns_finite_nonnegative_tfr():
     assert np.isfinite(result.tfr).all()
     assert (result.tfr >= 0).all()
     assert (result.female_exposure_15_49 > 0).all()
+    assert result.female_exposure_15_49.iloc[0] == pytest_approx(84_000 * 0.9975)
 
 
 def test_ensemble_has_quantile_ordering_and_common_schema():
