@@ -33,3 +33,24 @@ def test_pooled_score_group_calculates_point_and_interval_metrics():
     assert score["RMSE"] == pytest.approx(0.1)
     assert score["coverage_80"] == 1.0
     assert score["coverage_95"] == 1.0
+
+
+def test_country_score_table_is_fresh_and_uses_common_country_rows():
+    module = load_module()
+    frame = pd.DataFrame({
+        "model": ["ABM", "ABM", "ABM", "Neural", "Neural", "Neural"],
+        "iso3": ["RUS", "RUS", "USA", "RUS", "RUS", "USA"],
+        "tfr": [1.4, 1.2, 1.8, 1.4, 1.2, 1.8],
+        "median": [1.5, 1.0, 1.7, 1.4, 1.3, 1.9],
+    })
+
+    result = module.country_score_table(frame)
+
+    assert list(result.columns) == [
+        "model", "iso3", "n_country_years", "MAE", "RMSE", "bias"
+    ]
+    abm_rus = result.loc[(result.model == "ABM") & (result.iso3 == "RUS")].iloc[0]
+    assert abm_rus.n_country_years == 2
+    assert abm_rus.MAE == pytest.approx(0.15)
+    assert abm_rus.bias == pytest.approx(-0.05)
+    assert len(result) == 4
