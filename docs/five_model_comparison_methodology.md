@@ -18,11 +18,7 @@ origin and horizon would be statistically misleading.
 
 ### ABM v0.2
 
-The ABM initializes its single-age stocks from WPP female population counts, not person-year exposure. It estimates simulated annual person-years over each annual transition from the WPP reference-date stock and age-specific `qx` using a `1 - qx/2` approximation (uniform deaths within the year, no migration). WPP's published person-year exposure remains a distinct source measure and must not be substituted for the population stock. Fertility and survival events are sampled at the
-representative-agent level; the weights translate events into represented population
-counts. Modern-vintage scoring used 100 stochastic replicates and 32 representatives
-per age. The 15-year historical backtest uses 10 replicates under the same structural
-version, so its tail quantiles are less stable than the 100-replicate modern run.
+The ABM initializes its single-age stocks from WPP female population counts, not person-year exposure. It estimates simulated annual person-years over each annual transition from the WPP reference-date stock and age-specific `qx` using a `1 - qx/2` approximation (uniform deaths within the year, no migration). WPP's published person-year exposure remains a distinct source measure and must not be substituted for the population stock. The R0-03 development candidate represents women as compressed latent-state groups with exact integer person counts and unit weights; birth and survival events are drawn over those person counts. `agents_per_age` controls latent-state prototype resolution, not event-trial count. Previously published historical/modern scores were produced by the pre-R0-03 weighted-representative event mechanism and remain audit baselines until the candidate is validated on matched historical and modern cohorts.
 
 Observed empirical TFR is used to calibrate country fertility schedules when a valid
 history is available; seven WPP areas fall back to WPP age-specific fertility schedules
