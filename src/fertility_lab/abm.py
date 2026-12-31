@@ -1,8 +1,7 @@
 """Compressed person-state fertility microsimulation.
 
 The model is an explicit reconstruction of the published high-level design,
-not the unpublished original simulator. It uses representative female-agent
-cohorts with parity and latent behavioural/socio-economic attributes.
+not the unpublished original simulator. It uses compressed person-state groups with parity and latent behavioural/socio-economic attributes.
 """
 from __future__ import annotations
 
@@ -213,7 +212,7 @@ def _calibrate_intercepts(
     target_probabilities: dict[int, float],
     config: ABMConfig,
 ) -> dict[int, float]:
-    """Calibrate agent-level birth probabilities to exposure-adjusted age targets."""
+    """Calibrate person-state birth probabilities to exposure-adjusted age targets."""
     eta_all = _linear_predictor(agents, config)
     weights_all = agents["weight"].to_numpy(dtype=float)
     ages = agents["age"].to_numpy(dtype=int)
