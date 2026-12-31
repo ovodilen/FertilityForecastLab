@@ -1,3 +1,5 @@
+> **ABM implementation note (2027-01-01):** this report's ABM scores predate the R0-02 population-stock/exposure correction and are an archived audit baseline, not validation of the corrected model.
+
 # Four-model historical backtest: completed results
 
 **Primary run:** [global-historical-backtest #52711393275](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52711393275), successful.
