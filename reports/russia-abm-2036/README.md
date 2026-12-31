@@ -1,3 +1,5 @@
+> **Archived implementation note (2027-01-01):** these runs predate the R0-02 correction separating WPP population stocks from person-year exposure. Their numerical results are audit baselines, not validation of the corrected ABM.
+
 # Russia: ABM fertility-source comparison, 2024–2036
 
 ## Experimental design

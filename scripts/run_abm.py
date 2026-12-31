@@ -38,10 +38,10 @@ def main():
     if country_observed[country_observed.year <= args.origin].empty:
         raise SystemExit(f"No empirical TFR observations for {args.country} through {args.origin}")
     fertility = scale_asfr_to_observed_tfr(fertility, country_observed, args.origin)
-    population = country[country.year == args.origin][["age", "female_exposure_thousands"]]
+    population = country[country.year == args.origin][["age", "female_population_thousands"]]
     mortality = country[country.year == args.origin][["age", "female_qx"]].dropna()
     if population.empty or mortality.empty:
-        raise SystemExit(f"Need exposure and female qx data for {args.country} in {args.origin}")
+        raise SystemExit(f"Need female population stock and female qx data for {args.country} in {args.origin}")
     raw_config = json.loads(args.config.read_text(encoding="utf-8"))
     raw_config["agents_per_age"] = args.agents_per_age
     raw_config["seed"] = args.seed

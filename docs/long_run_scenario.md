@@ -1,5 +1,9 @@
 # Long-run fertility scenario protocol (origins 2021/2023; forecasts 2022–2100)
 
+## ABM implementation-vintage note
+
+The previously published long-run ABM artifact was produced by the pre-R0-02 implementation, which initialized its weighted agents from WPP female person-year exposure. The corrected implementation initializes from WPP single-age female population stocks and estimates simulated person-years separately from stocks and age-specific mortality. Existing 2023–2100 ABM results are therefore archived audit baselines until the long-run workflow is rerun with the corrected code. Do not mix the prior trajectory with forecasts from the corrected implementation.
+
 ## Purpose
 
 This scenario compares five published/modelled paths through 2038; it is deliberately **not** a same-origin validated forecast contest to 2100:
@@ -14,7 +18,7 @@ This scenario compares five published/modelled paths through 2038; it is deliber
 
 The workflow downloads the current WPP2024 single-age files and applies the UN 19 January 2026 Togo population-exposure correction. The observed empirical TFR panel is built from the pinned NeuralTFR input data. The BayesTFR historical input is cut at 2023 and uses annual country-year medians, with only internal gaps interpolated and country-specific last.observed.
 
-The scenario starts with the 2023 WPP female single-age exposure and 2023 female mortality schedule. Future mortality is supplied explicitly from WPP2024 Medium life-table values. The ABM's future fertility age profile is generated from its calibrated 2023 age schedule and damped age-specific trend; future observed TFR values are not used.
+The scenario initializes female agents from the 2023 WPP single-age female population stock and uses the 2023 female mortality schedule. Future person-years are estimated from simulated stocks and age-specific `qx` using a uniform-within-year mortality approximation. Future mortality is supplied explicitly from WPP2024 Medium life-table values. The ABM's future fertility age profile is generated from its calibrated 2023 age schedule and damped age-specific trend; future observed TFR values are not used.
 
 ## BayesTFR
 
@@ -77,7 +81,7 @@ The ABM starts with weighted representative female agents at 2023 and runs for e
 
 - 20 independent stochastic replicates;
 - 32 representative agents per single age (a compute-budget setting, not a population count);
-- the 2023 WPP female exposure and mortality schedule;
+- the 2023 WPP female population stock and mortality schedule; future person-years are estimated internally from simulated stocks and `qx`;
 - empirical-TFR harmonization through 2023 for the 230 territories with observed empirical TFR;
 - unchanged WPP age-specific ASFR as an explicit fallback for ESH, FLK, LKA, PSE, SDN, VAT and WLF, which have no observed empirical TFR in the pinned source file;
 - WPP2024 Medium female age-specific qx from 2024 onward;

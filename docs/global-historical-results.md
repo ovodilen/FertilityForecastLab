@@ -1,3 +1,5 @@
+> **ABM implementation note (2027-01-01):** this archived comparison predates the R0-02 population-stock/exposure correction. Its ABM numbers are retained for audit only and do not validate the corrected model.
+
 # Full-country historical fertility benchmark
 
 **Status:** archived pre-independent-seed baseline; a rerun with independent country-origin-replicate seeds is in progress.  

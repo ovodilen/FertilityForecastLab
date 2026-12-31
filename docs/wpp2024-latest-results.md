@@ -1,3 +1,5 @@
+> **ABM implementation note (2027-01-01):** the ABM numbers in this report were generated before the R0-02 stock/exposure correction. Treat them as an archived baseline; the modern comparison must be rerun with the updated stock-based ABM before using its scores as current evidence.
+
 # Modern-vintage WPP2024 benchmark: five fertility forecasting methods
 
 **Current design:** a five-model evaluation of observed TFR for 2024–2025 is wired into

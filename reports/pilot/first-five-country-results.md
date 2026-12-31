@@ -1,3 +1,5 @@
+> **Archived implementation note (2027-01-01):** this first pilot predates the R0-02 population-stock/exposure correction and is retained for audit only.
+
 > **Historical baseline only — ABM v0.1 (superseded).**
 >
 > The report below used aggregate-population binomial birth draws before the representative-agent correction. Its ABM point-error and interval estimates are retained for reproducibility/audit, but must not be interpreted as results for ABM v0.2. The current v0.2 rerun is tracked at https://github.com/ovodilen/FertilityForecastLab/actions/runs/52399974797.

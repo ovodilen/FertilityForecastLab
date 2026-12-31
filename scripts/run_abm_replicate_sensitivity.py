@@ -140,12 +140,12 @@ def build_draws(
 
             history = country.loc[country.year <= origin]
             at_origin = country.loc[country.year == origin]
-            population = at_origin[["age", "female_exposure_thousands"]]
+            population = at_origin[["age", "female_population_thousands"]]
             mortality = at_origin[["age", "female_qx"]].dropna()
             fertility = history[["year", "age", "asfr_per_woman_year"]]
             if population.empty or mortality.empty or fertility.asfr_per_woman_year.notna().sum() == 0:
                 raise ValueError(
-                    f"{code} origin={origin}: incomplete WPP exposure, mortality or ASFR"
+                    f"{code} origin={origin}: incomplete WPP population stock, mortality or ASFR"
                 )
             fertility, calibration_source = calibrate_asfr_to_observed_tfr(
                 fertility, country_observed, origin
@@ -190,7 +190,7 @@ def main() -> None:
 
     panel_columns = [
         "iso3", "year", "age", "asfr_per_woman_year",
-        "female_exposure_thousands", "female_qx",
+        "female_population_thousands", "female_qx",
     ]
     panel = pd.read_csv(args.panel, usecols=panel_columns, low_memory=False)
     observed = pd.read_csv(args.observed)

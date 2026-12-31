@@ -161,3 +161,12 @@ Added a sourced partial-year snapshot in `data/sources/births_2026_partial_vs_wp
 As of 1 January 2027, the worldwide actual-versus-UN deviation for 2026 is **not yet observable**: the snapshot contains provisional national partial-year and rolling-12-month observations, not complete worldwide calendar-year counts. A simple prior-year seasonal-share nowcast is computed only where same-period and full-prior-year counts are available. Direct ingestion and verification of the raw UN WPP2024 births indicator remains outstanding.
 
 This is an initial implementation of R0-05, not its completion. The first PR must pass the project test workflow before merge.
+
+
+## R0-02 — ABM population-stock/exposure correction in progress
+
+The ABM input panel now imports both WPP female population stocks (`PopulationBySingleAgeSex`) and female person-year exposure (`PopulationExposureBySingleAgeSex`) as separate columns. The ABM initializes representative women from the population stock. During each annual forecast step, it estimates person-years as the stock at the WPP reference date multiplied by `1 - qx/2`, assuming deaths are distributed uniformly within the year; birth-event probabilities are calibrated to this same exposure fraction. The assumption excludes migration and other within-year stock changes.
+
+The single-age WPP downloader now obtains both historical and Medium-variant population-stock files. ABM country, historical, long-run and replicate-sensitivity runners now pass the stock column rather than exposure. Regression tests assert that the two measures remain separate and that the simulated exposure adjustment is applied.
+
+**Validation status:** code and documentation are in the R0-02 implementation branch; CI and the global historical/modern/long-run scientific workflows must pass before this is accepted. All numerical ABM results earlier in this file and in historical reports were produced by the former exposure-as-stock implementation. They remain audit baselines and must not be presented as validation of the corrected model. The correction does not yet solve R0-03 (weighted-agent event variance/parity distribution), R0-04 (full uncertainty) or migration.

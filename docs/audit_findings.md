@@ -19,7 +19,7 @@ Successful CI establishes software checks, not scientific validity. Current docu
 **Severity:** Critical  
 **Evidence:** `src/fertility_lab/abm.py`, `make_initial_agents()` converts `female_exposure_thousands` into represented women. The code then advances those weighted representatives through survival and ageing.  
 **Issue:** female person-year exposure is a denominator/rate measure, not automatically a point-in-time population stock. It may approximate an average population under specific assumptions, but the model must not silently equate the two, particularly where migration and within-year population change matter.  
-**Correction:** initialize agents from a declared population stock (mid-year or start-year, consistently defined); use annual female exposure for ASFR calibration and birth calculations. Record the stock/exposure conversion when only one is available. Add accounting tests for age transitions, births and deaths.
+**Implementation in progress:** the ABM panel now imports WPP female population stocks separately from person-year exposure. Initial agents are weighted from the stock; simulated person-years use the midpoint-mortality approximation `stock × (1 - qx/2)`, and birth-event probabilities are calibrated to that same exposure fraction. Regression tests cover stock selection, separation of stock/exposure and the exposure adjustment. **Still required:** run the updated global historical, modern and long-run workflows; compare simulated person-years against WPP exposure where appropriate; add full births/deaths/cohort accounting and migration treatment. This finding is not closed until those validations are reviewed.
 
 ### F-02 — ABM stochastic events operate on weighted representatives
 **Roadmap:** R0-03  

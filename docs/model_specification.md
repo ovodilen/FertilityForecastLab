@@ -14,11 +14,11 @@ Each row in the compressed state table carries:
 - `unit_weight`: the number of real women represented by each one of those agents;
 - `weight = agent_count × unit_weight`: total represented female population.
 
-Initially, each single age receives `agents_per_age` representatives, each with expansion weight equal to the WPP female person-year exposure divided by that number. The synthetic attributes are drawn from explicit priors in `configs/abm_priors.json`. These priors are software starting assumptions, not observed microdata or parameter estimates from Makarov et al.
+Initially, each single age receives `agents_per_age` representatives, each with expansion weight equal to the WPP female population stock at the forecast origin divided by that number. The stock comes from `WPP2024_PopulationBySingleAgeSex` (the WPP mid-period population measure) and is distinct from the `WPP2024_PopulationExposureBySingleAgeSex` person-year denominator. Across each annual transition between WPP reference dates, ABM approximates person-year exposure as the reference-date stock at the start of the transition multiplied by `1 - qx/2`, assuming deaths are uniformly distributed within the year. Migration and other within-year stock changes are not represented in this exposure approximation. The synthetic attributes are drawn from explicit priors in `configs/abm_priors.json`. These priors are software starting assumptions, not observed microdata or parameter estimates from Makarov et al.
 
 Rows are compressed only when their simulated state **and unit expansion weight** agree. Their integer `agent_count` values are summed; their total `weight` is then recomputed. Keeping `unit_weight` in the grouping key matters: two women with the same social state but different expansion weights must not be treated as interchangeable.
 
-For each maternal age `a` at the forecast origin, an age-specific intercept `alpha[a, origin]` is calibrated by bisection so the weighted mean probability for women of age `a` reproduces the observed WPP ASFR for that age. The future age intercept evolves using an exponentially damped extrapolation of the historical log-ASFR trend:
+For each maternal age `a` at the forecast origin, an age-specific intercept `alpha[a, origin]` is calibrated by bisection so the weighted mean birth-event probability matches the ASFR multiplied by the expected fraction of a year lived, `1 - qx[a]/2`. Future event probabilities use the same conversion with the forecast-year `qx`; simulated births divided by the corresponding estimated person-years therefore produce an ASFR on a person-year basis. The future age intercept evolves using an exponentially damped extrapolation of the historical log-ASFR trend:
 
 `log f[a,t+h] = log f[a,t] + b[a] * tau * (1 - exp(-h/tau))`
 
@@ -31,7 +31,7 @@ where `b[a]` is the OLS slope in the recent observed log-ASFR series and `tau` i
 3. **Parity.** Representatives with a birth transition to the next parity state; those without a birth retain their parity.
 4. **Newborns.** The number of female newborn representatives is sampled from the birth representatives using `female_birth_share = 0.4878`. Newborn representatives inherit the mother's expansion weight and enter the next annual census at age one after the first half-year survival approximation.
 5. **Mortality.** Representative agents are sampled for survival using age-specific female `qx`. Historical backtests hold mortality at the forecast-origin schedule. The long-run scenario can supply WPP2024 Medium future `qx` schedules explicitly.
-6. **Aggregation.** Annual ASFR is represented births at maternal age `a` divided by represented female person-years at age `a`; annual TFR is the sum of ASFR across ages 15–49.
+6. **Aggregation.** Annual ASFR is represented births at maternal age `a` divided by estimated female person-years at age `a`; annual TFR is the sum of ASFR across ages 15–49. The person-year denominator is an internal midpoint-mortality approximation from the beginning-of-step WPP stock, not an externally observed exposure series.
 
 Each simulation replicate uses a deterministic pseudorandom stream whose seed is derived from the configured base seed, ISO3 area, forecast origin and replicate index (BLAKE2b). Re-running the same country-origin-replicate tuple is reproducible, while different countries and origins do not reuse the same initial random stream. This avoids coupling country-level Monte Carlo errors merely because runs share a global base seed.
 
@@ -54,7 +54,7 @@ rather than silently relabelled as a pure age-15 rate.
 
 The Russian fertility schedule therefore has a different territorial/source
 definition from WPP2024: HSE RFD describes Russia in borders as of 17 March 2014.
-The ABM still takes female population exposures and mortality qx from WPP2024.
+The ABM takes female population stocks and mortality qx from WPP2024; it estimates person-year exposure internally from the stock and annual qx.
 This is a deliberate hybrid input, not a fully harmonized territorial cohort.
 The resulting source label is `hse_rfd_asfr_all_births`.
 
@@ -65,7 +65,7 @@ ASFR for the primary schedule.
 
 ## 3. Which parameters are estimates and which are priors?
 
-The WPP ASFR levels and female exposure distributions are observed/modelled input series published by the UN. The recent trend slopes are estimated from data available on or before the forecast origin. The ABM regression coefficients and latent-agent distributions in `configs/abm_priors.json` are **explicit starting priors**, not empirically estimated effects and not values from the original article.
+The WPP ASFR, female population stocks and female person-year exposure series are published UN inputs. The ABM uses population stocks to initialize agents and its own mortality-adjusted approximation for simulated future person-years. The recent trend slopes are estimated from data available on or before the forecast origin. The ABM regression coefficients and latent-agent distributions in `configs/abm_priors.json` are **explicit starting priors**, not empirically estimated effects and not values from the original article.
 
 The default priors are for software smoke tests and sensitivity analysis. Before a substantive behavioural forecast is claimed, they need calibration against harmonized individual-level survey data (for example DHS/MICS/WVS, subject to each source's licence and access conditions) and validation on held-out populations/periods. Do not interpret the coefficient signs as causal effects.
 

@@ -10,6 +10,8 @@ The pipeline downloads the following official CSV.GZ files from the manifest:
 | Input | Official WPP file | Use |
 |---|---|---|
 | ASFR by single age | `WPP2024_Fertility_by_Age1.csv.gz` | Fertility schedule by maternal single age |
+| Female population stock, 1950–2023 | `WPP2024_PopulationBySingleAgeSex_Medium_1950-2023.csv.gz` | Point-in-time female stock by single age; initializes ABM agents |
+| Female population stock, 2024–2100 | `WPP2024_PopulationBySingleAgeSex_Medium_2024-2100.csv.gz` | Medium-variant stock context; not used as future ABM population input after its origin |
 | Female exposure, 1950–2023 | `WPP2024_PopulationExposureBySingleAgeSex_Medium_1950-2023.csv.gz` | Historical female person-years |
 | Female exposure, 2024–2100 | `WPP2024_PopulationExposureBySingleAgeSex_Medium_2024-2100.csv.gz` | Medium-variant exposures for scenario/context; not used as future input in historical backtests |
 | Female life table, 1950–2023 | `WPP2024_Life_Table_Complete_Medium_Female_1950-2023.csv.gz` | Historical female `qx` |
@@ -47,8 +49,9 @@ incomplete. The ABM's primary Russian schedule therefore uses all-birth ASFR
 rather than birth-order components.
 
 When `--russia-rfd-asfr` is passed to the ABM runner, only Russian fertility
-is replaced by the HSE series. WPP2024 female exposure and mortality remain in
-use. Because RFD and WPP have different territorial/source definitions, this
+is replaced by the HSE series. WPP2024 female population stocks at the origin
+and mortality remain in use; simulated annual person-years are estimated
+separately from stock and age-specific `qx`. Because RFD and WPP have different territorial/source definitions, this
 hybrid must be identified explicitly in reports. NeuralTFR, BayesTFR and all
 non-Russian ABM inputs are unchanged.
 

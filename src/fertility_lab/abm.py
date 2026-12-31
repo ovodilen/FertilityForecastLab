@@ -83,13 +83,14 @@ def make_initial_agents(
     config: ABMConfig,
     rng: np.random.Generator,
 ) -> pd.DataFrame:
-    """Build weighted representative women from WPP female person-year exposure.
+    """Build weighted representative women from WPP point-in-time population stocks.
 
-    `female_exposure_thousands` is measured in thousands, so each representative
-    row receives a weight in persons. Latent attributes are generated from the
-    explicit priors in ABMConfig; they are not observed microdata.
+    `female_population_thousands` is measured in thousands, so each representative
+    row receives a weight in persons. Person-year exposure is calculated separately
+    during each simulated year. Latent attributes are generated from the explicit
+    priors in ABMConfig; they are not observed microdata.
     """
-    needed = {"age", "female_exposure_thousands"}
+    needed = {"age", "female_population_thousands"}
     if needed - set(population_at_origin.columns):
         raise ValueError(f"population_at_origin needs columns {sorted(needed - set(population_at_origin.columns))}")
     fertility_history = fertility_history[fertility_history["year"] <= origin].copy()
@@ -112,7 +113,7 @@ def make_initial_agents(
     rows = []
     for row in population_at_origin.itertuples(index=False):
         age = int(row.age)
-        women = max(0.0, float(row.female_exposure_thousands) * 1000.0)
+        women = max(0.0, float(row.female_population_thousands) * 1000.0)
         if women <= 0 or age > 100:
             continue
         n = config.agents_per_age
@@ -134,7 +135,7 @@ def make_initial_agents(
             "unit_weight": weights, "weight": weights,
         }))
     if not rows:
-        raise ValueError("no positive female population exposures at origin")
+        raise ValueError("no positive female population stocks at origin")
     return _compress(pd.concat(rows, ignore_index=True))
 
 
@@ -173,14 +174,36 @@ def _linear_predictor(agents: pd.DataFrame, config: ABMConfig) -> np.ndarray:
     return eta + config.beta_peer_parity * (peer - overall)
 
 
-def _calibrate_intercepts(agents: pd.DataFrame, base_rates: dict[int, float], config: ABMConfig) -> dict[int, float]:
+def _person_year_exposure_fraction(female_qx):
+    """Approximate the fraction of a WPP reference-date stock contributing person-years over the next annual step.
+
+    Deaths are assumed to occur uniformly over the year. Migration and
+    within-year age-specific shocks are not represented in this approximation.
+    """
+    qx = np.clip(np.asarray(female_qx, dtype=float), 0.0, 1.0)
+    return 1.0 - 0.5 * qx
+
+
+def _birth_probability_from_asfr(asfr: float, female_qx: float) -> float:
+    """Convert an annual ASFR into an event probability per woman present at the step start."""
+    rate = float(np.clip(asfr, 0.0, 0.95))
+    exposure_fraction = float(_person_year_exposure_fraction(female_qx))
+    return float(np.clip(rate * exposure_fraction, 0.0, 1.0))
+
+
+def _calibrate_intercepts(
+    agents: pd.DataFrame,
+    target_probabilities: dict[int, float],
+    config: ABMConfig,
+) -> dict[int, float]:
+    """Calibrate agent-level birth probabilities to exposure-adjusted age targets."""
     eta_all = _linear_predictor(agents, config)
     weights_all = agents["weight"].to_numpy(dtype=float)
     ages = agents["age"].to_numpy(dtype=int)
     intercepts = {}
     for age in range(15, 50):
         mask = ages == age
-        target = float(base_rates.get(age, 0.0))
+        target = float(target_probabilities.get(age, 0.0))
         if not mask.any() or target <= 0.0:
             intercepts[age] = -30.0
             continue
@@ -302,11 +325,15 @@ def simulate_replicate(
     rng = np.random.default_rng(seed)
     agents = make_initial_agents(population_at_origin, fertility_history, origin, config, rng)
     base_rates, slopes = _trend_by_age(fertility_history, origin, config)
-    intercepts = _calibrate_intercepts(agents, base_rates, config)
 
     mortality = mortality_at_origin.set_index("age")["female_qx"].to_dict()
     origin_qx = np.array([float(np.clip(mortality.get(age, mortality.get(100, 0.0)), 0.0, 1.0))
                          for age in range(101)])
+    origin_probabilities = {
+        age: _birth_probability_from_asfr(base_rates.get(age, 0.0), origin_qx[age])
+        for age in range(15, 50)
+    }
+    intercepts = _calibrate_intercepts(agents, origin_probabilities, config)
     projected_qx = None
     if mortality_projection is not None:
         required = {"year", "age", "female_qx"}
@@ -330,7 +357,12 @@ def simulate_replicate(
         unit_weights = agents["unit_weight"].to_numpy(dtype=float)
         weights = agent_counts * unit_weights
         at_risk = (ages >= 15) & (ages <= 49)
-        exposure = np.bincount(ages[at_risk], weights=weights[at_risk], minlength=101)
+        exposure_fraction = _person_year_exposure_fraction(qx[ages[at_risk]])
+        exposure = np.bincount(
+            ages[at_risk],
+            weights=weights[at_risk] * exposure_fraction,
+            minlength=101,
+        )
         eta = _linear_predictor(agents, config)
         probability = np.zeros(len(agents), dtype=float)
         damped_years = config.trend_half_life_years * (
@@ -342,8 +374,15 @@ def simulate_replicate(
             if not age_mask.any() or base <= 0.0:
                 continue
             future_rate = base * np.exp(slopes.get(age, 0.0) * damped_years)
-            future_rate = float(np.clip(future_rate, 0.0, 0.95))
-            alpha = intercepts.get(age, -30.0) + _logit(future_rate) - _logit(base)
+            base_probability = origin_probabilities[age]
+            future_probability = _birth_probability_from_asfr(future_rate, qx[age])
+            if base_probability <= 0.0 or future_probability <= 0.0:
+                continue
+            alpha = (
+                intercepts.get(age, -30.0)
+                + _logit(future_probability)
+                - _logit(base_probability)
+            )
             probability[age_mask] = _sigmoid(alpha + eta[age_mask])
 
         birth_agent_counts = np.zeros(len(agents), dtype=np.int64)
