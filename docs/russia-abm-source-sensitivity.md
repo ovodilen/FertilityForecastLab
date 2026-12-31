@@ -1,5 +1,7 @@
 # Russia ABM fertility-source sensitivity, 2024–2036
 
+> **Archived baseline:** this experiment predates the R0-02 correction separating WPP population stocks from person-year exposure. Its numerical trajectories must be rerun before being used as evidence for the corrected ABM.
+
 **Status:** completed controlled scenario experiment under the independent country-origin-replicate seed scheme; not a validation or accuracy ranking.
 
 ## Question
@@ -8,7 +10,7 @@ How much does the Russian ABM trajectory change when its fertility input is take
 
 ## Design
 
-All four runs use the same ABM v0.2 implementation and behavioural priors, forecast origin 2023, WPP2024 female population stocks (simulated person-years estimated internally), WPP2024 Medium female mortality, base seed `20261229`, 32 representative agents per age, 200 stochastic replicates and forecast years 2024–2036. Each replicate stream is deterministically derived from the base seed, ISO3, origin and replicate index. Therefore, a given country-origin-replicate stream is shared across the four fertility variants, while separate countries/origins use distinct streams.
+All four historical runs use the pre-R0-02 ABM implementation and behavioural priors, forecast origin 2023, WPP2024 female exposure as the initial weighted stock, WPP2024 Medium female mortality, base seed `20261229`, 32 representative agents per age, 200 stochastic replicates and forecast years 2024–2036. These numbers are retained as an audit baseline and are not validation results for the corrected stock-based implementation. Each replicate stream is deterministically derived from the base seed, ISO3, origin and replicate index. Therefore, a given country-origin-replicate stream is shared across the four fertility variants, while separate countries/origins use distinct streams.
 
 | Variant | Fertility input | Role |
 |---|---|---|
