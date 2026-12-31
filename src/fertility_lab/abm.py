@@ -175,7 +175,7 @@ def _linear_predictor(agents: pd.DataFrame, config: ABMConfig) -> np.ndarray:
 
 
 def _person_year_exposure_fraction(female_qx):
-    """Approximate the fraction of a start-of-year stock contributing person-years.
+    """Approximate the fraction of a WPP reference-date stock contributing person-years over the next annual step.
 
     Deaths are assumed to occur uniformly over the year. Migration and
     within-year age-specific shocks are not represented in this approximation.
@@ -185,7 +185,7 @@ def _person_year_exposure_fraction(female_qx):
 
 
 def _birth_probability_from_asfr(asfr: float, female_qx: float) -> float:
-    """Convert an annual ASFR into a per-starting-woman event probability."""
+    """Convert an annual ASFR into an event probability per woman present at the step start."""
     rate = float(np.clip(asfr, 0.0, 0.95))
     exposure_fraction = float(_person_year_exposure_fraction(female_qx))
     return float(np.clip(rate * exposure_fraction, 0.0, 1.0))
