@@ -1,9 +1,18 @@
 import numpy as np
 import pandas as pd
 
-from fertility_lab.abm import (ABMConfig, _replicate_seed, calibrate_asfr_to_observed_tfr,
-                               make_initial_agents, simulate_replicate, forecast_country,
-                               scale_asfr_to_observed_tfr, forecast_countries)
+from fertility_lab.abm import (
+    ABMConfig,
+    _birth_probability_from_asfr,
+    _person_year_exposure_fraction,
+    _replicate_seed,
+    calibrate_asfr_to_observed_tfr,
+    forecast_countries,
+    forecast_country,
+    make_initial_agents,
+    scale_asfr_to_observed_tfr,
+    simulate_replicate,
+)
 
 
 def synthetic_inputs():
@@ -37,7 +46,7 @@ def test_initial_agent_weights_match_population_stock_not_exposure():
     cfg = ABMConfig(agents_per_age=8)
     agents = make_initial_agents(pop, hist, 2023, cfg, np.random.default_rng(42))
     assert np.sum(agents.weight) == pytest_approx(pop.female_population_thousands.sum() * 1000)
-    assert np.sum(agents.weight) != pytest_approx(pop.female_exposure_thousands.sum() * 1000)
+    assert abs(np.sum(agents.weight) - pop.female_exposure_thousands.sum() * 1000) > 1.0
     assert int(agents.agent_count.sum()) == len(pop) * cfg.agents_per_age
     assert np.allclose(agents.weight, agents.agent_count * agents.unit_weight)
     assert agents.age.min() == 0 and agents.age.max() == 100
