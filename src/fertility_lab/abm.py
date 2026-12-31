@@ -83,12 +83,14 @@ def make_initial_agents(
     config: ABMConfig,
     rng: np.random.Generator,
 ) -> pd.DataFrame:
-    """Build weighted representative women from WPP point-in-time population stocks.
+    """Build compressed person-state groups from WPP population stocks.
 
-    `female_population_thousands` is measured in thousands, so each representative
-    row receives a weight in persons. Person-year exposure is calculated separately
-    during each simulated year. Latent attributes are generated from the explicit
-    priors in ABMConfig; they are not observed microdata.
+    Each row stores an integer count of real women with one sampled latent state.
+    `agents_per_age` controls the number of state prototypes per age, not the
+    number of people exposed to birth/death events. Every person has unit weight.
+    Person-year exposure is calculated separately during each simulated year.
+    Latent attributes are generated from the explicit priors in ABMConfig; they
+    are not observed microdata.
     """
     needed = {"age", "female_population_thousands"}
     if needed - set(population_at_origin.columns):
@@ -120,14 +122,19 @@ def make_initial_agents(
     education_probs = np.asarray(config.education_probabilities, dtype=float)
     income_probs = np.asarray(config.income_probabilities, dtype=float)
     behavior_probs = np.asarray(config.behavior_probabilities, dtype=float)
+    if config.agents_per_age < 1:
+        raise ValueError("agents_per_age must be at least one")
     rows = []
     for age_value, stock_thousands in zip(ages, stocks, strict=True):
         age = int(age_value)
-        women = float(stock_thousands) * 1000.0
-        if women <= 0:
+        total_women = int(round(float(stock_thousands) * 1000.0))
+        if total_women <= 0:
             continue
         n = config.agents_per_age
-        weights = np.full(n, women / n, dtype=float)
+        person_counts = np.full(n, total_women // n, dtype=np.int64)
+        remainder = total_women % n
+        if remainder:
+            person_counts[rng.choice(n, size=remainder, replace=False)] += 1
         lam = _cohort_parity(age, origin, fertility_rates)
         parity = np.minimum(rng.poisson(lam, size=n), config.max_parity).astype(int)
         if age < 15:
@@ -141,8 +148,8 @@ def make_initial_agents(
         rows.append(pd.DataFrame({
             "age": age, "parity": parity, "desired": desired, "education": education,
             "income": income, "housing": housing, "urban": urban,
-            "behavior": behavior, "agent_count": np.ones(n, dtype=np.int64),
-            "unit_weight": weights, "weight": weights,
+            "behavior": behavior, "agent_count": person_counts,
+            "unit_weight": np.ones(n, dtype=float), "weight": person_counts.astype(float),
         }))
     if not rows:
         raise ValueError("no positive female population stocks at origin")
@@ -307,18 +314,16 @@ def _trend_by_age(history: pd.DataFrame, origin: int, config: ABMConfig) -> tupl
     return rates, slopes
 
 
-def _representative_births(
-    rng: np.random.Generator, agent_counts: np.ndarray, unit_weights: np.ndarray,
+def _group_birth_events(
+    rng: np.random.Generator,
+    person_counts: np.ndarray,
     probabilities: np.ndarray,
-) -> tuple[np.ndarray, np.ndarray]:
-    """Draw births per representative agent and return event counts and people weights.
-
-    Each representative agent carries an expansion weight. Sampling a Bernoulli
-    event per representative (rather than a binomial draw over the expanded
-    population weight) preserves stochastic variation at the agent level.
-    """
-    counts = rng.binomial(agent_counts.astype(np.int64), np.clip(probabilities, 0.0, 1.0))
-    return counts, counts * unit_weights
+) -> np.ndarray:
+    """Draw births across all real women in each compressed state group."""
+    return rng.binomial(
+        np.asarray(person_counts, dtype=np.int64),
+        np.clip(probabilities, 0.0, 1.0),
+    )
 
 
 def simulate_replicate(
@@ -395,26 +400,28 @@ def simulate_replicate(
             )
             probability[age_mask] = _sigmoid(alpha + eta[age_mask])
 
-        birth_agent_counts = np.zeros(len(agents), dtype=np.int64)
-        births = np.zeros(len(agents), dtype=float)
+        birth_person_counts = np.zeros(len(agents), dtype=np.int64)
         if at_risk.any():
-            birth_agent_counts[at_risk], births[at_risk] = _representative_births(
-                rng, agent_counts[at_risk], unit_weights[at_risk], probability[at_risk]
+            birth_person_counts[at_risk] = _group_birth_events(
+                rng, agent_counts[at_risk], probability[at_risk]
             )
-        births_by_age = np.bincount(ages[at_risk], weights=births[at_risk], minlength=101)
+        births_by_age = np.bincount(
+            ages[at_risk],
+            weights=birth_person_counts[at_risk],
+            minlength=101,
+        )
         age_asfr = np.divide(births_by_age, exposure, out=np.zeros(101), where=exposure > 0)
         tfr = float(age_asfr[15:50].sum())
 
-        # Split each state group into agents with and without a birth.
-        # The expansion weight of each representative is retained exactly.
-        no_birth_counts = agent_counts - birth_agent_counts
+        # Split each compressed state group into people with and without a birth.
+        no_birth_counts = agent_counts - birth_person_counts
         no_births = agents.loc[no_birth_counts > 0].copy()
         no_births["agent_count"] = no_birth_counts[no_birth_counts > 0]
         no_births["weight"] = no_births["agent_count"] * no_births["unit_weight"]
 
-        birth_mask = birth_agent_counts > 0
+        birth_mask = birth_person_counts > 0
         mothers_who_gave_birth = agents.loc[birth_mask].copy()
-        mothers_who_gave_birth["agent_count"] = birth_agent_counts[birth_mask]
+        mothers_who_gave_birth["agent_count"] = birth_person_counts[birth_mask]
         mothers_who_gave_birth["weight"] = (
             mothers_who_gave_birth["agent_count"] * mothers_who_gave_birth["unit_weight"]
         )
