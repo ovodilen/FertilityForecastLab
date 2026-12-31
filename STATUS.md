@@ -24,7 +24,9 @@ The NeuralTFR paper's pooled spline quantile-regression baseline is integrated o
 - The importer validates WPP location mapping, test-row selection, all five quantiles and non-crossing quantile order. The origin-2025 fit saves a coefficient checkpoint and a manifest with data, forecast and model hashes plus the exact hyperparameters.
 - The latest functional revision `aa01612e` passes both push and pull-request CI (**90 tests**). Only documentation status changed afterwards. The 2025 spline fit and direct trajectory comparison are not yet run; they are part of the refresh workflow, not CI tests. The archived three-model figures below are not results for the four-model benchmark.
 
-## Historical ABM v0.2 pilot — current independent-seed baseline
+## Historical ABM v0.2 pilot — archived pre-R0-02 audit baseline
+
+> These scores were produced before the population-stock/exposure correction and are retained for audit only. They are not validation results for the current stock-based ABM. See [the controlled R0-02 before/after comparison](reports/pilot/r0-02-stock-exposure-correction.md).
 
 Current independent-seed run on `main`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346421  
 Artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346421/artifacts/18185735741. The former shared-seed baseline is retained at run 52599369485.
@@ -152,7 +154,7 @@ Initial high-priority items:
 - **R0-03/R0-04:** repair representative-agent event sampling, parity initialization and uncertainty decomposition.
 - **R0-05:** build the official 2026 births monitor against a frozen WPP2024 medium-variant baseline.
 - **R1-01/R1-02:** move toward coherent ASFR-first forecasting and separate period, tempo, cohort and absolute-birth outcomes.
-- **R1-03–R1-06:** strengthen vintage-matched backtesting, temporal/country holdouts, proper probabilistic scores and demographic baselines.
+- **R1-03–R1-07:** strengthen vintage-matched backtesting, temporal/country holdouts, proper probabilistic scores, demographic baselines and run-scoped artifact integrity.
 
 ### 2026 births monitoring — initial snapshot
 
@@ -175,3 +177,23 @@ The single-age WPP downloader now obtains both historical and Medium-variant pop
 ### R0-02 follow-up — fail-closed stock input validation
 
 The ABM now validates the initial single-age stock vector before creating agents. Non-finite or negative stock values, duplicate age rows, non-integer ages and ages outside 0–100 stop the run with an explicit error. Missing stock is no longer silently coerced to zero. Regression tests cover missing and negative stock values and duplicate age rows. R0-02 remains in progress until the new scientific workflows and exposure-accounting checks pass.
+
+
+## R0-02 — controlled ABM stock/exposure correction comparison
+
+The first matched five-country pilot using the corrected implementation completed successfully in [run 53055992106](https://github.com/ovodilen/FertilityForecastLab/actions/runs/53055992106), artifact [18366354553](https://github.com/ovodilen/FertilityForecastLab/actions/runs/53055992106/artifacts/18366354553). It scored the same 225 country-origin-year cells (CHN, IND, NGA, RUS, USA; origins 1995/2000/2006; 15 leads) as pre-correction run [52615346421](https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346421).
+
+| ABM version | MAE | RMSE | sMAPE | Coverage 80% | Coverage 95% | Winkler 95 |
+|---|---:|---:|---:|---:|---:|---:|
+| Pre-R0-02 | 0.282842 | 0.354935 | 13.8379% | 50.67% | 63.11% | 3.5676 |
+| Stock-based R0-02 | 0.286600 | 0.359338 | 13.8879% | 50.67% | 64.89% | 3.4679 |
+
+Point accuracy is slightly worse on this small pilot; interval scores improve modestly, while coverage remains far below nominal. The whole-country paired bootstrap for the country-macro MAE difference (new minus old) is +0.003759 TFR, 95% interval [-0.001966; +0.009487], based on only five country clusters. This does **not** establish a performance improvement. The change fixes the demographic stock/exposure definition; it does not solve representative-agent variance, parity initialization, behavioural-prior calibration, migration or structural uncertainty.
+
+Reproducible outputs and hashes: [R0-02 comparison report](reports/pilot/r0-02-stock-exposure-correction.md), [overall metrics](reports/pilot/r0-02-stock-exposure-comparison/overall.csv), [origin scores](reports/pilot/r0-02-stock-exposure-comparison/by_origin.csv), [country scores](reports/pilot/r0-02-stock-exposure-comparison/by_country.csv), [comparison manifest](reports/pilot/r0-02-stock-exposure-comparison/comparison_manifest.json). The full-country historical, modern and 237-area 2100 scenarios still need to complete on the corrected model before R0-02 can pass its scientific acceptance gate.
+
+## R1-07 — pilot output provenance and stale-artifact prevention
+
+The new pilot artifact mixed the freshly generated `README.md` and `paired_comparisons.csv` with older checked-in `paired_comparisons_v02.csv`, `country-mae-v02.csv` and report snapshots. This is now recorded as audit finding F-16. The R1-07 implementation branch adds a country-score table calculated from the exact common-cohort frame and changes the Actions artifact upload to an explicit allowlist of files regenerated by that run. It is not complete until the updated workflow passes and the downloaded artifact is inspected.
+
+PR #47 merged the stock/exposure correction at commit `2bf77906d23dbbb1fd984a15f7c317199575c3b5`. PR #48 merged fail-closed ABM stock validation at commit `e743a644a0f658329a7de2229d700e153ef3be04`; its CI passed 152 tests with 2 skipped.

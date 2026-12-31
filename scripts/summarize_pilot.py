@@ -50,6 +50,23 @@ def score_group(group: pd.DataFrame) -> dict:
     }
 
 
+def country_score_table(frame: pd.DataFrame) -> pd.DataFrame:
+    """Score each model by country on the exact common evaluation cohort."""
+    rows = []
+    for (model, iso3), group in frame.groupby(["model", "iso3"], sort=True):
+        actual = group["tfr"].to_numpy(dtype=float)
+        predicted = group["median"].to_numpy(dtype=float)
+        rows.append({
+            "model": model,
+            "iso3": iso3,
+            "n_country_years": len(group),
+            "MAE": mae(actual, predicted),
+            "RMSE": rmse(actual, predicted),
+            "bias": float(np.mean(predicted - actual)),
+        })
+    return pd.DataFrame(rows).sort_values(["model", "iso3"]).reset_index(drop=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scores", type=Path, required=True,
@@ -110,6 +127,8 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     pooled_scores.to_csv(out_dir / "common-cohort-scores.csv", index=False)
     common_by_origin.to_csv(out_dir / "common-cohort-by-origin.csv", index=False)
+    country_scores = country_score_table(common)
+    country_scores.to_csv(out_dir / "country-scores.csv", index=False)
 
     origins = sorted(common.origin.unique().tolist())
     models = sorted(common.model.unique().tolist())
@@ -141,6 +160,10 @@ def main() -> None:
         "### Scores by forecast origin on the common cohort",
         "",
         markdown_table(common_by_origin),
+        "",
+        "### Country-level scores on the common cohort",
+        "",
+        markdown_table(country_scores),
         "",
         "### Scores over each model's full coverage (descriptive only; not directly comparable)",
         "",

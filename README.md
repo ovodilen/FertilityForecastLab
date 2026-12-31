@@ -17,6 +17,8 @@ This repository implements five external reference methods, one derived ensemble
 
 **2026 live births monitor:** [2026 births versus UN WPP2024](docs/2026_births_vs_un_wpp2024.md) records official partial-year national observations, transparent annualized estimates where supportable, and the frozen UN medium-variant benchmark. It explicitly does not claim a worldwide 2026 actual before national reporting is complete.
 
+**ABM population-stock correction:** [controlled before/after results](reports/pilot/r0-02-stock-exposure-correction.md) compare the pre-R0-02 and stock-based ABM on the same 225 five-country historical cells. The correction fixes stock/exposure semantics but has not improved point accuracy on that diagnostic pilot; interval coverage remains poor. Previous ABM score tables are archived baselines until full-country and long-run validation completes.
+
 ## Get started
 
 ```bash
