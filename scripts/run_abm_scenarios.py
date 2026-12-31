@@ -52,12 +52,12 @@ def run_scenarios(
     for code in codes:
         country = country_groups[code]
         historical = country[country.year <= origin]
-        population = country[country.year == origin][["age", "female_exposure_thousands"]]
+        population = country[country.year == origin][["age", "female_population_thousands"]]
         mortality = country[country.year == origin][["age", "female_qx"]].dropna()
         future_mortality = country[country.year > origin][["year", "age", "female_qx"]].dropna()
         fertility = historical[["year", "age", "asfr_per_woman_year"]]
         if population.empty or mortality.empty or future_mortality.empty:
-            raise ValueError(f"{code}: WPP exposure/mortality data are incomplete at origin {origin}")
+            raise ValueError(f"{code}: WPP population stock/mortality data are incomplete at origin {origin}")
         if fertility["asfr_per_woman_year"].notna().sum() == 0:
             raise ValueError(f"{code}: WPP ASFR history is unavailable through {origin}")
         if code == "RUS" and russia_rfd_asfr is not None:
