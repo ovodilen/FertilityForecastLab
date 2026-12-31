@@ -6,6 +6,7 @@ from fertility_lab.abm import (
     ABMConfig,
     _birth_probability_from_asfr,
     _group_birth_events,
+    _initial_state_seed,
     _person_year_exposure_fraction,
     _replicate_seed,
     calibrate_asfr_to_observed_tfr,
@@ -41,6 +42,10 @@ def test_replicate_seed_is_stable_and_separate_by_country_origin_and_replicate()
     assert first != _replicate_seed(1234, "RUS", 2000, 0)
     assert first != _replicate_seed(1234, "RUS", 2006, 1)
     assert first != _replicate_seed(4321, "RUS", 2006, 0)
+    initial = _initial_state_seed(1234, "RUS", 2006)
+    assert initial == _initial_state_seed(1234, "rus", 2006)
+    assert initial != first
+    assert initial != _initial_state_seed(1234, "USA", 2006)
 
 
 def test_initial_state_group_person_counts_match_population_stock_not_exposure():
@@ -142,6 +147,66 @@ def test_simulation_returns_finite_nonnegative_tfr():
     assert (result.tfr >= 0).all()
     assert (result.female_exposure_15_49 > 0).all()
     assert result.female_exposure_15_49.iloc[0] == pytest_approx(84_000 * 0.9975)
+
+
+def test_simulate_replicate_reuses_supplied_initial_population(monkeypatch):
+    hist, pop, mortality = synthetic_inputs()
+    initial_rng = np.random.default_rng(42)
+    initial_agents = make_initial_agents(pop, hist, 2023, ABMConfig(agents_per_age=8), initial_rng)
+    initial_snapshot = initial_agents.copy()
+
+    def fail_if_reinitialized(*args, **kwargs):
+        raise AssertionError("initial population should be supplied for this replicate")
+
+    monkeypatch.setattr("fertility_lab.abm.make_initial_agents", fail_if_reinitialized)
+    result = simulate_replicate(
+        hist, pop, mortality, 2023, 2, ABMConfig(agents_per_age=8), 99,
+        initial_agents=initial_agents,
+    )
+
+    assert len(result) == 2
+    pd.testing.assert_frame_equal(initial_agents, initial_snapshot)
+
+
+def test_forecast_country_initializes_latent_population_once_for_all_replicates(monkeypatch):
+    import fertility_lab.abm as abm_module
+
+    hist, pop, mortality = synthetic_inputs()
+    initial_agents = pd.DataFrame({
+        "age": [20],
+        "parity": [0],
+        "desired": [2],
+        "education": [1],
+        "income": [1],
+        "housing": [1],
+        "urban": [1],
+        "behavior": [0],
+        "agent_count": [100],
+        "unit_weight": [1.0],
+        "weight": [100.0],
+    })
+    make_calls = []
+    replicate_initial_ids = []
+
+    def make_once(*args, **kwargs):
+        make_calls.append(1)
+        return initial_agents.copy()
+
+    def fake_simulate(*args, initial_agents=None, **kwargs):
+        replicate_initial_ids.append(id(initial_agents))
+        return pd.DataFrame({"year": [2024], "tfr": [1.5 + len(replicate_initial_ids) / 100]})
+
+    monkeypatch.setattr(abm_module, "make_initial_agents", make_once)
+    monkeypatch.setattr(abm_module, "simulate_replicate", fake_simulate)
+
+    result = forecast_country(
+        hist, pop, mortality, 2023, horizon=1, replicates=3,
+        config=ABMConfig(agents_per_age=8), iso3="RUS",
+    )
+
+    assert len(make_calls) == 1
+    assert len(set(replicate_initial_ids)) == 1
+    assert result.loc[0, "replicates"] == 3
 
 
 def test_ensemble_has_quantile_ordering_and_common_schema():
