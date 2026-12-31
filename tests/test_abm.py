@@ -43,7 +43,7 @@ def test_replicate_seed_is_stable_and_separate_by_country_origin_and_replicate()
     assert first != _replicate_seed(4321, "RUS", 2006, 0)
 
 
-def test_initial_agent_weights_match_population_stock_not_exposure():
+def test_initial_state_group_person_counts_match_population_stock_not_exposure():
     hist, pop, _ = synthetic_inputs()
     cfg = ABMConfig(agents_per_age=8)
     agents = make_initial_agents(pop, hist, 2023, cfg, np.random.default_rng(42))
@@ -143,7 +143,7 @@ def test_wpp_age_schedule_is_rescaled_to_empirical_tfr_without_future_leakage():
     assert by_year.loc[2020] == pytest_approx(1.7)
 
 
-def test_agent_level_sampling_produces_between_replicate_uncertainty():
+def test_person_count_event_sampling_produces_between_replicate_uncertainty():
     hist, pop, mortality = synthetic_inputs()
     cfg = ABMConfig(agents_per_age=8)
     result = forecast_country(hist, pop, mortality, 2023, 5, 20, cfg, iso3="RUS", loc_id=643)
