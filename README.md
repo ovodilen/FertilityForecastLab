@@ -33,7 +33,7 @@ See the latest [main-branch Python test workflow](https://github.com/ovodilen/Fe
 
 ## Real data and reproducibility
 
-The project downloads official WPP2024 single-age ASFR, female population stocks, female person-year exposure and female mortality data. Its pipeline streams selected columns, records SHA-256 hashes, and applies the UN **19 January 2026 Togo population-exposure update**; the UN says fertility and mortality rates were unchanged in that update. Official note: https://population.un.org/wpp/assets/Files/WPP2024_Release-Note-rev1.pdf
+The project downloads official WPP2024 single-age ASFR, female population stocks, female person-year exposure and female mortality data. Its pipeline streams selected columns and records SHA-256 hashes. The 19 January 2026 Togo revision is applied to its published population-exposure series; it does not silently overwrite the separate WPP population-stock series. The UN says Togo fertility and mortality rates were unchanged in that update. Official note: https://population.un.org/wpp/assets/Files/WPP2024_Release-Note-rev1.pdf
 
 The tracked processed data include the WPP2024 panel (3,614,487 rows, 237 mapped territories, years 1950–2100 and ages 0–100), the empirical-TFR panel (15,907 observed country-years for 230 territories), and HSE Russian Fertility Database period series (1946–2023). Source manifests and hashes are retained alongside the normalized data.
 
