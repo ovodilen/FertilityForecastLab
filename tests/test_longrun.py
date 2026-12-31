@@ -66,7 +66,7 @@ def test_longrun_abm_defaults_to_all_wpp_areas_and_marks_missing_empirical_tfr()
                 rows.append({
                     "loc_id": loc_id, "iso3": code, "country": code, "year": year,
                     "age": age, "female_population_thousands": 12.0,
-                "female_exposure_thousands": 10.0,
+                    "female_exposure_thousands": 10.0,
                     "female_qx": 0.01, "asfr_per_woman_year": asfr,
                 })
     panel = pd.DataFrame(rows)
