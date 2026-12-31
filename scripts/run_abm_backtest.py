@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from fertility_lab.abm import ABMConfig, calibrate_asfr_to_observed_tfr, forecast_country
+from fertility_lab.abm import ABMConfig, calibrate_asfr_to_observed_tfr, forecast_countries
 from fertility_lab.rfd import load_russia_rfd_asfr
 
 
@@ -22,6 +22,8 @@ def main() -> None:
     parser.add_argument("--observed", type=Path, default=Path("data/processed/empirical_tfr.csv"),
                         help="empirical panel used to calibrate the WPP age schedule")
     parser.add_argument("--horizon", type=int, default=15)
+    parser.add_argument("--workers", type=int, default=1,
+                        help="parallel country workers; independent seeded runs are reproducible")
     parser.add_argument("--replicates", type=int, default=20)
     parser.add_argument("--agents-per-age", type=int, default=64)
     parser.add_argument("--seed", type=int, default=1234)
@@ -58,6 +60,8 @@ def main() -> None:
 
     frames = []
     for origin in args.origins:
+        tasks = []
+        calibration_sources = {}
         for code in codes:
             country = country_groups[code]
             history = country[country.year <= origin]
@@ -76,13 +80,17 @@ def main() -> None:
                     fertility, country_observed, origin
                 )
             loc_id = int(country.loc_id.dropna().iloc[0])
-            forecast = forecast_country(
+            tasks.append((code, (
                 fertility, population, mortality, origin, args.horizon,
                 args.replicates, config, code, loc_id
-            )
-            forecast["tfr_calibration_source"] = calibration_source
+            )))
+            calibration_sources[code] = calibration_source
+
+        for code, forecast in forecast_countries(tasks, workers=args.workers):
+            forecast["tfr_calibration_source"] = calibration_sources[code]
             frames.append(forecast)
-            print(f"{code} origin={origin}: {len(forecast)} years; calibration={calibration_source}")
+            print(f"{code} origin={origin}: {len(forecast)} years; "
+                  f"calibration={calibration_sources[code]}")
 
     result = pd.concat(frames, ignore_index=True)
     for origin in args.origins:

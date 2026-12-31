@@ -3,7 +3,7 @@ import pandas as pd
 
 from fertility_lab.abm import (ABMConfig, _replicate_seed, calibrate_asfr_to_observed_tfr,
                                make_initial_agents, simulate_replicate, forecast_country,
-                               scale_asfr_to_observed_tfr)
+                               scale_asfr_to_observed_tfr, forecast_countries)
 
 
 def synthetic_inputs():
@@ -94,3 +94,26 @@ def test_missing_empirical_tfr_keeps_original_wpp_asfr_schedule():
     result, source = calibrate_asfr_to_observed_tfr(hist, observed, origin=2023)
     assert source == "wpp_asfr_fallback"
     pd.testing.assert_frame_equal(result.reset_index(drop=True), hist.reset_index(drop=True))
+
+
+
+def test_parallel_country_forecasts_match_serial_results():
+    hist, pop, mortality = synthetic_inputs()
+    cfg = ABMConfig(agents_per_age=4, seed=1234)
+    tasks = [
+        (code, (hist, pop, mortality, 2023, 2, 2, cfg, code, loc_id, None))
+        for code, loc_id in (("RUS", 643), ("USA", 840))
+    ]
+
+    serial = forecast_countries(tasks, workers=1)
+    parallel = forecast_countries(tasks, workers=2)
+
+    assert [code for code, _ in parallel] == [code for code, _ in serial]
+    for (_, expected), (_, actual) in zip(serial, parallel):
+        pd.testing.assert_frame_equal(actual, expected)
+
+
+def test_parallel_country_forecasts_reject_zero_workers():
+    import pytest
+    with pytest.raises(ValueError, match="workers must be at least 1"):
+        forecast_countries([], workers=0)
