@@ -54,3 +54,15 @@ def test_country_score_table_is_fresh_and_uses_common_country_rows():
     assert abm_rus.MAE == pytest.approx(0.15)
     assert abm_rus.bias == pytest.approx(-0.05)
     assert len(result) == 4
+
+
+def test_data_pilot_artifact_allowlist_excludes_stale_report_snapshots():
+    workflow = (ROOT / ".github" / "workflows" / "data-pilot.yml").read_text(
+        encoding="utf-8"
+    )
+
+    assert "reports/pilot/**" not in workflow
+    assert "reports/pilot/README.md" in workflow
+    assert "reports/pilot/common-cohort-scores.csv" in workflow
+    assert "reports/pilot/country-scores.csv" in workflow
+    assert "reports/pilot/paired_comparisons.csv" in workflow
