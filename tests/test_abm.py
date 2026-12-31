@@ -103,6 +103,30 @@ def test_birth_events_are_sampled_over_real_people_in_compressed_groups():
     assert 24_500 <= births[0] <= 25_500
 
 
+def test_person_count_event_moments_do_not_depend_on_group_partition():
+    total_people = 100_000
+    probability = 0.08
+    partitions = [
+        np.full(8, total_people // 8, dtype=np.int64),
+        np.full(64, total_people // 64, dtype=np.int64),
+    ]
+    expected_mean = total_people * probability
+    expected_variance = total_people * probability * (1.0 - probability)
+
+    for index, person_counts in enumerate(partitions):
+        rng = np.random.default_rng(20270101 + index)
+        draws = np.array([
+            _group_birth_events(
+                rng,
+                person_counts,
+                np.full(len(person_counts), probability),
+            ).sum()
+            for _ in range(1200)
+        ])
+        assert abs(draws.mean() - expected_mean) < 4.0 * np.sqrt(expected_variance / len(draws))
+        assert draws.var(ddof=1) == pytest.approx(expected_variance, rel=0.10)
+
+
 def test_asfr_birth_probability_and_person_year_denominator_use_midyear_mortality():
     qx = np.array([0.0, 0.10, 0.20])
     np.testing.assert_allclose(_person_year_exposure_fraction(qx), [1.0, 0.95, 0.90])
