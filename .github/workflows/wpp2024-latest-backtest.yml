@@ -64,6 +64,7 @@ jobs:
             --replicates 10 \
             --agents-per-age 32 \
             --expected-country-count 237 \
+            --workers 4 \
             --out forecasts/abm_historical.csv
       - name: Run ABM v0.2 for all WPP territories from origin 2023
         run: |
@@ -73,6 +74,7 @@ jobs:
             --replicates 50 \
             --agents-per-age 32 \
             --expected-country-count 237 \
+            --workers 4 \
             --out forecasts/abm_wpp2024_origin_2023.csv
       - name: Compare with the published WPP2024 BayesTFR vintage
         run: |
