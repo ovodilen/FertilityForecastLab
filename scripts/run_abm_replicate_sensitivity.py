@@ -190,7 +190,7 @@ def main() -> None:
 
     panel_columns = [
         "iso3", "year", "age", "asfr_per_woman_year",
-        "female_exposure_thousands", "female_qx",
+        "female_population_thousands", "female_qx",
     ]
     panel = pd.read_csv(args.panel, usecols=panel_columns, low_memory=False)
     observed = pd.read_csv(args.observed)
