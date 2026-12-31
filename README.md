@@ -72,6 +72,8 @@ PR [#24](https://github.com/ovodilen/FertilityForecastLab/pull/24) принят 
 
 ## ABM v0.2: compressed person-state microsimulation
 
+> **Implementation-version warning:** existing pilot, historical, WPP2024 and 2100 ABM tables in this README and linked reports were produced by the pre-R0-03 weighted-representative event mechanism (and, for some reports, also pre-R0-02 stock/exposure semantics). The compressed person-count event implementation is a development candidate, not yet validated. Do not treat legacy ABM metrics or intervals as results for the candidate.
+
 > **R0-03 candidate:** the current development branch samples birth/death events over person counts in compressed latent-state groups. It is not yet merged or scientifically accepted; the old pilot, full-country and 2100 ABM tables do not validate this event mechanism.
 
 The current ABM implementation initializes women from WPP single-age population stocks, keeps person-year exposure separate, and approximates simulated annual exposure using the stock and age-specific `qx`. This uses a uniform-within-year mortality assumption and does not model migration. Historical ABM result tables below were produced by the previous exposure-as-stock implementation; they remain audit baselines until the new code is rerun through the scientific backtests.
