@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from fertility_lab.abm import (
     ABMConfig,
@@ -55,6 +56,21 @@ def test_initial_agent_weights_match_population_stock_not_exposure():
 def pytest_approx(value):
     import pytest
     return pytest.approx(value, rel=1e-10)
+
+
+@pytest.mark.parametrize("bad_stock", [np.nan, -0.01])
+def test_initial_agent_builder_rejects_missing_or_negative_population_stocks(bad_stock):
+    hist, pop, _ = synthetic_inputs()
+    pop.loc[20, "female_population_thousands"] = bad_stock
+    with pytest.raises(ValueError, match="finite and non-negative"):
+        make_initial_agents(pop, hist, 2023, ABMConfig(), np.random.default_rng(42))
+
+
+def test_initial_agent_builder_rejects_duplicate_age_rows():
+    hist, pop, _ = synthetic_inputs()
+    duplicated = pd.concat([pop, pop.iloc[[20]]], ignore_index=True)
+    with pytest.raises(ValueError, match="ages must be unique"):
+        make_initial_agents(duplicated, hist, 2023, ABMConfig(), np.random.default_rng(42))
 
 
 def test_asfr_birth_probability_and_person_year_denominator_use_midyear_mortality():
