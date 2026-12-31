@@ -8,7 +8,7 @@ How much does the Russian ABM trajectory change when its fertility input is take
 
 ## Design
 
-All four runs use the same ABM v0.2 implementation and behavioural priors, forecast origin 2023, WPP2024 female exposure, WPP2024 Medium female mortality, base seed `20261229`, 32 representative agents per age, 200 stochastic replicates and forecast years 2024–2036. Each replicate stream is deterministically derived from the base seed, ISO3, origin and replicate index. Therefore, a given country-origin-replicate stream is shared across the four fertility variants, while separate countries/origins use distinct streams.
+All four runs use the same ABM v0.2 implementation and behavioural priors, forecast origin 2023, WPP2024 female population stocks (simulated person-years estimated internally), WPP2024 Medium female mortality, base seed `20261229`, 32 representative agents per age, 200 stochastic replicates and forecast years 2024–2036. Each replicate stream is deterministically derived from the base seed, ISO3, origin and replicate index. Therefore, a given country-origin-replicate stream is shared across the four fertility variants, while separate countries/origins use distinct streams.
 
 | Variant | Fertility input | Role |
 |---|---|---|
