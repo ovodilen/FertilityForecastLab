@@ -150,8 +150,18 @@ jobs:
             data/processed/*.csv
             data/processed/*.csv.gz
             data/raw/wpp2024/wpp_manifest_retrieval.json
-            forecasts/*.csv
-            reports/pilot/**
+            forecasts/abm_backtest.csv
+            forecasts/all_models.csv
+            forecasts/bayestfr_backtest.csv
+            forecasts/neuraltfr_backtest.csv
+            reports/pilot/README.md
+            reports/pilot/common-cohort-scores.csv
+            reports/pilot/common-cohort-by-origin.csv
+            reports/pilot/country-scores.csv
+            reports/pilot/paired_comparisons.csv
+            reports/pilot/run_manifest.json
+            reports/pilot/scores_all_available_by_model_origin.csv
+            reports/pilot/scores_by_model_origin.csv
           if-no-files-found: error
           compression-level: 6
           retention-days: 30
