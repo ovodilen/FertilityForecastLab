@@ -24,9 +24,9 @@ The NeuralTFR paper's pooled spline quantile-regression baseline is integrated o
 - The importer validates WPP location mapping, test-row selection, all five quantiles and non-crossing quantile order. The origin-2025 fit saves a coefficient checkpoint and a manifest with data, forecast and model hashes plus the exact hyperparameters.
 - The latest functional revision `aa01612e` passes both push and pull-request CI (**90 tests**). Only documentation status changed afterwards. The 2025 spline fit and direct trajectory comparison are not yet run; they are part of the refresh workflow, not CI tests. The archived three-model figures below are not results for the four-model benchmark.
 
-## Historical ABM v0.2 pilot — archived pre-R0-02 audit baseline
+## Historical ABM v0.2 pilot — archived pre-R0-02/R0-03 audit baseline
 
-> These scores were produced before the population-stock/exposure correction and are retained for audit only. They are not validation results for the current stock-based ABM. See [the controlled R0-02 before/after comparison](reports/pilot/r0-02-stock-exposure-correction.md).
+> These scores were produced before both the population-stock/exposure correction and the person-count event correction. They are retained for audit only and are not validation results for the current ABM candidate. See [the controlled R0-02 before/after comparison](reports/pilot/r0-02-stock-exposure-correction.md).
 
 Current independent-seed run on `main`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346421  
 Artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346421/artifacts/18185735741. The former shared-seed baseline is retained at run 52599369485.
@@ -39,7 +39,7 @@ The data artifact contains WPP/empirical inputs, model forecasts, run hashes and
 | BayesTFR | 0.2828 | 0.5010 | 8.71% | 87.6% | 99.1% |
 | ABM v0.2 | 0.2828 | 0.3549 | 13.84% | 50.7% | 63.1% |
 
-NeuralTFR leads the point metrics. ABM's MAE is effectively equal to BayesTFR but its sMAPE and interval scores are worse; current ABM coverage is 50.7% (nominal 80%) and 63.1% (nominal 95%). The country-paired tests have only five independent clusters and do not establish significant point-error differences after Holm correction. The new 10-replicate median differs from the previous shared-seed run by a mean absolute 0.1085 TFR across the same cells, which makes the need for a nested replicate-count experiment clear. Full detail is in reports/pilot/v0.2-representative-agent-results.md.
+NeuralTFR led the point metrics in this archived run. The old weighted-representative ABM's MAE was effectively equal to BayesTFR but its sMAPE and interval scores were worse; its coverage was 50.7% (nominal 80%) and 63.1% (nominal 95%). The country-paired tests have only five independent clusters and do not establish significant point-error differences after Holm correction. The new 10-replicate median differs from the previous shared-seed run by a mean absolute 0.1085 TFR across the same cells, which makes the need for a nested replicate-count experiment clear. Full detail is in reports/pilot/v0.2-representative-agent-results.md.
 
 The v0.1 aggregate-population ABM results are superseded and retained only as an audit baseline in reports/pilot/first-five-country-results.md.
 
