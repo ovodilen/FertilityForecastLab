@@ -40,12 +40,15 @@ def main() -> None:
         help="HFD Area code. Required when the selected country has multiple areas.",
     )
     parser.add_argument("--origin", type=int, required=True)
-    parser.add_argument("--max-year-gap", type=int, default=5)
+    parser.add_argument("--max-year-gap", type=int, default=0,
+                        help="must be zero for ABM initialization; older snapshots are not carried forward")
     parser.add_argument("--max-parity", type=int, default=6)
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--manifest", type=Path, default=None)
     args = parser.parse_args()
 
+    if args.max_year_gap != 0:
+        parser.error("--max-year-gap must be 0; stale parity distributions are not used for ABM initialization")
     raw = load_hfd_parity_inputs(args.input)
     try:
         mapped = map_hfd_pop_name_to_iso3(
