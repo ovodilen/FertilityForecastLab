@@ -82,6 +82,8 @@ Each row in the ABM state table records an integer number of real women sharing 
 
 The current process-only intervals condition on a fixed latent-state population and are not total predictive intervals. The separate [ABM uncertainty decomposition protocol](docs/abm_uncertainty_decomposition.md) defines the required nested initial-state/process/parameter/data/migration/structure uncertainty and calibration gates (R0-04).
 
+The phase-one nested engine is implemented in [`scripts/run_abm_nested_uncertainty.py`](scripts/run_abm_nested_uncertainty.py) and automated by [the nested-uncertainty workflow](.github/workflows/abm-nested-uncertainty.yml). It estimates initial-state and process variance separately; parameters, priors, source/vintage, migration and structural uncertainty remain open.
+
 Prototype-resolution sensitivity is implemented in [`scripts/run_abm_prototype_sensitivity.py`](scripts/run_abm_prototype_sensitivity.py) and runs automatically in [the ABM prototype-sensitivity workflow](.github/workflows/abm-prototype-sensitivity.yml). It checks 8, 16, 32, 64 and 128 latent-state prototypes on a shared historical cohort; the results are required before R0-03 can be closed.
 
 The first matched five-country person-count pilot improves point error but produces nearly degenerate process-only intervals; this is not yet a usable probabilistic forecast. See [R0-03 results and uncertainty diagnosis](reports/pilot/r0-03-person-count-events.md).
