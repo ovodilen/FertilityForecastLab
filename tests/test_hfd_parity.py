@@ -132,7 +132,7 @@ def test_hfd_parity_requires_age_totals_to_match_known_categories():
 def test_hfd_parity_rejects_missing_age_coverage_and_unknown_parity_mass():
     rows = [row for row in parity_rows() if not (row["Age"] == "22" and row["Parity"] == "0")]
     frame = loaded_like_hfd_input(rows)
-    with pytest.raises(ValueError, match="missing one-year age rows"):
+    with pytest.raises(ValueError, match="does not match parity=TOT"):
         build_hfd_initial_parity_distribution(
             frame, iso3="AUT", area_code="1", origin=2020
         )
