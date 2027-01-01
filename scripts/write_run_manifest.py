@@ -33,7 +33,15 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--inputs", nargs="*", type=Path, default=[])
     parser.add_argument("--out", type=Path, default=Path("reports/run_manifest.json"))
+    parser.add_argument(
+        "--metadata-json",
+        type=json.loads,
+        default={},
+        help="Optional JSON object describing model semantics and run configuration.",
+    )
     args = parser.parse_args()
+    if not isinstance(args.metadata_json, dict):
+        parser.error("--metadata-json must decode to a JSON object")
     payload = {
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "git_commit": git_sha(),
@@ -43,6 +51,8 @@ def main():
         "pandas": pandas.__version__,
         "input_sha256": {str(path): sha256(path) for path in args.inputs if path.is_file()},
     }
+    if args.metadata_json:
+        payload["model_metadata"] = args.metadata_json
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     print(args.out)
