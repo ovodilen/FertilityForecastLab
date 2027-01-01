@@ -159,9 +159,7 @@ def test_hfd_parity_filters_area_access_and_lexis_use():
             row["Population"] = "999"
         if row["Age"] == "20" and row["Parity"] == "0" and row["Area"] == "1":
             row["LDB"] = "0"
-    frame = pd.DataFrame(rows)
-    for name in ("source_file", "source_file_sha256", "archive_sha256", "downloaded_on"):
-        frame[name] = "x"
+    frame = loaded_like_hfd_input(rows)
     with pytest.raises(ValueError):
         build_hfd_initial_parity_distribution(
             frame, iso3="AUT", area_code="1", origin=2020
@@ -177,9 +175,7 @@ def test_hfd_parity_rejects_non_hfd_input_filename(tmp_path):
 
 def test_hfd_area_selection_requires_explicit_choice_when_multiple_areas_exist():
     rows = parity_rows(area="1") + parity_rows(area="2")
-    frame = pd.DataFrame(rows)
-    for name in ("source_file", "source_file_sha256", "archive_sha256", "downloaded_on"):
-        frame[name] = "x"
+    frame = loaded_like_hfd_input(rows)
 
     with pytest.raises(ValueError, match="multiple HFD area codes"):
         select_hfd_initial_parity_distribution(
