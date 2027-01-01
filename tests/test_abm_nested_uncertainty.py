@@ -84,7 +84,9 @@ def test_run_nested_draws_holds_each_initial_state_fixed_within_process_replicat
     simulate_initial_ids = []
     state_counter = {"value": 0}
 
-    def fake_make_initial_agents(population, fertility, origin, config, rng):
+    def fake_make_initial_agents(
+        population, fertility, origin, config, rng, initial_parity_distribution=None
+    ):
         state_counter["value"] += 1
         frame = pd.DataFrame({"state_id": [state_counter["value"]]})
         make_calls.append(frame)
