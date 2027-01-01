@@ -38,8 +38,6 @@
     "bootstrap_probability_r0_03_lower_mae": 0.959885,
     "independent_country_clusters": 5
   },
-  "mean_absolute_change_in_median_forecast": 0.08314403965103111,
-  "mean_signed_change_in_median_forecast": -0.0006581290876305804,
   "important_confounding_change": "R0-03 changes both stochastic event unit and initial-state policy. Old R0-02 resampled latent initial state per replicate; R0-03 fixed one country-origin latent state across event replicates. The observed point/interval differences cannot be attributed solely to the event unit.",
   "critical_finding": "R0-03 process-only intervals collapse: 80% coverage 0.44%, 95% coverage 1.33%, mean widths 0.00210 and 0.00284. This is not a usable full predictive distribution. Initial-state, parameter, prior, data and structural uncertainty must be added separately.",
   "pilot_readme_semantics_issue": "The original R0-03 run README mislabeled the implementation as pre-R0-03 because of hard-coded prose. The forecast file and code at the recorded run revision were inspected and confirmed to use person-count events. Later summarizer changes make semantics explicit."
