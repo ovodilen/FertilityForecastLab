@@ -82,6 +82,8 @@ Each row in the ABM state table records an integer number of real women sharing 
 
 Prototype-resolution sensitivity is implemented in [`scripts/run_abm_prototype_sensitivity.py`](scripts/run_abm_prototype_sensitivity.py) and runs automatically in [the ABM prototype-sensitivity workflow](.github/workflows/abm-prototype-sensitivity.yml). It checks 8, 16, 32, 64 and 128 latent-state prototypes on a shared historical cohort; the results are required before R0-03 can be closed.
 
+The first matched five-country person-count pilot improves point error but produces nearly degenerate process-only intervals; this is not yet a usable probabilistic forecast. See [R0-03 results and uncertainty diagnosis](reports/pilot/r0-03-person-count-events.md).
+
 Agent attributes for education, income, housing and reproductive behaviour still use explicit latent priors, not harmonized microdata estimates. The current ABM does not yet include male/couple matching, detailed kinship networks, migration or endogenous macro-social transitions. Its intervals cover stochastic agent events conditional on fixed priors and model structure, not full demographic forecast uncertainty.
 
 ## Historical 15-year backtest: current independent-seed v0.2 results
