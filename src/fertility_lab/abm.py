@@ -47,9 +47,45 @@ def _replicate_seed(base_seed: int, iso3: str, origin: int, replicate: int) -> i
     return int.from_bytes(digest, byteorder="little", signed=False)
 
 
-def _initial_state_seed(base_seed: int, iso3: str, origin: int) -> int:
-    """Return a stable stream seed for one fixed country-origin latent population."""
-    key = f"{int(base_seed)}|{iso3.strip().upper()}|{int(origin)}|initial-state".encode("utf-8")
+def _initial_state_seed(
+    base_seed: int,
+    iso3: str,
+    origin: int,
+    state_replicate: int = 0,
+) -> int:
+    """Return a stable seed for one country-origin latent-state realization.
+
+    State replicate zero preserves the original R0-03 fixed-state seed so existing
+    process-only forecasts remain exactly reproducible.
+    """
+    if state_replicate < 0:
+        raise ValueError("state replicate index must be non-negative")
+    key = f"{int(base_seed)}|{iso3.strip().upper()}|{int(origin)}|initial-state"
+    if state_replicate:
+        key += f"|{int(state_replicate)}"
+    digest = hashlib.blake2b(key.encode("utf-8"), digest_size=8, person=b"FertilityABM").digest()
+    return int.from_bytes(digest, byteorder="little", signed=False)
+
+
+def _nested_process_seed(
+    base_seed: int,
+    iso3: str,
+    origin: int,
+    state_replicate: int,
+    process_replicate: int,
+) -> int:
+    """Return a process seed nested within one latent-state realization.
+
+    State replicate zero preserves the existing R0-03 process seed scheme.
+    """
+    if state_replicate < 0 or process_replicate < 0:
+        raise ValueError("state and process replicate indices must be non-negative")
+    if state_replicate == 0:
+        return _replicate_seed(base_seed, iso3, origin, process_replicate)
+    key = (
+        f"{int(base_seed)}|{iso3.strip().upper()}|{int(origin)}|"
+        f"state|{int(state_replicate)}|process|{int(process_replicate)}"
+    ).encode("utf-8")
     digest = hashlib.blake2b(key, digest_size=8, person=b"FertilityABM").digest()
     return int.from_bytes(digest, byteorder="little", signed=False)
 
