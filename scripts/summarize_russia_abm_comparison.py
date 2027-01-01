@@ -37,6 +37,42 @@ def read_forecast(path: Path, label: str, expected_source: str) -> pd.DataFrame:
     )
 
 
+def abm_semantics_description(
+    event_semantics: str,
+    initial_state_policy: str,
+    prototype_count: int,
+) -> str:
+    """Describe the event unit and conditioning state used by this report."""
+    if event_semantics == "person-count":
+        events = (
+            "Birth and survival events are binomial draws over the integer number "
+            "of real women in each compressed latent-state group; no event is "
+            "multiplied by a synthetic representative weight."
+        )
+    else:
+        events = (
+            "Birth and survival events are sampled at weighted-representative level; "
+            "these legacy intervals depend on the representative event mechanism."
+        )
+
+    if initial_state_policy == "fixed-country-origin":
+        state = (
+            "The latent-state population is sampled once for Russia at origin 2023 "
+            "and reused across all process replicates. Intervals are conditional on "
+            "that one sampled state and exclude uncertainty in its composition."
+        )
+    else:
+        state = (
+            "The latent-state population is resampled within each process replicate; "
+            "intervals mix event-process and initial-state sampling variation."
+        )
+
+    return (
+        f"Each age uses {prototype_count} latent-state prototypes. "
+        f"{events} {state}"
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--legacy-wpp-forecast", type=Path, required=True)
@@ -47,8 +83,16 @@ def main() -> None:
     parser.add_argument("--observed-tfr", type=Path, required=True)
     parser.add_argument("--hse-asfr", type=Path, required=True)
     parser.add_argument("--hse-matched-asfr", type=Path, required=True)
+    parser.add_argument("--abm-event-semantics", choices=["weighted-representative", "person-count"], required=True)
+    parser.add_argument("--initial-state-policy", choices=["resampled-per-replicate", "fixed-country-origin"], required=True)
+    parser.add_argument("--prototype-count", type=int, default=32)
     parser.add_argument("--out-dir", type=Path, default=Path("reports/russia-abm-2036"))
     args = parser.parse_args()
+    if args.prototype_count < 1:
+        parser.error("--prototype-count must be positive")
+    abm_description = abm_semantics_description(
+        args.abm_event_semantics, args.initial_state_policy, args.prototype_count
+    )
 
     legacy = read_forecast(args.legacy_wpp_forecast, "legacy_wpp", "empirical_tfr")
     native_wpp = read_forecast(args.native_wpp_forecast, "native_wpp", "wpp_asfr_fallback")
@@ -131,7 +175,9 @@ def main() -> None:
 
 ## Experimental design
 
-All four runs use the same ABM implementation and priors, origin 2023, WPP2024 female exposure, WPP2024 Medium female mortality, seed 20261229, 32 representative agents per age and 200 stochastic replicates. The forecast horizon is 2024–2036.
+All four runs use the same ABM implementation and behavioural priors, forecast origin 2023, WPP2024 female population stocks at the origin and WPP2024 Medium female mortality. Simulated person-years are approximated from the starting stock and age-specific `qx` as `stock × (1 − qx/2)`; this assumes deaths are uniformly distributed within each annual step and omits migration. Seed: 20261229; 200 event-process replicates; forecast horizon 2024–2036.
+
+{abm_description}
 
 | Variant | Fertility input | Purpose |
 |---|---|---|
