@@ -314,7 +314,9 @@ def make_initial_agents(
         if age < 15:
             n = config.agents_per_age
             person_counts = _split_people_across_prototypes(total_women, n, rng)
-            parity = np.zeros(n, dtype=int)
+            lam = _cohort_parity(age, origin, fertility_rates)
+            parity = np.minimum(rng.poisson(lam, size=n), config.max_parity).astype(int)
+            parity[:] = 0
         elif parity_lookup is not None and 15 <= age <= 49:
             parity_values, parity_shares = parity_lookup[age]
             parity_people = np.floor(total_women * parity_shares).astype(np.int64)
@@ -729,6 +731,10 @@ def forecast_country(
     summary["loc_id"] = loc_id
     summary["origin"] = origin
     summary["replicates"] = replicates
+    summary.attrs["parity_initialization"] = initial_agents.attrs.get(
+        "parity_initialization",
+        {"source": "poisson_cohort_approximation"},
+    )
     return summary[["model", "iso3", "loc_id", "origin", "year", "q025", "q10", "median",
                    "q90", "q975", "mean", "replicates"]]
 
