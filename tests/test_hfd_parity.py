@@ -48,7 +48,7 @@ def parity_rows(
         rows.extend([
             {**base, "Parity": "0", "ParityInt": "1", "Population": "20"},
             {**base, "Parity": "1", "ParityInt": "1", "Population": "30"},
-            {**base, "Parity": "2", "ParityInt": "+", "Population": "50"},
+            {**base, "Parity": "6", "ParityInt": "+", "Population": "50"},
             {**base, "Parity": "TOT", "ParityInt": ".", "Population": "100"},
         ])
     return rows
@@ -139,9 +139,9 @@ def test_hfd_parity_rejects_missing_parity_mass_and_unknown_parity_mass():
             frame, iso3="AUT", area_code="1", origin=2020
         )
 
-    rows = [row for row in parity_rows() if not (row["Age"] == "22" and row["Parity"] == "2")]
+    rows = [row for row in parity_rows() if not (row["Age"] == "22" and row["Parity"] == "6")]
     rows.append({
-        **next(row for row in parity_rows() if row["Age"] == "22" and row["Parity"] == "2"),
+        **next(row for row in parity_rows() if row["Age"] == "22" and row["Parity"] == "6"),
         "Parity": "UNK",
         "ParityInt": ".",
         "Population": "50",
