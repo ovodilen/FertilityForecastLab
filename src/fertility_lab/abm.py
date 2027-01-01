@@ -118,12 +118,134 @@ def _cohort_parity(age: int, origin: int, fertility_rates: dict[tuple[int, int],
     return float(np.clip(sum(cohort_rates), 0.0, 5.5))
 
 
+def _validated_parity_lookup(
+    initial_parity_distribution: pd.DataFrame,
+    max_parity: int,
+) -> tuple[dict[int, tuple[np.ndarray, np.ndarray]], dict[str, object]]:
+    required = {"age", "parity", "share"}
+    missing = required - set(initial_parity_distribution.columns)
+    if missing:
+        raise ValueError(f"initial_parity_distribution needs columns {sorted(missing)}")
+    frame = initial_parity_distribution[["age", "parity", "share"]].copy()
+    for column in ("age", "parity", "share"):
+        frame[column] = pd.to_numeric(frame[column], errors="coerce")
+    if not np.isfinite(frame[["age", "parity", "share"]].to_numpy(dtype=float)).all():
+        raise ValueError("initial parity distribution must contain finite numeric values")
+    if not np.equal(frame["age"], np.floor(frame["age"])).all():
+        raise ValueError("initial parity ages must be integers")
+    if not np.equal(frame["parity"], np.floor(frame["parity"])).all():
+        raise ValueError("initial parity categories must be integers")
+    frame["age"] = frame["age"].astype(int)
+    frame["parity"] = frame["parity"].astype(int)
+    if not frame["age"].between(15, 49).all():
+        raise ValueError("initial parity distribution ages must be between 15 and 49")
+    if ((frame["parity"] < 0) | (frame["parity"] > max_parity)).any():
+        raise ValueError(f"initial parity categories must be between 0 and {max_parity}")
+    if (frame["share"] < 0).any():
+        raise ValueError("initial parity shares must be non-negative")
+    if frame.duplicated(["age", "parity"]).any():
+        raise ValueError("initial parity distribution contains duplicate age/parity rows")
+    expected_ages = set(range(15, 50))
+    if set(frame["age"]) != expected_ages:
+        missing_ages = sorted(expected_ages - set(frame["age"]))
+        extra_ages = sorted(set(frame["age"]) - expected_ages)
+        raise ValueError(
+            f"initial parity distribution must cover every age 15–49; "
+            f"missing={missing_ages}, extra={extra_ages}"
+        )
+
+    lookup: dict[int, tuple[np.ndarray, np.ndarray]] = {}
+    for age, group in frame.groupby("age", sort=True):
+        group = group.loc[group["share"] > 0].sort_values("parity")
+        shares = group["share"].to_numpy(dtype=float)
+        if shares.size == 0 or not np.isclose(shares.sum(), 1.0, atol=1e-8, rtol=0.0):
+            raise ValueError(f"initial parity shares for age {age} must sum to one")
+        lookup[int(age)] = (
+            group["parity"].to_numpy(dtype=int),
+            shares / shares.sum(),
+        )
+
+    metadata: dict[str, object] = {
+        "source": "hfd_input_age_parity",
+        "source_years": (
+            sorted(initial_parity_distribution["source_year"].dropna().astype(int).unique().tolist())
+            if "source_year" in initial_parity_distribution else []
+        ),
+        "reference_dates": (
+            sorted(initial_parity_distribution["reference_date"].dropna().astype(str).unique().tolist())
+            if "reference_date" in initial_parity_distribution else []
+        ),
+        "area_codes": (
+            sorted(initial_parity_distribution["area_code"].dropna().astype(str).unique().tolist())
+            if "area_code" in initial_parity_distribution else []
+        ),
+        "source_files": (
+            sorted(initial_parity_distribution["source_file"].dropna().astype(str).unique().tolist())
+            if "source_file" in initial_parity_distribution else []
+        ),
+        "source_file_sha256": (
+            sorted(initial_parity_distribution["source_file_sha256"].dropna().astype(str).unique().tolist())
+            if "source_file_sha256" in initial_parity_distribution else []
+        ),
+        "top_code_policy": (
+            sorted(initial_parity_distribution["top_code_policy"].dropna().astype(str).unique().tolist())
+            if "top_code_policy" in initial_parity_distribution else []
+        ),
+        "fallback_ages": "0–14 childless assumption; 50–100 current Poisson parity prior",
+    }
+    return lookup, metadata
+
+
+def _allocate_prototype_counts(total_people: int, category_counts: np.ndarray, requested: int) -> np.ndarray:
+    """Allocate at least one prototype per non-empty parity group without exceeding people."""
+    counts = np.asarray(category_counts, dtype=np.int64)
+    if total_people < 1 or counts.sum() != total_people or (counts <= 0).any():
+        raise ValueError("parity group counts must be positive and sum to the age population")
+    active = len(counts)
+    prototype_total = min(total_people, max(int(requested), active))
+    allocation = np.ones(active, dtype=np.int64)
+    remaining = prototype_total - active
+    if remaining:
+        quotas = remaining * counts.astype(float) / float(total_people)
+        extras = np.floor(quotas).astype(np.int64)
+        extras = np.minimum(extras, counts - allocation)
+        allocation += extras
+        left = prototype_total - int(allocation.sum())
+        fractions = quotas - np.floor(quotas)
+        while left:
+            capacity = counts - allocation
+            eligible = np.flatnonzero(capacity > 0)
+            if eligible.size == 0:
+                raise AssertionError("prototype allocation exhausted person capacity")
+            order = eligible[np.argsort(-fractions[eligible], kind="stable")]
+            take = min(left, len(order))
+            allocation[order[:take]] += 1
+            fractions[order[:take]] = -1.0
+            left -= take
+    if allocation.sum() != prototype_total or (allocation > counts).any():
+        raise AssertionError("prototype allocation did not preserve person counts")
+    return allocation
+
+
+def _split_people_across_prototypes(
+    people: int,
+    prototypes: int,
+    rng: np.random.Generator,
+) -> np.ndarray:
+    counts = np.full(prototypes, people // prototypes, dtype=np.int64)
+    remainder = people % prototypes
+    if remainder:
+        counts[rng.choice(prototypes, size=remainder, replace=False)] += 1
+    return counts
+
+
 def make_initial_agents(
     population_at_origin: pd.DataFrame,
     fertility_history: pd.DataFrame,
     origin: int,
     config: ABMConfig,
     rng: np.random.Generator,
+    initial_parity_distribution: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Build compressed person-state groups from WPP population stocks.
 
@@ -166,21 +288,69 @@ def make_initial_agents(
     behavior_probs = np.asarray(config.behavior_probabilities, dtype=float)
     if config.agents_per_age < 1:
         raise ValueError("agents_per_age must be at least one")
+    parity_lookup = None
+    parity_metadata: dict[str, object] = {
+        "source": "poisson_cohort_approximation",
+        "source_years": [],
+        "reference_dates": [],
+        "area_codes": [],
+        "source_files": [],
+        "source_file_sha256": [],
+        "top_code_policy": [],
+        "fallback_ages": "all reproductive-age women use the current Poisson cohort approximation",
+    }
+    if initial_parity_distribution is not None:
+        parity_lookup, parity_metadata = _validated_parity_lookup(
+            initial_parity_distribution, config.max_parity
+        )
+
     rows = []
     for age_value, stock_thousands in zip(ages, stocks, strict=True):
         age = int(age_value)
         total_women = int(round(float(stock_thousands) * 1000.0))
         if total_women <= 0:
             continue
-        n = config.agents_per_age
-        person_counts = np.full(n, total_women // n, dtype=np.int64)
-        remainder = total_women % n
-        if remainder:
-            person_counts[rng.choice(n, size=remainder, replace=False)] += 1
-        lam = _cohort_parity(age, origin, fertility_rates)
-        parity = np.minimum(rng.poisson(lam, size=n), config.max_parity).astype(int)
+
         if age < 15:
-            parity[:] = 0
+            n = config.agents_per_age
+            person_counts = _split_people_across_prototypes(total_women, n, rng)
+            parity = np.zeros(n, dtype=int)
+        elif parity_lookup is not None and 15 <= age <= 49:
+            parity_values, parity_shares = parity_lookup[age]
+            parity_people = np.floor(total_women * parity_shares).astype(np.int64)
+            remainder = total_women - int(parity_people.sum())
+            if remainder:
+                order = np.argsort(
+                    -(total_women * parity_shares - parity_people),
+                    kind="stable",
+                )
+                parity_people[order[:remainder]] += 1
+            if int(parity_people.sum()) != total_women or (parity_people < 0).any():
+                raise AssertionError("parity allocation did not conserve the age population")
+            keep = parity_people > 0
+            parity_values = parity_values[keep]
+            parity_people = parity_people[keep]
+            prototype_counts = _allocate_prototype_counts(
+                total_women, parity_people, config.agents_per_age
+            )
+            person_parts = [
+                _split_people_across_prototypes(int(people), int(prototypes), rng)
+                for people, prototypes in zip(parity_people, prototype_counts, strict=True)
+            ]
+            person_counts = np.concatenate(person_parts)
+            parity = np.concatenate([
+                np.full(int(prototypes), int(value), dtype=int)
+                for value, prototypes in zip(parity_values, prototype_counts, strict=True)
+            ])
+            n = len(person_counts)
+        else:
+            # Preserve the original R0-03 Poisson initializer and its RNG draw
+            # order exactly when no empirical parity distribution is available.
+            n = config.agents_per_age
+            person_counts = _split_people_across_prototypes(total_women, n, rng)
+            lam = _cohort_parity(age, origin, fertility_rates)
+            parity = np.minimum(rng.poisson(lam, size=n), config.max_parity).astype(int)
+
         desired = rng.choice(desired_values, size=n, p=desired_probs)
         education = rng.choice(3, size=n, p=education_probs)
         income = rng.choice(3, size=n, p=income_probs)
@@ -195,7 +365,9 @@ def make_initial_agents(
         }))
     if not rows:
         raise ValueError("no positive female population stocks at origin")
-    return _compress(pd.concat(rows, ignore_index=True))
+    result = _compress(pd.concat(rows, ignore_index=True))
+    result.attrs["parity_initialization"] = parity_metadata
+    return result
 
 
 def _compress(agents: pd.DataFrame) -> pd.DataFrame:
@@ -378,13 +550,17 @@ def simulate_replicate(
     seed: int,
     mortality_projection: pd.DataFrame | None = None,
     initial_agents: pd.DataFrame | None = None,
+    initial_parity_distribution: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Simulate one path conditional on a fixed latent population state."""
     rng = np.random.default_rng(seed)
     agents = (
         initial_agents.copy()
         if initial_agents is not None
-        else make_initial_agents(population_at_origin, fertility_history, origin, config, rng)
+        else make_initial_agents(
+            population_at_origin, fertility_history, origin, config, rng,
+            initial_parity_distribution=initial_parity_distribution,
+        )
     )
     base_rates, slopes = _trend_by_age(fertility_history, origin, config)
 
@@ -523,12 +699,14 @@ def forecast_country(
     iso3: str = "UNK",
     loc_id: int | None = None,
     mortality_projection: pd.DataFrame | None = None,
+    initial_parity_distribution: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Run process replicates conditional on one fixed country-origin latent state."""
     config = config or ABMConfig()
     initial_rng = np.random.default_rng(_initial_state_seed(config.seed, iso3, origin))
     initial_agents = make_initial_agents(
-        population_at_origin, fertility_history, origin, config, initial_rng
+        population_at_origin, fertility_history, origin, config, initial_rng,
+        initial_parity_distribution=initial_parity_distribution,
     )
     runs = []
     for rep in range(replicates):
