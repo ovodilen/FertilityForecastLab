@@ -332,7 +332,7 @@ def load_hfd_initial_parity_distribution_file(
         raise FileNotFoundError(path)
     frame = pd.read_csv(path)
     required = {
-        "iso3", "area_code", "forecast_origin", "source_year",
+        "iso3", "source_pop_name", "area_code", "forecast_origin", "source_year",
         "reference_date", "age", "parity", "share", "max_parity",
         "public_release_allowed",
     }
