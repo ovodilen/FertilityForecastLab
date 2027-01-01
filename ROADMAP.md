@@ -65,6 +65,8 @@ Status values: **OPEN**, **IN PROGRESS**, **BLOCKED**, **VALIDATION**, **DONE**.
 | R3-01 | P3 | OPEN | Add individual-level and parity-specific evidence to ABM | Survey weights, harmonization and selection uncertainty documented; country parameters validated |
 | R3-02 | P3 | OPEN | Independent scientific replication and model-card publication | Full model cards, preregistered evaluation, reproducible artifacts and sensitivity analysis |
 
+The detailed R0-04 protocol is in [docs/abm_uncertainty_decomposition.md](docs/abm_uncertainty_decomposition.md). It distinguishes process, initial-state, parameter, prior, data, migration and structural uncertainty, and sets calibration and demographic-coherence gates.
+
 ## Immediate execution order
 
 1. **R0-01 / R0-05:** maintain a country-period births monitor; validate a machine-readable input registry and a reproducible partial-year nowcast. Keep WPP2024 medium-variant values as the frozen benchmark vintage.
