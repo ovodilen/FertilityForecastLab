@@ -199,6 +199,10 @@ The new pilot artifact mixed the freshly generated `README.md` and `paired_compa
 PR #47 merged the stock/exposure correction at commit `2bf77906d23dbbb1fd984a15f7c317199575c3b5`. PR #48 merged fail-closed ABM stock validation at commit `e743a644a0f658329a7de2229d700e153ef3be04`; its CI passed 152 tests with 2 skipped.
 
 
+## R0-04 — uncertainty decomposition protocol
+
+Added [docs/abm_uncertainty_decomposition.md](docs/abm_uncertainty_decomposition.md) as the implementation/acceptance protocol. It separates within-state birth/death process variance from between-initial-state variance using the law of total variance, then layers parameter/prior, data-vintage/measurement, migration and structural uncertainty. It requires separate deterministic seed namespaces, variance-component outputs, proper scoring/calibration on untouched historical cells and demographic accounting checks. The protocol is documented; a nested uncertainty engine and scientific validation are not yet implemented.
+
 ## R0-03 — compressed person-count event candidate (development branch)
 
 Branch: `codex/abm-person-level-event-counts-2027-01-01`. The candidate replaces weighted representative event draws with compressed person-state groups. For each age, `agents_per_age` controls the number of sampled latent-state prototypes; the WPP female stock is divided across them as exact integer person counts (to the nearest person). Each row has `agent_count` equal to real women in the state and `unit_weight=1`. Birth and survival trials are now binomial draws over the integer people in each state group, so one prototype event no longer represents thousands of people.
