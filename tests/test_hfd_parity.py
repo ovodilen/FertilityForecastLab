@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import zipfile
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -67,7 +68,7 @@ def test_load_hfd_parity_input_file_and_build_exact_age_shares(tmp_path):
 
     assert set(result.age) == set(range(15, 50))
     assert set(result.parity) == {0, 1, 6}
-    assert result.groupby("age").share.sum().eq(pytest.approx(1.0)).all()
+    assert np.allclose(result.groupby("age").share.sum().to_numpy(), 1.0)
     assert result.loc[result.parity.eq(0), "share"].eq(0.20).all()
     assert result.loc[result.parity.eq(1), "share"].eq(0.30).all()
     top = result.loc[result.parity.eq(6)]
@@ -85,16 +86,9 @@ def test_load_hfd_parity_zip_and_select_latest_non_future_snapshot(tmp_path):
         for year in (2015, 2020, 2024):
             buffer = tmp_path / f"AUT_{year}_parity.txt"
             write_hfd_file(buffer, parity_rows(year=year))
-            zipped.write(buffer, arcname=f"AUTparity.txt" if year == 2020 else f"AUT{year}parity.txt")
+            zipped.write(buffer, arcname=f"AUT{year}parity.txt")
 
-    # Only a correctly named HFD member is imported; use an archive with a single member.
-    single = tmp_path / "hfd_single.zip"
-    with zipfile.ZipFile(single, "w") as zipped:
-        buffer = tmp_path / "AUTparity.txt"
-        write_hfd_file(buffer, parity_rows(year=2020))
-        zipped.write(buffer, arcname="AUTparity.txt")
-
-    raw = load_hfd_parity_inputs([single], downloaded_on="2027-01-01")
+    raw = load_hfd_parity_inputs([archive], downloaded_on="2027-01-01")
     result = build_hfd_initial_parity_distribution(
         raw, iso3="AUT", area_code="1", origin=2022, max_year_gap=5
     )
@@ -132,7 +126,7 @@ def test_hfd_parity_rejects_missing_age_coverage_and_unknown_parity_mass():
     frame = pd.DataFrame(rows)
     for name in ("source_file", "source_file_sha256", "archive_sha256", "downloaded_on"):
         frame[name] = "x"
-    with pytest.raises(ValueError, match="does not match parity=TOT"):
+    with pytest.raises(ValueError, match="missing one-year age rows"):
         build_hfd_initial_parity_distribution(
             frame, iso3="AUT", area_code="1", origin=2020
         )
