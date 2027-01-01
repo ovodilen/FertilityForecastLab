@@ -304,8 +304,8 @@ def synthetic_hfd_parity_distribution():
             rows.append({
                 "iso3": "AUT",
                 "area_code": "1",
-                "source_year": 2020,
-                "reference_date": "2020-01-01",
+                "source_year": 2023,
+                "reference_date": "2023-01-01",
                 "age": age,
                 "parity": parity,
                 "share": share,
@@ -340,7 +340,7 @@ def test_hfd_parity_initialization_preserves_exact_age_parity_population_counts(
     assert (grouped.sum(axis=1) == 2400).all()
     assert (agents.unit_weight == 1.0).all()
     assert agents.attrs["parity_initialization"]["source"] == "hfd_input_age_parity"
-    assert agents.attrs["parity_initialization"]["source_years"] == [2020]
+    assert agents.attrs["parity_initialization"]["source_years"] == [2023]
     assert agents.attrs["parity_initialization"]["area_codes"] == ["1"]
 
 
