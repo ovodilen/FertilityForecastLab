@@ -140,13 +140,11 @@ def main() -> None:
         "countries": codes,
         "fertility_calibration_sources": calibration_sources,
         "parity_initialization_by_country_origin": parity_initialization_manifest,
-        "parity_fallback_countries": sorted(
-            code for code, metadata in (
-                (key.split(":")[0], value)
-                for key, value in parity_initialization_manifest.items()
-            )
+        "parity_fallback_countries": sorted({
+            key.split(":")[0]
+            for key, metadata in parity_initialization_manifest.items()
             if metadata.get("source") != "hfd_input_age_parity"
-        ),
+        }),
         "hfd_input_release_policy": (
             "HFD input data remain local-only; only source-file hashes and derived "
             "initialization metadata are recorded in this manifest."
