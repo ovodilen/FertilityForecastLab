@@ -325,6 +325,32 @@ def load_hfd_initial_parity_distribution_file(
     return frame
 
 
+def load_hfd_parity_distribution_for_run(
+    directory: Path | None,
+    *,
+    iso3: str,
+    origin: int,
+    max_parity: int = 6,
+) -> pd.DataFrame | None:
+    """Load an imported ISO3/origin parity CSV from the local-only HFD directory.
+
+    A missing file means no HFD distribution is available for that country/origin
+    and allows the caller's explicitly reported fallback. A present but invalid
+    file fails closed.
+    """
+    if directory is None:
+        return None
+    path = Path(directory) / f"{iso3.strip().upper()}_origin-{int(origin)}_parity.csv"
+    if not path.exists():
+        return None
+    return load_hfd_initial_parity_distribution_file(
+        path,
+        iso3=iso3,
+        origin=origin,
+        max_parity=max_parity,
+    )
+
+
 def load_hfd_area_map(path: Path) -> dict[str, str]:
     """Read an explicit CSV with iso3,area_code columns for HFD territories."""
     mapping = pd.read_csv(path, dtype=str, keep_default_na=False)
