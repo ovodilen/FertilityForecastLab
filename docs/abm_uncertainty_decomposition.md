@@ -1,7 +1,7 @@
 # ABM forecast uncertainty decomposition
 
 **Roadmap:** R0-04  
-**Status:** protocol specification; implementation and empirical validation are OPEN.  
+**Status:** phase-one engine implemented in a development branch; CI and the 50×20 experiment are pending. Full parameter/prior/data/migration/structure uncertainty and out-of-sample calibration remain OPEN.  
 **Motivation:** the first R0-03 person-count pilot produced more accurate point forecasts on five countries, but the process-only 80%/95% intervals had only 0.44%/1.33% empirical coverage and mean widths of 0.00210/0.00284 TFR. The intervals condition on one sampled latent-state population and therefore omit a major source of variation.
 
 ## 1. Do not mix the uncertainty sources
@@ -44,6 +44,22 @@ The first term is within-initial-state process variation. The second term is bet
 
 The decomposition should then be extended hierarchically to parameter/prior draws, data-vintage/measurement draws, migration paths and structural variants. A nested Monte Carlo design or an explicitly designed variance-components experiment should avoid treating repeated draws from the same outer state as independent countries or independent forecast origins.
 
+## 2a. Phase-one implementation
+
+The first nested engine is implemented in `scripts/run_abm_nested_uncertainty.py`:
+
+- 50 outer initial-state draws per country/origin;
+- 20 inner event-process replicates per outer draw;
+- fixed prototype count per age (32 in the standard diagnostic);
+- one initial population reused across every inner process replicate;
+- separate deterministic state and process seed namespaces;
+- pooled predictive quantiles over all 1,000 draws per country/origin/year;
+- country/origin/year variance-component tables and proper interval/point scores.
+
+The implementation estimates the within-process component as the average sample variance across outer states. It estimates the between-state component as the sample variance of outer-state means minus the estimated within-process variance divided by the number of inner process replicates. The raw and Monte Carlo-corrected values are both retained. Negative corrected estimates are not hidden; they are flagged as a sign that the nested Monte Carlo design is underpowered for that cell. The sum of non-negative components is reported alongside the empirical variance of all pooled draws.
+
+Automated workflow: `.github/workflows/abm-nested-uncertainty.yml`. It uses the same five-country diagnostic sample and historical origins as the R0-03 pilot. This is a phase-one decomposition of initial-state and process variation under fixed current priors and parameters; it is not the full R0-04 acceptance test.
+
 ## 3. Seed and reproducibility contract
 
 Use separate deterministic pseudorandom streams for each layer:
@@ -53,7 +69,7 @@ Use separate deterministic pseudorandom streams for each layer:
 - parameter/prior seed: a distinct namespace and index;
 - migration/data-vintage seed: a distinct namespace and index.
 
-A state draw must be fixed across its inner process replicates. Changing the number of process replicates must not change the sampled initial state. Changing the number of state replicates must not change previously defined state or process streams. Record the exact seed scheme, counts, and all input/configuration hashes.
+A state draw must be fixed across its inner process replicates. State replicate zero preserves the R0-03 initial-state seed; process replicate zero-state preserves the R0-03 process seed. Additional state replicates and their inner process streams use separate deterministic namespaces. Changing the number of process replicates must not change a sampled initial state. Record the exact seed scheme, counts, and all input/configuration hashes.
 
 ## 4. Initial design and computational acceptance
 
