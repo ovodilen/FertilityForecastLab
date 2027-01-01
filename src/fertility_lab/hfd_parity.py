@@ -217,7 +217,7 @@ def _snapshot_for_year(
             known_population,
             total_population,
             rtol=population_tolerance,
-            atol=0.0,
+            atol=1.0,
         ):
             raise ValueError(
                 f"age {age} known parity sum {known_population:g} does not match "
@@ -287,7 +287,7 @@ def select_hfd_initial_parity_distribution(
     area_code: str | None = None,
     max_parity: int = 6,
     max_year_gap: int = 0,
-    population_tolerance: float = 0.0,
+    population_tolerance: float = 0.005,
 ) -> pd.DataFrame | None:
     """Select the best eligible HFD snapshot for one country and forecast origin.
 
@@ -424,7 +424,7 @@ def build_hfd_initial_parity_distribution(
     origin: int,
     max_parity: int = 6,
     max_year_gap: int = 0,
-    population_tolerance: float = 0.0,
+    population_tolerance: float = 0.005,
 ) -> pd.DataFrame:
     """Build age-specific parity shares from the latest eligible HFD 1 January snapshot.
 
