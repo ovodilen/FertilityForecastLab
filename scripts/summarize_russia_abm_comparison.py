@@ -37,6 +37,42 @@ def read_forecast(path: Path, label: str, expected_source: str) -> pd.DataFrame:
     )
 
 
+def abm_semantics_description(
+    event_semantics: str,
+    initial_state_policy: str,
+    prototype_count: int,
+) -> str:
+    """Describe the event unit and conditioning state used by this report."""
+    if event_semantics == "person-count":
+        events = (
+            "Birth and survival events are binomial draws over the integer number "
+            "of real women in each compressed latent-state group; no event is "
+            "multiplied by a synthetic representative weight."
+        )
+    else:
+        events = (
+            "Birth and survival events are sampled at weighted-representative level; "
+            "these legacy intervals depend on the representative event mechanism."
+        )
+
+    if initial_state_policy == "fixed-country-origin":
+        state = (
+            "The latent-state population is sampled once for Russia at origin 2023 "
+            "and reused across all process replicates. Intervals are conditional on "
+            "that one sampled state and exclude uncertainty in its composition."
+        )
+    else:
+        state = (
+            "The latent-state population is resampled within each process replicate; "
+            "intervals mix event-process and initial-state sampling variation."
+        )
+
+    return (
+        f"Each age uses {prototype_count} latent-state prototypes. "
+        f"{events} {state}"
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--legacy-wpp-forecast", type=Path, required=True)
@@ -47,8 +83,16 @@ def main() -> None:
     parser.add_argument("--observed-tfr", type=Path, required=True)
     parser.add_argument("--hse-asfr", type=Path, required=True)
     parser.add_argument("--hse-matched-asfr", type=Path, required=True)
+    parser.add_argument("--abm-event-semantics", choices=["weighted-representative", "person-count"], required=True)
+    parser.add_argument("--initial-state-policy", choices=["resampled-per-replicate", "fixed-country-origin"], required=True)
+    parser.add_argument("--prototype-count", type=int, default=32)
     parser.add_argument("--out-dir", type=Path, default=Path("reports/russia-abm-2036"))
     args = parser.parse_args()
+    if args.prototype_count < 1:
+        parser.error("--prototype-count must be positive")
+    abm_description = abm_semantics_description(
+        args.abm_event_semantics, args.initial_state_policy, args.prototype_count
+    )
 
     legacy = read_forecast(args.legacy_wpp_forecast, "legacy_wpp", "empirical_tfr")
     native_wpp = read_forecast(args.native_wpp_forecast, "native_wpp", "wpp_asfr_fallback")
@@ -121,6 +165,12 @@ def main() -> None:
     native_gap = comparison["hse_native_minus_wpp_native"]
     matched_gap = comparison["hse_matched_minus_wpp_native"]
     legacy_gap = comparison["legacy_minus_wpp_native"]
+    mean_80_widths = {
+        "Legacy WPP + empirical": float((comparison["legacy_wpp_q90"] - comparison["legacy_wpp_q10"]).mean()),
+        "Native WPP": float(comparison["native_wpp_80_interval_width"].mean()),
+        "Native HSE": float(comparison["hse_native_80_interval_width"].mean()),
+        "HSE level-matched": float(comparison["hse_matched_80_interval_width"].mean()),
+    }
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     comparison.to_csv(
@@ -131,7 +181,9 @@ def main() -> None:
 
 ## Experimental design
 
-All four runs use the same ABM implementation and priors, origin 2023, WPP2024 female exposure, WPP2024 Medium female mortality, seed 20261229, 32 representative agents per age and 200 stochastic replicates. The forecast horizon is 2024–2036.
+All four runs use the same ABM implementation and behavioural priors, forecast origin 2023, WPP2024 female population stocks at the origin and WPP2024 Medium female mortality. Simulated person-years are approximated from the starting stock and age-specific `qx` as `stock × (1 − qx/2)`; this assumes deaths are uniformly distributed within each annual step and omits migration. Seed: 20261229; 200 event-process replicates; forecast horizon 2024–2036.
+
+{abm_description}
 
 | Variant | Fertility input | Purpose |
 |---|---|---|
@@ -176,9 +228,18 @@ The level-matched contrast is the more informative test of differences in age pa
 
 Annual medians, means, 80% and 95% simulation intervals, and all pairwise differences are in russia_abm_four_variant_comparison_2024_2036.csv.
 
+## Mean 80% interval width, 2024–2036
+
+| Variant | Mean q90 − q10 |
+|---|---:|
+| Legacy WPP + empirical | {mean_80_widths["Legacy WPP + empirical"]:.6f} |
+| Native WPP | {mean_80_widths["Native WPP"]:.6f} |
+| Native HSE | {mean_80_widths["Native HSE"]:.6f} |
+| HSE level-matched | {mean_80_widths["HSE level-matched"]:.6f} |
+
 ## Interpretation limits
 
-These are controlled scenario sensitivities, not a validation of future accuracy. The intervals represent stochastic simulation variation conditional on fixed behavioural priors; they do not include parameter-estimation, data-vintage, migration or structural uncertainty. HSE territory and age-group definitions are not identical to WPP2024. The level-matched HSE series is a derived sensitivity input, not a separately published HSE series.
+These are controlled source-sensitivity scenarios, not a validation of future accuracy. {abm_description} The reported intervals are process-only and conditional on the fixed sampled latent-state population and fixed behavioural priors; they do not include uncertainty in initial-state composition, behavioural parameters, priors, data vintage, migration or model structure. The very narrow interval widths above must not be interpreted as total predictive uncertainty. The HSE territory and age-group definitions are not identical to WPP2024. The level-matched HSE series is a derived sensitivity input, not a separately published HSE series.
 """
     (args.out_dir / "README.md").write_text(report, encoding="utf-8")
     print(report)

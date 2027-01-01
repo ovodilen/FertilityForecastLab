@@ -77,3 +77,8 @@ def test_evaluate_prototypes_uses_exact_common_cells_and_reports_stability():
     assert len(stability) == 2
     reference = stability.loc[stability.prototype_count.eq(16)].iloc[0]
     assert reference.mean_abs_median_difference == pytest.approx(0.0)
+
+
+def test_prototype_sensitivity_script_defines_config_loader_once():
+    source = SCRIPT.read_text(encoding="utf-8")
+    assert source.count("def load_config(") == 1

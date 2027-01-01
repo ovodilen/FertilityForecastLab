@@ -24,9 +24,9 @@ The NeuralTFR paper's pooled spline quantile-regression baseline is integrated o
 - The importer validates WPP location mapping, test-row selection, all five quantiles and non-crossing quantile order. The origin-2025 fit saves a coefficient checkpoint and a manifest with data, forecast and model hashes plus the exact hyperparameters.
 - The latest functional revision `aa01612e` passes both push and pull-request CI (**90 tests**). Only documentation status changed afterwards. The 2025 spline fit and direct trajectory comparison are not yet run; they are part of the refresh workflow, not CI tests. The archived three-model figures below are not results for the four-model benchmark.
 
-## Historical ABM v0.2 pilot — archived pre-R0-02 audit baseline
+## Historical ABM v0.2 pilot — archived pre-R0-02/R0-03 audit baseline
 
-> These scores were produced before the population-stock/exposure correction and are retained for audit only. They are not validation results for the current stock-based ABM. See [the controlled R0-02 before/after comparison](reports/pilot/r0-02-stock-exposure-correction.md).
+> These scores were produced before both the population-stock/exposure correction and the person-count event correction. They are retained for audit only and are not validation results for the current ABM candidate. See [the controlled R0-02 before/after comparison](reports/pilot/r0-02-stock-exposure-correction.md).
 
 Current independent-seed run on `main`: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346421  
 Artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346421/artifacts/18185735741. The former shared-seed baseline is retained at run 52599369485.
@@ -39,17 +39,17 @@ The data artifact contains WPP/empirical inputs, model forecasts, run hashes and
 | BayesTFR | 0.2828 | 0.5010 | 8.71% | 87.6% | 99.1% |
 | ABM v0.2 | 0.2828 | 0.3549 | 13.84% | 50.7% | 63.1% |
 
-NeuralTFR leads the point metrics. ABM's MAE is effectively equal to BayesTFR but its sMAPE and interval scores are worse; current ABM coverage is 50.7% (nominal 80%) and 63.1% (nominal 95%). The country-paired tests have only five independent clusters and do not establish significant point-error differences after Holm correction. The new 10-replicate median differs from the previous shared-seed run by a mean absolute 0.1085 TFR across the same cells, which makes the need for a nested replicate-count experiment clear. Full detail is in reports/pilot/v0.2-representative-agent-results.md.
+NeuralTFR led the point metrics in this archived run. The old weighted-representative ABM's MAE was effectively equal to BayesTFR but its sMAPE and interval scores were worse; its coverage was 50.7% (nominal 80%) and 63.1% (nominal 95%). The country-paired tests have only five independent clusters and do not establish significant point-error differences after Holm correction. The new 10-replicate median differs from the previous shared-seed run by a mean absolute 0.1085 TFR across the same cells, which makes the need for a nested replicate-count experiment clear. Full detail is in reports/pilot/v0.2-representative-agent-results.md.
 
 The v0.1 aggregate-population ABM results are superseded and retained only as an audit baseline in reports/pilot/first-five-country-results.md.
 
-## Russia fertility-source sensitivity, 2024–2036 — current independent-seed run complete
+## Russia fertility-source sensitivity, 2024–2036 — archived pre-R0-02/R0-03 baseline
 
 Current run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52614015439  
 Artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52614015439/artifacts/18184307041  
 Prior shared-seed run retained for comparison: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52598199418
 
-Four ABM v0.2 runs share origin 2023, WPP2024 exposure and Medium mortality, base seed `20261229`, 32 agents per age and 200 replicates. Each stream is derived from base seed, ISO3, origin and replicate index, so the four variants for Russia share corresponding random streams.
+The four historical ABM v0.2 runs below used WPP2024 exposure as the initial weighted stock and weighted-representative event draws. They predate the R0-02 population-stock correction and R0-03 person-count event candidate. Their results are retained as audit baselines only. The new PR #50 Russia source-sensitivity artifact uses WPP female population stocks at origin, estimates person-years from stock and age-specific `qx`, uses 32 latent-state prototypes and 200 person-count process replicates with one fixed Russia/origin latent state.
 
 | Variant | 2023 input TFR | 2036 median TFR |
 |---|---:|---:|
@@ -57,6 +57,8 @@ Four ABM v0.2 runs share origin 2023, WPP2024 exposure and Medium mortality, bas
 | Native WPP2024 | 1.448463 | 1.4306 |
 | Native HSE RFD | 1.394056 | 1.3836 |
 | HSE level-matched to WPP | 1.448463 | 1.4385 |
+
+**Current R0-03 candidate run:** [PR validation run 53061414860](https://github.com/ovodilen/FertilityForecastLab/actions/runs/53061414860), artifact [18370301832](https://github.com/ovodilen/FertilityForecastLab/actions/runs/53061414860/artifacts/18370301832). It produced 2036 medians 1.4575 (legacy WPP+empirical), 1.4037 (native WPP), 1.3586 (native HSE), and 1.4119 (HSE level-matched). Mean 80% interval widths across 2024–2036 were only 0.003404, 0.003321, 0.003240 and 0.003220 TFR respectively. These intervals are conditional process-only intervals and are not total predictive uncertainty. The PR artifact README currently contains stale pre-R0-03 method prose; F-18 records the issue, and the next PR makes the generator require explicit event/initialization semantics and report interval widths. Do not rely on the artifact's old README until a corrected rerun is inspected.
 
 The HSE level-match multiplier is 1.039027844. Over 2024–2036 the mean absolute annual median difference is 0.0494 for native HSE versus WPP, but 0.0182 for level-matched HSE versus WPP. Thus much of the raw-source gap still reflects the starting TFR level; the remaining age-pattern/trend difference is smaller but non-zero. The new random-stream allocation changes scenario medians relative to the prior 200-replicate run by a mean absolute 0.011–0.016 TFR points across variants. This is a scenario sensitivity analysis, not a validation against future observed births. HSE and WPP territory and youngest-age definitions are not fully harmonized. Full interpretation and attribution: [Russia source-sensitivity report](docs/russia-abm-source-sensitivity.md).
 

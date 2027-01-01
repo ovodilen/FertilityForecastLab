@@ -50,20 +50,6 @@ def load_config(path: Path, agents_per_age: int, seed: int) -> ABMConfig:
     return ABMConfig(**{key: value for key, value in raw.items() if key in allowed})
 
 
-def load_config(path: Path, agents_per_age: int, seed: int) -> ABMConfig:
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    raw["agents_per_age"] = agents_per_age
-    raw["seed"] = seed
-    tuple_fields = {
-        "desired_children_probabilities", "education_probabilities",
-        "income_probabilities", "behavior_probabilities", "behavior_effects",
-    }
-    for key in tuple_fields & raw.keys():
-        raw[key] = tuple(raw[key])
-    allowed = ABMConfig.__dataclass_fields__
-    return ABMConfig(**{key: value for key, value in raw.items() if key in allowed})
-
-
 def file_sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with Path(path).open("rb") as stream:
