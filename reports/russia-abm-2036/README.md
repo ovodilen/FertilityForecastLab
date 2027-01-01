@@ -4,7 +4,9 @@
 
 ## Experimental design
 
-All four runs use the same ABM implementation and priors, origin 2023, WPP2024 female exposure, WPP2024 Medium female mortality, seed 20261229, 32 representative agents per age and 200 stochastic replicates. The forecast horizon is 2024–2036.
+All four runs use the same R0-03 compressed person-state ABM implementation and behavioural priors, forecast origin 2023, WPP2024 female population stocks at the origin and WPP2024 Medium female mortality. Simulated person-years are approximated from the starting stock and age-specific `qx` as `stock × (1 − qx/2)`; this assumes deaths are uniformly distributed within each annual step and omits migration. Seed: 20261229; 32 latent-state prototypes per age; 200 person-count event-process replicates; forecast horizon 2024–2036.
+
+Birth and survival events are binomial draws over the integer number of real women in each compressed latent-state group; no event is multiplied by a synthetic representative weight. The latent-state population is sampled once for Russia at origin 2023 and reused across all process replicates. The intervals are conditional on that one sampled state and exclude uncertainty in its composition.
 
 | Variant | Fertility input | Purpose |
 |---|---|---|
@@ -26,7 +28,7 @@ The legacy baseline's 2023 UN empirical portal record is tagged Estimate in the 
 
 The HSE level-matching multiplier is 1.039027844. It is applied uniformly to every HSE age rate and historical year; it preserves the HSE relative age pattern and time trend but does not remove the provider's territorial-definition difference.
 
-The youngest HSE field is the provider's 15-and-younger group, represented in the ABM age-15 slot; ages 16–49 are single-year groups. HSE RFD describes Russia in borders before 17 March 2014, whereas WPP2024 exposure and mortality use the WPP territorial definition. Even the level-matched comparison is therefore a source-sensitivity experiment, not a fully harmonized territorial forecast.
+The youngest HSE field is the provider's 15-and-younger group, represented in the ABM age-15 slot; ages 16–49 are single-year groups. HSE RFD describes Russia in borders before 17 March 2014, whereas WPP2024 population stocks and mortality use the WPP territorial definition. Even the level-matched comparison is therefore a source-sensitivity experiment, not a fully harmonized territorial forecast.
 
 ## Median TFR in 2036
 
@@ -49,9 +51,18 @@ The level-matched contrast is the more informative test of differences in age pa
 
 Annual medians, means, 80% and 95% simulation intervals, and all pairwise differences are in russia_abm_four_variant_comparison_2024_2036.csv.
 
+## Mean 80% interval width, 2024–2036
+
+| Variant | Mean q90 − q10 |
+|---|---:|
+| Legacy WPP + empirical | 0.003404 |
+| Native WPP | 0.003321 |
+| Native HSE | 0.003240 |
+| HSE level-matched | 0.003220 |
+
 ## Interpretation limits
 
-These are controlled scenario sensitivities, not a validation of future accuracy. The intervals represent stochastic simulation variation conditional on fixed behavioural priors; they do not include parameter-estimation, data-vintage, migration or structural uncertainty. HSE territory and age-group definitions are not identical to WPP2024. The level-matched HSE series is a derived sensitivity input, not a separately published HSE series.
+These are controlled source-sensitivity scenarios, not a validation of future accuracy. The intervals are process-only and conditional on the fixed sampled latent-state population and fixed behavioural priors; they do not include uncertainty in initial-state composition, behavioural parameters, priors, data vintage, migration or model structure. The very narrow interval widths above must not be interpreted as total predictive uncertainty. HSE territory and age-group definitions are not identical to WPP2024. The level-matched HSE series is a derived sensitivity input, not a separately published HSE series.
 
 ## Reproducibility
 
