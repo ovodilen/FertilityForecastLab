@@ -18,6 +18,7 @@ from fertility_lab.abm import (
     make_initial_agents,
     simulate_replicate,
 )
+from fertility_lab.hfd_parity import load_hfd_parity_distribution_for_run
 from fertility_lab.metrics import (
     interval_coverage,
     interval_score,
@@ -81,6 +82,7 @@ def run_nested_draws(
     state_replicates: int,
     process_replicates: int,
     config: ABMConfig,
+    hfd_parity_dir: Path | None = None,
 ) -> tuple[pd.DataFrame, dict[str, str]]:
     """Run process replicates within each independently sampled initial state."""
     country_groups = {code: group for code, group in panel.groupby("iso3", sort=True)}
@@ -126,8 +128,19 @@ def run_nested_draws(
                 state_rng = np.random.default_rng(
                     _initial_state_seed(config.seed, code, origin, state_rep)
                 )
+                initial_parity = load_hfd_parity_distribution_for_run(
+                    hfd_parity_dir,
+                    iso3=code,
+                    origin=origin,
+                    max_parity=config.max_parity,
+                )
                 initial_agents = make_initial_agents(
-                    population, fertility, origin, config, state_rng
+                    population, fertility, origin, config, state_rng,
+                    initial_parity_distribution=initial_parity,
+                )
+                parity_metadata = initial_agents.attrs.get(
+                    "parity_initialization",
+                    {"source": "poisson_cohort_approximation"},
                 )
 
                 for process_rep in range(process_replicates):
@@ -148,10 +161,23 @@ def run_nested_draws(
                     result["origin"] = origin
                     result["state_replicate"] = state_rep
                     result["process_replicate"] = process_rep
+                    result["parity_initialization_source"] = parity_metadata.get(
+                        "source", "poisson_cohort_approximation"
+                    )
+                    result["parity_reference_year"] = (
+                        parity_metadata.get("source_years", [None])[0]
+                        if parity_metadata.get("source_years") else None
+                    )
+                    result["parity_area_code"] = (
+                        parity_metadata.get("area_codes", [None])[0]
+                        if parity_metadata.get("area_codes") else None
+                    )
                     rows.append(result[
                         [
                             "iso3", "origin", "state_replicate", "process_replicate",
                             "year", "tfr", "births", "female_exposure_15_49",
+                            "parity_initialization_source", "parity_reference_year",
+                            "parity_area_code",
                         ]
                     ])
             print(
@@ -297,6 +323,7 @@ def main() -> None:
     parser.add_argument("--panel", type=Path, default=Path("data/processed/wpp2024_fertility_age.csv.gz"))
     parser.add_argument("--observed", type=Path, default=Path("data/processed/empirical_tfr.csv"))
     parser.add_argument("--config", type=Path, default=Path("configs/abm_priors.json"))
+    parser.add_argument("--hfd-parity-dir", type=Path, default=None)
     parser.add_argument("--countries", nargs="+", default=DEFAULT_COUNTRIES)
     parser.add_argument("--origins", nargs="+", type=int, default=DEFAULT_ORIGINS)
     parser.add_argument("--horizon", type=int, default=15)
@@ -330,6 +357,7 @@ def main() -> None:
         args.state_replicates,
         args.process_replicates,
         config,
+        args.hfd_parity_dir,
     )
     predictions, components = summarize_nested_draws(draws)
     overall, by_origin, by_country = evaluate_predictions(predictions, observed)
@@ -359,6 +387,20 @@ def main() -> None:
         "negative_mc_corrected_between_components": int(
             components.negative_corrected_between_component.sum()
         ),
+        "parity_initialization_by_country_origin": {
+            f"{iso3}:{origin}": {
+                "source": str(block.parity_initialization_source.iloc[0]),
+                "source_year": (
+                    None if pd.isna(block.parity_reference_year.iloc[0])
+                    else int(block.parity_reference_year.iloc[0])
+                ),
+                "area_code": (
+                    None if pd.isna(block.parity_area_code.iloc[0])
+                    else str(block.parity_area_code.iloc[0])
+                ),
+            }
+            for (iso3, origin), block in draws.groupby(["iso3", "origin"], sort=True)
+        },
         "initial_state_distribution_source": "configs/abm_priors.json synthetic global latent priors and current parity initializer",
         "initial_state_variation_is_empirically_calibrated": False,
         "interpretation": (
