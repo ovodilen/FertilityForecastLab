@@ -26,6 +26,8 @@ def main():
     parser.add_argument("--seed", type=int, default=1234)
     parser.add_argument("--config", type=Path, default=Path("configs/abm_priors.json"))
     parser.add_argument("--hfd-parity-dir", type=Path, default=None,
+                        help="optional local-only HFD distributions named ISO3_origin-YEAR_parity.csv")
+    parser.add_argument("--hfd-parity-dir", type=Path, default=None,
                         help="optional local-only directory of ISO3_origin-YEAR_parity.csv files built from registered HFD inputs")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
@@ -55,6 +57,12 @@ def main():
     allowed = ABMConfig.__dataclass_fields__
     config = ABMConfig(**{key: value for key, value in raw_config.items() if key in allowed})
     loc_id = int(country.loc_id.dropna().iloc[0])
+    initial_parity = load_hfd_parity_distribution_for_run(
+        args.hfd_parity_dir,
+        iso3=args.country,
+        origin=args.origin,
+        max_parity=config.max_parity,
+    )
     mortality_projection = None
     if args.mortality_mode == "wpp-medium":
         mortality_projection = country[country.year > args.origin][["year", "age", "female_qx"]].dropna()
