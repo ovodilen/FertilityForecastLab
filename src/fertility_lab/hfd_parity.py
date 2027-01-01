@@ -203,6 +203,11 @@ def _snapshot_for_year(
             raise ValueError(f"age {age} has multiple open-ended parity categories")
         if categories["top_coded"].any():
             lower_bound = int(categories.loc[categories["top_coded"], "parity_lower"].iloc[0])
+            if lower_bound < max_parity:
+                raise ValueError(
+                    f"age {age} open-ended parity lower bound {lower_bound} is below "
+                    f"max_parity {max_parity}; reduce max_parity or provide a compatible top category"
+                )
             if (categories.loc[~categories["top_coded"], "parity_lower"] >= lower_bound).any():
                 raise ValueError(f"age {age} has overlapping exact and open-ended parity categories")
         if categories["parity_lower"].duplicated().any():
