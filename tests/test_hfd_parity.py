@@ -160,7 +160,7 @@ def test_hfd_parity_filters_area_access_and_lexis_use():
     for field, rejected_value in (("Access", "R"), ("LDB", "0")):
         rejected = frame.copy()
         rejected.loc[
-            rejected["age"].eq("20") & rejected["Parity"].eq("0")
+            rejected["Age"].eq("20") & rejected["Parity"].eq("0")
             & rejected["area_code"].eq("1"),
             field,
         ] = rejected_value
