@@ -1,4 +1,4 @@
-# Implementation status — ABM v0.2 / project v0.1.0
+# Implementation status — FertilityForecastLab (main: PRs #46–#53)
 
 ## Implemented and checked
 
@@ -219,3 +219,23 @@ Acceptance remains open. Prototype workflow [53108891144](https://github.com/ovo
 ### R0-03 report-semantics correction
 
 F-17 is fixed on main by PR #50: the pilot report generator requires explicit `--abm-event-semantics` and `--initial-state-policy` inputs; the corrective run [53059647563](https://github.com/ovodilen/FertilityForecastLab/actions/runs/53059647563) produced an inspected artifact with correct person-count/fixed-state labels. PR #51 likewise fixed F-18 in the Russia report; PR #53 added explicit ABM settings to the pilot run manifest and its artifact was inspected. R1-07 remains a continuous integrity gate, but these three findings are no longer pending merge.
+
+
+## Current main-branch scientific validation snapshot — 2027-01-01
+
+Main is at `7240419e89249505c9f63b7e61d00ee2bbb0f478` after PR #53. PRs #46–#53 are merged. Main Python tests passed in [run 53108891098](https://github.com/ovodilen/FertilityForecastLab/actions/runs/53108891098) (post-PR #52) and [run 53109125498](https://github.com/ovodilen/FertilityForecastLab/actions/runs/53109125498) (post-PR #53).
+
+The following main-branch scientific workflows were running at this snapshot; successful setup/download steps do not count as a completed scientific result:
+
+| Work package | Run | Status at snapshot |
+|---|---:|---|
+| R0-04 nested 50×20 uncertainty | [53108891113](https://github.com/ovodilen/FertilityForecastLab/actions/runs/53108891113) | WPP panel preparation in progress; nested run not yet started |
+| R0-03 prototype sensitivity 8/16/32/64/128 | [53108891144](https://github.com/ovodilen/FertilityForecastLab/actions/runs/53108891144) | WPP panel prepared; sensitivity run in progress |
+| R0-03 replicate sensitivity 10–500 | [53108891056](https://github.com/ovodilen/FertilityForecastLab/actions/runs/53108891056) | WPP panel preparation in progress |
+| Full-country historical backtest, 237 areas | [53108891109](https://github.com/ovodilen/FertilityForecastLab/actions/runs/53108891109) | WPP panel prepared; ABM run not yet completed |
+| Full 237-area scenario through 2100 | [53108891182](https://github.com/ovodilen/FertilityForecastLab/actions/runs/53108891182) | WPP/HSE sources loaded; panel/forecast steps in progress |
+| WPP2024 latest benchmark | [53108891229](https://github.com/ovodilen/FertilityForecastLab/actions/runs/53108891229) | Historical training preparation in progress |
+| Long-run scenario | [53108891080](https://github.com/ovodilen/FertilityForecastLab/actions/runs/53108891080) | Queued/running |
+| Data pilot with run metadata | [53109125511](https://github.com/ovodilen/FertilityForecastLab/actions/runs/53109125511) | Running on main SHA 7240419e |
+
+Do not treat these runs as completed or publish global scores until their artifacts, manifests, common-cohort definitions and model revision are inspected. The 2026 birth monitor remains partial-year only; worldwide actual-vs-UN deviation is not yet available.
