@@ -143,8 +143,6 @@ def _validated_parity_lookup(
         raise ValueError("HFD input-derived parity data must remain local-only")
     if set(pd.to_numeric(initial_parity_distribution["max_parity"], errors="coerce").dropna().astype(int)) != {int(max_parity)}:
         raise ValueError("initial parity file max_parity does not match ABM configuration")
-    if set(initial_parity_distribution["reference_date"].astype(str)) != {f"{int(origin):04d}-01-01"}:
-        raise ValueError("initial parity reference date must be 1 January of the forecast origin")
     for hash_column in ("source_file_sha256", "archive_sha256"):
         hashes = initial_parity_distribution[hash_column].astype(str)
         if not hashes.str.fullmatch(r"[0-9a-f]{64}").all():
@@ -170,6 +168,8 @@ def _validated_parity_lookup(
     )
     if source_years.isna().any() or set(source_years.astype(int)) != {int(origin)}:
         raise ValueError("initial parity source year must equal the forecast origin")
+    if set(initial_parity_distribution["reference_date"].astype(str)) != {f"{int(origin):04d}-01-01"}:
+        raise ValueError("initial parity reference date must be 1 January of the forecast origin")
     gaps = pd.to_numeric(initial_parity_distribution["year_gap"], errors="coerce")
     if gaps.isna().any() or (gaps != 0).any():
         raise ValueError("initial parity distribution must be an exact-origin snapshot")
