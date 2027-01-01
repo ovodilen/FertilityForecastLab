@@ -121,6 +121,7 @@ def _cohort_parity(age: int, origin: int, fertility_rates: dict[tuple[int, int],
 def _validated_parity_lookup(
     initial_parity_distribution: pd.DataFrame,
     max_parity: int,
+    origin: int,
 ) -> tuple[dict[int, tuple[np.ndarray, np.ndarray]], dict[str, object]]:
     required = {"age", "parity", "share"}
     missing = required - set(initial_parity_distribution.columns)
@@ -135,6 +136,22 @@ def _validated_parity_lookup(
         raise ValueError("initial parity ages must be integers")
     if not np.equal(frame["parity"], np.floor(frame["parity"])).all():
         raise ValueError("initial parity categories must be integers")
+    if "forecast_origin" in initial_parity_distribution:
+        recorded_origins = pd.to_numeric(
+            initial_parity_distribution["forecast_origin"], errors="coerce"
+        )
+        if recorded_origins.isna().any() or set(recorded_origins.astype(int)) != {int(origin)}:
+            raise ValueError("initial parity distribution was built for a different forecast origin")
+    if "source_year" in initial_parity_distribution:
+        source_years = pd.to_numeric(
+            initial_parity_distribution["source_year"], errors="coerce"
+        )
+        if source_years.isna().any() or set(source_years.astype(int)) != {int(origin)}:
+            raise ValueError("initial parity source year must equal the forecast origin")
+    if "year_gap" in initial_parity_distribution:
+        gaps = pd.to_numeric(initial_parity_distribution["year_gap"], errors="coerce")
+        if gaps.isna().any() or (gaps != 0).any():
+            raise ValueError("initial parity distribution must be an exact-origin snapshot")
     frame["age"] = frame["age"].astype(int)
     frame["parity"] = frame["parity"].astype(int)
     if not frame["age"].between(15, 49).all():
@@ -301,7 +318,7 @@ def make_initial_agents(
     }
     if initial_parity_distribution is not None:
         parity_lookup, parity_metadata = _validated_parity_lookup(
-            initial_parity_distribution, config.max_parity
+            initial_parity_distribution, config.max_parity, origin
         )
 
     rows = []
