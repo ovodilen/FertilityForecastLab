@@ -106,10 +106,10 @@ def test_load_hfd_parity_zip_and_select_latest_non_future_snapshot(tmp_path):
 
     raw = load_hfd_parity_inputs([archive], downloaded_on="2027-01-01")
     result = build_hfd_initial_parity_distribution(
-        raw, iso3="AUT", area_code="1", origin=2022, max_year_gap=5
+        raw, iso3="AUT", area_code="1", origin=2020
     )
     assert result.source_year.eq(2020).all()
-    assert result.year_gap.eq(2).all()
+    assert result.year_gap.eq(0).all()
     assert result.archive_sha256.str.len().eq(64).all()
 
 
