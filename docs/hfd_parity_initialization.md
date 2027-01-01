@@ -45,7 +45,7 @@ The HFD snapshot is measured on 1 January while the WPP single-age stock is a mi
 
 ## Top-coded parity
 
-An open-ended parity group, such as a final `5+` bucket represented by a numeric lower bound plus `ParityInt="+"`, is collapsed to the ABM's `max_parity` (default 6). Exact categories above the configured maximum are also grouped at the maximum. This is an explicit top-code assumption and must be included in sensitivity analysis; it does not claim that every woman in the open group has exactly six children.
+An open-ended parity group such as `6+` (numeric lower bound 6 and `ParityInt="+"`) is collapsed to the ABM's `max_parity` (default 6). A `5+` group is rejected when `max_parity=6`, because it includes women below the cap; the operator may explicitly set `max_parity=5` to use that top code. Exact categories above the configured maximum are grouped at the maximum. This is an explicit top-code assumption and must be included in sensitivity analysis; it does not claim that every woman in the open group has exactly the cap number of children.
 
 ## Import a registered local HFD input
 
