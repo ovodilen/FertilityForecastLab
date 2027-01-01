@@ -325,6 +325,7 @@ def load_hfd_initial_parity_distribution_file(
     iso3: str,
     origin: int,
     max_parity: int = 6,
+    max_year_gap: int = 0,
 ) -> pd.DataFrame:
     """Load a local normalized parity file and verify its country/origin contract."""
     path = Path(path)
@@ -333,7 +334,7 @@ def load_hfd_initial_parity_distribution_file(
     frame = pd.read_csv(path)
     required = {
         "iso3", "source_pop_name", "area_code", "forecast_origin", "source_year",
-        "reference_date", "age", "parity", "share", "max_parity",
+        "reference_date", "year_gap", "age", "parity", "share", "max_parity",
         "public_release_allowed",
     }
     missing = required - set(frame.columns)
@@ -348,6 +349,11 @@ def load_hfd_initial_parity_distribution_file(
     source_years = pd.to_numeric(frame["source_year"], errors="coerce")
     if source_years.isna().any() or (source_years > origin).any():
         raise ValueError(f"{path} contains a missing or future parity source year")
+    year_gaps = pd.to_numeric(frame["year_gap"], errors="coerce")
+    if year_gaps.isna().any() or (year_gaps < 0).any() or (year_gaps > max_year_gap).any():
+        raise ValueError(
+            f"{path} parity source year gap exceeds the permitted {max_year_gap} years"
+        )
     if frame["public_release_allowed"].astype(str).str.lower().isin({"true", "1"}).any():
         raise ValueError("HFD input-derived parity files must remain local-only")
     return frame
@@ -359,6 +365,7 @@ def load_hfd_parity_distribution_for_run(
     iso3: str,
     origin: int,
     max_parity: int = 6,
+    max_year_gap: int = 0,
 ) -> pd.DataFrame | None:
     """Load an imported ISO3/origin parity CSV from the local-only HFD directory.
 
@@ -376,6 +383,7 @@ def load_hfd_parity_distribution_for_run(
         iso3=iso3,
         origin=origin,
         max_parity=max_parity,
+        max_year_gap=max_year_gap,
     )
 
 
@@ -401,7 +409,7 @@ def build_hfd_initial_parity_distribution(
     area_code: str,
     origin: int,
     max_parity: int = 6,
-    max_year_gap: int = 5,
+    max_year_gap: int = 0,
     population_tolerance: float = 0.005,
 ) -> pd.DataFrame:
     """Build age-specific parity shares from the latest eligible HFD 1 January snapshot.
