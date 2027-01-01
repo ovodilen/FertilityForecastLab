@@ -126,6 +126,13 @@ Successful CI establishes software checks, not scientific validity. Current docu
 **Issue:** a user downloading the workflow artifact could combine the new model score with a stale country table or stale paired comparison and believe all outputs describe one experiment. This defeats the source-manifest and reproducibility guarantees even when the code and CI pass.  
 **Correction:** generate country-level scores from the exact common-cohort forecast frame in the same run; use an explicit artifact allowlist of freshly generated outputs; keep historical reports in their documented repository location but do not upload them as if they were current-run outputs. Add tests for the country-score generator and a CI/workflow check that the artifact list contains only the current run's outputs. The pilot artifact was corrected in the R1-07 implementation branch; this finding remains open until the workflow run passes and a downloaded artifact is inspected.
 
+### F-17 — Pilot report hard-coded the pre-R0-03 event semantics
+**Roadmap:** R1-07  
+**Severity:** High  
+**Evidence:** data-pilot run `53058405979`, revision `4a99c461a722265e15db5be6eb38921e7c114f1f`, generated forecasts with the R0-03 person-count event implementation and fixed country-origin latent state. The exact source at that revision contains `_group_birth_events`, integer real-person `agent_count`, and `initial_agents` reused across process replicates. However, the generated `reports/pilot/README.md` incorrectly described the run as the pre-R0-03 weighted-representative event mechanism because `scripts/summarize_pilot.py` had hard-coded legacy prose.  
+**Issue:** the forecast data and run revision were correct, but report prose assigned the wrong model semantics. This can invalidate scientific interpretation even when the artifact hashes and CI are correct.  
+**Correction:** the report generator now requires explicit `--abm-event-semantics` and `--initial-state-policy` inputs and generates the method and uncertainty descriptions from those values. The `data-pilot` workflow passes `person-count` and `fixed-country-origin`; unit tests cover both legacy and candidate labels. A corrected report from a fresh run must be downloaded and inspected before F-17 can be closed.
+
 ## Existing strengths to preserve
 
 - Source manifests, checksums and pinned external reference commits.
