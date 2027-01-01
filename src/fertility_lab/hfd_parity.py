@@ -291,6 +291,40 @@ def select_hfd_initial_parity_distribution(
     )
 
 
+def load_hfd_initial_parity_distribution_file(
+    path: Path,
+    *,
+    iso3: str,
+    origin: int,
+    max_parity: int = 6,
+) -> pd.DataFrame:
+    """Load a local normalized parity file and verify its country/origin contract."""
+    path = Path(path)
+    if not path.is_file():
+        raise FileNotFoundError(path)
+    frame = pd.read_csv(path)
+    required = {
+        "iso3", "area_code", "forecast_origin", "source_year",
+        "reference_date", "age", "parity", "share", "max_parity",
+        "public_release_allowed",
+    }
+    missing = required - set(frame.columns)
+    if missing:
+        raise ValueError(f"{path} lacks HFD parity provenance columns: {sorted(missing)}")
+    if set(frame["iso3"].astype(str).str.upper()) != {iso3.strip().upper()}:
+        raise ValueError(f"{path} does not contain only requested ISO3 {iso3.upper()}")
+    if set(pd.to_numeric(frame["forecast_origin"], errors="coerce").dropna().astype(int)) != {int(origin)}:
+        raise ValueError(f"{path} was built for a different forecast origin")
+    if set(pd.to_numeric(frame["max_parity"], errors="coerce").dropna().astype(int)) != {int(max_parity)}:
+        raise ValueError(f"{path} uses a different max_parity than the ABM configuration")
+    source_years = pd.to_numeric(frame["source_year"], errors="coerce")
+    if source_years.isna().any() or (source_years > origin).any():
+        raise ValueError(f"{path} contains a missing or future parity source year")
+    if frame["public_release_allowed"].astype(str).str.lower().isin({"true", "1"}).any():
+        raise ValueError("HFD input-derived parity files must remain local-only")
+    return frame
+
+
 def load_hfd_area_map(path: Path) -> dict[str, str]:
     """Read an explicit CSV with iso3,area_code columns for HFD territories."""
     mapping = pd.read_csv(path, dtype=str, keep_default_na=False)
