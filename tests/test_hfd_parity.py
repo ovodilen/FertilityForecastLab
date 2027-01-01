@@ -268,20 +268,17 @@ def test_open_parity_top_code_must_not_start_below_model_cap():
     assert accepted.groupby("age").share.sum().map(lambda value: abs(value - 1.0) < 1e-10).all()
 
 
-def test_runtime_loader_rejects_non_origin_hfd_distribution():
+def test_runtime_loader_rejects_non_origin_hfd_distribution(tmp_path):
     rows = loaded_like_hfd_input(parity_rows(year=2018))
     distribution = build_hfd_initial_parity_distribution(
         rows, iso3="AUT", area_code="1", origin=2020, max_year_gap=2
     )
-    path = __import__("pathlib").Path("stale-hfd-parity-test.csv")
-    try:
-        distribution.to_csv(path, index=False)
-        with pytest.raises(ValueError, match="source year must equal"):
-            load_hfd_initial_parity_distribution_file(
-                path, iso3="AUT", origin=2020, max_parity=6
-            )
-    finally:
-        path.unlink(missing_ok=True)
+    path = tmp_path / "AUT_origin-2020_parity.csv"
+    distribution.to_csv(path, index=False)
+    with pytest.raises(ValueError, match="source year must equal"):
+        load_hfd_initial_parity_distribution_file(
+            path, iso3="AUT", origin=2020, max_parity=6
+        )
 
 
 def test_hfd_pop_name_to_wpp_iso3_mapping_is_explicit():
