@@ -297,7 +297,7 @@ def make_initial_agents(
         "source_files": [],
         "source_file_sha256": [],
         "top_code_policy": [],
-        "fallback_ages": "all reproductive-age women use the current Poisson cohort approximation",
+        "fallback_ages": "ages 15–49 use the current Poisson cohort approximation; ages 0–14 are childless; ages 50–100 use the Poisson cohort approximation",
     }
     if initial_parity_distribution is not None:
         parity_lookup, parity_metadata = _validated_parity_lookup(
