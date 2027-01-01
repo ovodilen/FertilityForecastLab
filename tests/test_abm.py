@@ -373,3 +373,85 @@ def test_default_poisson_parity_fallback_is_explicit_in_initialization_metadata(
 
     assert metadata["source"] == "poisson_cohort_approximation"
     assert metadata["fallback_ages"].startswith("all reproductive-age women")
+
+
+def synthetic_hfd_parity_distribution():
+    rows = []
+    for age in range(15, 50):
+        for parity, share, population, top_coded in [
+            (0, 0.20, 480.0, False),
+            (1, 0.30, 720.0, False),
+            (6, 0.50, 1200.0, True),
+        ]:
+            rows.append({
+                "iso3": "AUT",
+                "area_code": "1",
+                "source_year": 2020,
+                "reference_date": "2020-01-01",
+                "age": age,
+                "parity": parity,
+                "share": share,
+                "population": population,
+                "top_coded": top_coded,
+                "source_file": "AUTparity.txt",
+                "source_file_sha256": "a" * 64,
+                "archive_sha256": "b" * 64,
+                "top_code_policy": "open-ended parity bucket collapsed to max_parity",
+            })
+    return pd.DataFrame(rows)
+
+
+def test_hfd_parity_initialization_preserves_exact_age_parity_population_counts():
+    hist, pop, _ = synthetic_inputs()
+    parity = synthetic_hfd_parity_distribution()
+    agents = make_initial_agents(
+        pop,
+        hist,
+        2023,
+        ABMConfig(agents_per_age=16),
+        np.random.default_rng(42),
+        initial_parity_distribution=parity,
+    )
+
+    reproductive = agents.loc[agents.age.between(15, 49)]
+    grouped = reproductive.groupby(["age", "parity"]).agent_count.sum().unstack(fill_value=0)
+    assert set(grouped.columns) == {0, 1, 6}
+    assert (grouped[0] == 480).all()
+    assert (grouped[1] == 720).all()
+    assert (grouped[6] == 1200).all()
+    assert (grouped.sum(axis=1) == 2400).all()
+    assert (agents.unit_weight == 1.0).all()
+    assert agents.attrs["parity_initialization"]["source"] == "hfd_input_age_parity"
+    assert agents.attrs["parity_initialization"]["source_years"] == [2020]
+    assert agents.attrs["parity_initialization"]["area_codes"] == ["1"]
+
+
+def test_hfd_parity_distribution_rejects_missing_ages_and_invalid_shares():
+    hist, pop, _ = synthetic_inputs()
+    parity = synthetic_hfd_parity_distribution()
+    missing_age = parity.loc[parity.age.ne(25)]
+    with pytest.raises(ValueError, match="cover every age 15–49"):
+        make_initial_agents(
+            pop, hist, 2023, ABMConfig(), np.random.default_rng(42),
+            initial_parity_distribution=missing_age,
+        )
+
+    bad_shares = parity.copy()
+    bad_shares.loc[(bad_shares.age == 25) & (bad_shares.parity == 0), "share"] = 0.5
+    with pytest.raises(ValueError, match="shares for age 25 must sum to one"):
+        make_initial_agents(
+            pop, hist, 2023, ABMConfig(), np.random.default_rng(42),
+            initial_parity_distribution=bad_shares,
+        )
+
+
+def test_default_poisson_parity_fallback_is_explicit_in_initialization_metadata():
+    hist, pop, _ = synthetic_inputs()
+    agents = make_initial_agents(
+        pop, hist, 2023, ABMConfig(agents_per_age=8), np.random.default_rng(42)
+    )
+
+    metadata = agents.attrs["parity_initialization"]
+
+    assert metadata["source"] == "poisson_cohort_approximation"
+    assert metadata["fallback_ages"].startswith("ages 15–49 use the current Poisson")
