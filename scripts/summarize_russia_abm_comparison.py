@@ -165,6 +165,12 @@ def main() -> None:
     native_gap = comparison["hse_native_minus_wpp_native"]
     matched_gap = comparison["hse_matched_minus_wpp_native"]
     legacy_gap = comparison["legacy_minus_wpp_native"]
+    mean_80_widths = {
+        "Legacy WPP + empirical": float((comparison["legacy_wpp_q90"] - comparison["legacy_wpp_q10"]).mean()),
+        "Native WPP": float(comparison["native_wpp_80_interval_width"].mean()),
+        "Native HSE": float(comparison["hse_native_80_interval_width"].mean()),
+        "HSE level-matched": float(comparison["hse_matched_80_interval_width"].mean()),
+    }
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     comparison.to_csv(
@@ -222,9 +228,18 @@ The level-matched contrast is the more informative test of differences in age pa
 
 Annual medians, means, 80% and 95% simulation intervals, and all pairwise differences are in russia_abm_four_variant_comparison_2024_2036.csv.
 
+## Mean 80% interval width, 2024–2036
+
+| Variant | Mean q90 − q10 |
+|---|---:|
+| Legacy WPP + empirical | {mean_80_widths["Legacy WPP + empirical"]:.6f} |
+| Native WPP | {mean_80_widths["Native WPP"]:.6f} |
+| Native HSE | {mean_80_widths["Native HSE"]:.6f} |
+| HSE level-matched | {mean_80_widths["HSE level-matched"]:.6f} |
+
 ## Interpretation limits
 
-These are controlled scenario sensitivities, not a validation of future accuracy. The intervals represent stochastic simulation variation conditional on fixed behavioural priors; they do not include parameter-estimation, data-vintage, migration or structural uncertainty. HSE territory and age-group definitions are not identical to WPP2024. The level-matched HSE series is a derived sensitivity input, not a separately published HSE series.
+These are controlled source-sensitivity scenarios, not a validation of future accuracy. {abm_description} The reported intervals are process-only and conditional on the fixed sampled latent-state population and fixed behavioural priors; they do not include uncertainty in initial-state composition, behavioural parameters, priors, data vintage, migration or model structure. The very narrow interval widths above must not be interpreted as total predictive uncertainty. The HSE territory and age-group definitions are not identical to WPP2024. The level-matched HSE series is a derived sensitivity input, not a separately published HSE series.
 """
     (args.out_dir / "README.md").write_text(report, encoding="utf-8")
     print(report)
