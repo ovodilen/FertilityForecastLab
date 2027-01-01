@@ -359,13 +359,18 @@ def main() -> None:
         "negative_mc_corrected_between_components": int(
             components.negative_corrected_between_component.sum()
         ),
+        "initial_state_distribution_source": "configs/abm_priors.json synthetic global latent priors and current parity initializer",
+        "initial_state_variation_is_empirically_calibrated": False,
         "interpretation": (
-            "Within-process variance is the mean conditional process variance across initial states. "
-            "Between-state variance is the sample variance of state means minus within-process variance "
-            "divided by the number of process replicates; negative corrected estimates are retained "
-            "as diagnostics and indicate insufficient outer/inner Monte Carlo precision. Total "
-            "predictive quantiles pool all nested draws. Priors, parameters, measurement/data-vintage, "
-            "migration and structural uncertainty are not sampled by this experiment."
+            "Within-process variance is the mean conditional process variance across sampled initial states. "
+            "Between-state variance is the prior-induced variation in conditional state means, estimated as "
+            "the sample variance of state means minus within-process variance divided by the number of process "
+            "replicates. It is not an empirically calibrated posterior distribution of the real country's "
+            "initial parity/behavioural composition: the current synthetic priors are generic and parity "
+            "initialization is still approximate. Negative corrected estimates are retained as diagnostics "
+            "and indicate insufficient outer/inner Monte Carlo precision. Total predictive quantiles pool "
+            "all nested draws. Behavioural parameter/hyperprior, measurement/data-vintage, migration and "
+            "structural uncertainty are not sampled by this experiment."
         ),
     }
     (args.out_dir / "manifest.json").write_text(
@@ -400,11 +405,11 @@ def main() -> None:
         "",
         variance_summary.to_frame("mean_variance").to_string(float_format=lambda value: f"{value:.8f}"),
         "",
-        "The Monte Carlo noise-corrected between-state component is Var(state means) minus mean(within-state process variance)/process_replicates. Negative corrected estimates are retained and counted in the manifest; they signal inadequate nested Monte Carlo precision rather than meaningful negative biological variance.",
+        "The Monte Carlo noise-corrected between-state component is Var(state means) minus mean(within-state process variance)/process_replicates. It measures variation induced by the current synthetic global priors and parity initializer; it is not an empirically calibrated posterior for a country's true initial composition. Negative corrected estimates are retained and counted in the manifest; they signal inadequate nested Monte Carlo precision rather than meaningful negative biological variance.",
         "",
         "Total predictive quantiles are computed by pooling all state × process draws. The process-only interval width is the average within-state q90−q10/q975−q025 width; total interval width is calculated from the pooled draws.",
         "",
-        "This experiment samples only initial-state and event-process variation under the current latent priors and fixed parameters. It does not yet include behavioural parameter/prior estimation, data-vintage/measurement, migration or structural uncertainty; see docs/abm_uncertainty_decomposition.md.",
+        "This experiment samples only prior-induced initial-state variation and event-process variation under fixed current parameters. Because the latent priors are generic and not calibrated to country-specific microdata, the between-state component is a model sensitivity measure, not validated real-population uncertainty. The experiment does not yet include behavioural parameter/hyperprior uncertainty, data-vintage/measurement, migration or structural uncertainty; see docs/abm_uncertainty_decomposition.md.",
         "",
     ]
     (args.out_dir / "README.md").write_text("\n".join(report), encoding="utf-8")
