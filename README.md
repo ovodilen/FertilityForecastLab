@@ -70,11 +70,21 @@ PR [#24](https://github.com/ovodilen/FertilityForecastLab/pull/24) принят 
 Важно: при origin=2025 прогнозируются только территории с подходящей наблюдаемой историей, заканчивающейся фактом за 2025 год. Это не автоматически прогноз для всех 237 территорий WPP. Покрытие будет указано по фактическому файлу прогнозов; сравнение forecast vintage с origin=2023 само по себе не доказывает улучшение точности.
 
 
-## ABM v0.2: representative-agent events
+## ABM v0.2: compressed person-state microsimulation
+
+> **Implementation-version warning:** existing pilot, historical, WPP2024 and 2100 ABM tables in this README and linked reports were produced by the pre-R0-03 weighted-representative event mechanism (and, for some reports, also pre-R0-02 stock/exposure semantics). The compressed person-count event implementation is a development candidate, not yet validated. Do not treat legacy ABM metrics or intervals as results for the candidate.
+
+> **R0-03 candidate:** the current development branch samples birth/death events over person counts in compressed latent-state groups. It is not yet merged or scientifically accepted; the old pilot, full-country and 2100 ABM tables do not validate this event mechanism.
 
 The current ABM implementation initializes women from WPP single-age population stocks, keeps person-year exposure separate, and approximates simulated annual exposure using the stock and age-specific `qx`. This uses a uniform-within-year mortality assumption and does not model migration. Historical ABM result tables below were produced by the previous exposure-as-stock implementation; they remain audit baselines until the new code is rerun through the scientific backtests.
 
-Each row in the ABM state table records an integer number of representative agents and a separate per-agent expansion weight. Births and survival are sampled at representative-agent level; the weights translate simulated events into represented population counts. Compression merges agents only when both their simulated states and unit weights agree. This corrects the former aggregate-population draw, which suppressed simulation uncertainty.
+Each row in the ABM state table records an integer number of real women sharing one sampled latent state. `agents_per_age` controls the number of latent-state prototypes, not the number of people exposed to birth/death events; each represented woman has unit weight. Birth and survival counts are sampled with binomial events over the actual integer people in each compressed state group, then identical states are recompressed. The initial latent-state population is sampled once per country/origin and reused across event replicates, so intervals are conditional on that sampled state. Initial-state uncertainty remains a separate, unfinished work package. The person-count event mechanism is under R0-03 validation; historical ABM scores below predate this change and are archived audit baselines, not results for the current candidate.
+
+The current process-only intervals condition on a fixed latent-state population and are not total predictive intervals. The separate [ABM uncertainty decomposition protocol](docs/abm_uncertainty_decomposition.md) defines the required nested initial-state/process/parameter/data/migration/structure uncertainty and calibration gates (R0-04).
+
+Prototype-resolution sensitivity is implemented in [`scripts/run_abm_prototype_sensitivity.py`](scripts/run_abm_prototype_sensitivity.py) and runs automatically in [the ABM prototype-sensitivity workflow](.github/workflows/abm-prototype-sensitivity.yml). It checks 8, 16, 32, 64 and 128 latent-state prototypes on a shared historical cohort; the results are required before R0-03 can be closed.
+
+The first matched five-country person-count pilot improves point error but produces nearly degenerate process-only intervals; this is not yet a usable probabilistic forecast. See [R0-03 results and uncertainty diagnosis](reports/pilot/r0-03-person-count-events.md).
 
 Agent attributes for education, income, housing and reproductive behaviour still use explicit latent priors, not harmonized microdata estimates. The current ABM does not yet include male/couple matching, detailed kinship networks, migration or endogenous macro-social transitions. Its intervals cover stochastic agent events conditional on fixed priors and model structure, not full demographic forecast uncertainty.
 

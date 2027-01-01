@@ -139,6 +139,8 @@ jobs:
             --wpp-panel data/processed/wpp2024_fertility_age.csv.gz \
             --observed data/processed/empirical_tfr.csv \
             --forecasts forecasts/all_models.csv \
+            --abm-event-semantics person-count \
+            --initial-state-policy fixed-country-origin \
             --out reports/pilot/README.md
           cat reports/pilot/README.md
 

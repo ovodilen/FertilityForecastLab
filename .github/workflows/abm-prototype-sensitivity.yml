@@ -1,0 +1,86 @@
+name: abm-prototype-sensitivity
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/abm-prototype-sensitivity.yml'
+      - 'src/fertility_lab/abm.py'
+      - 'scripts/run_abm_prototype_sensitivity.py'
+      - 'configs/abm_priors.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prototype-sensitivity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout FertilityForecastLab
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install FertilityForecastLab
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Test prototype sensitivity calculations
+        run: python -m pytest tests/test_abm.py tests/test_abm_prototype_sensitivity.py
+
+      - name: Checkout pinned empirical fertility source
+        uses: actions/checkout@v4
+        with:
+          repository: FaMori/NeuralTFR
+          ref: 376fb7611a368f9e79d739a36612981cc35e77d7
+          path: external/NeuralTFR
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            data/empirical_tfr.csv
+          sparse-checkout-cone-mode: false
+
+      - name: Download WPP2024 age-specific inputs and Togo update
+        run: python scripts/download_wpp.py --out data/raw/wpp2024
+
+      - name: Build WPP2024 single-age panel
+        run: |
+          python scripts/prepare_wpp.py \
+            --input data/raw/wpp2024 \
+            --out data/processed/wpp2024_fertility_age.csv.gz
+
+      - name: Build empirical observed TFR panel
+        run: |
+          python scripts/prepare_empirical_tfr.py \
+            --input external/NeuralTFR/data/empirical_tfr.csv \
+            --wpp data/processed/wpp2024_fertility_age.csv.gz \
+            --raw-out data/processed/empirical_tfr_raw.csv \
+            --out data/processed/empirical_tfr.csv
+
+      - name: Run 8–128 prototype-resolution sensitivity
+        run: |
+          python scripts/run_abm_prototype_sensitivity.py \
+            --prototype-counts 8 16 32 64 128 \
+            --replicates 100 \
+            --origins 1995 2000 2006 \
+            --horizon 15 \
+            --seed 20270101 \
+            --out-dir reports/abm-prototype-sensitivity
+
+      - name: Upload prototype-resolution experiment
+        uses: actions/upload-artifact@v4
+        with:
+          name: fertilityforecastlab-abm-prototype-sensitivity
+          path: |
+            reports/abm-prototype-sensitivity/**
+            data/raw/wpp2024/wpp_manifest_retrieval.json
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 90

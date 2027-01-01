@@ -9,7 +9,7 @@ origin and horizon would be statistically misleading.
 
 | Method | Forecast mechanism | Inputs and temporal horizon | Central functional | Uncertainty represented |
 |---|---|---|---|---|
-| ABM v0.2 | Representative-agent, age-structured stochastic fertility microsimulation | WPP2024 single-age population stocks, ASFR and mortality-adjusted person-year exposure; observed empirical TFR calibration; direct forecasts from specified origin, up to 2100 | Median across stochastic simulation replicates | Variation across simulated agent events conditional on fixed behavioural priors and model structure |
+| ABM v0.2 | Compressed person-state, age-structured stochastic fertility microsimulation | WPP2024 single-age population stocks, ASFR and mortality-adjusted person-year exposure; observed empirical TFR calibration; direct forecasts from specified origin, up to 2100 | Median across stochastic simulation replicates | Legacy reports: variation across weighted-representative events conditional on fixed priors; R0-03 candidate: binomial events over compressed person counts, pending matched validation |
 | NeuralTFR | GRU encoder–decoder recurrent neural model | 12-year country histories; direct 15-year forecast; pinned multi-country empirical TFR panel | 50th predictive quantile; refreshed version uses component-wise median across 10 trained seeds | Predictive quantile spread; seed aggregation adds model-training variability but is not a Bayesian posterior |
 | PooledSplineQR | Pooled quantile regression with a linear-spline basis and coefficients shared across countries | End-of-history TFR level plus the three most recent annual changes; direct 15-year forecast | 50th predictive quantile | Quantile spread from the fitted pooled predictive model; no separate Bayesian posterior |
 | BayesTFR | Bayesian hierarchical fertility-transition model with Phase II and Phase III | Annual or five-year TFR histories; posterior forecasts depend on input vintage and MCMC configuration | Must be identified by release: the published WPP2024 projection uses a mean trajectory; historical upstream summaries may carry an explicit median; the custom 2023–2100 run reports posterior summaries | Posterior predictive uncertainty, conditional on model, prior, data and MCMC convergence |
@@ -18,11 +18,7 @@ origin and horizon would be statistically misleading.
 
 ### ABM v0.2
 
-The ABM initializes its single-age stocks from WPP female population counts, not person-year exposure. It estimates simulated annual person-years over each annual transition from the WPP reference-date stock and age-specific `qx` using a `1 - qx/2` approximation (uniform deaths within the year, no migration). WPP's published person-year exposure remains a distinct source measure and must not be substituted for the population stock. Fertility and survival events are sampled at the
-representative-agent level; the weights translate events into represented population
-counts. Modern-vintage scoring used 100 stochastic replicates and 32 representatives
-per age. The 15-year historical backtest uses 10 replicates under the same structural
-version, so its tail quantiles are less stable than the 100-replicate modern run.
+The ABM initializes its single-age stocks from WPP female population counts, not person-year exposure. It estimates simulated annual person-years over each annual transition from the WPP reference-date stock and age-specific `qx` using a `1 - qx/2` approximation (uniform deaths within the year, no migration). WPP's published person-year exposure remains a distinct source measure and must not be substituted for the population stock. The R0-03 development candidate represents women as compressed latent-state groups with exact integer person counts and unit weights; birth and survival events are drawn over those person counts. `agents_per_age` controls latent-state prototype resolution, not event-trial count. Previously published historical/modern scores were produced by the pre-R0-03 weighted-representative event mechanism and remain audit baselines until the candidate is validated on matched historical and modern cohorts.
 
 Observed empirical TFR is used to calibrate country fertility schedules when a valid
 history is available; seven WPP areas fall back to WPP age-specific fertility schedules

@@ -1,8 +1,7 @@
-"""Weighted synthetic-agent fertility microsimulation.
+"""Compressed person-state fertility microsimulation.
 
 The model is an explicit reconstruction of the published high-level design,
-not the unpublished original simulator. It uses representative female-agent
-cohorts with parity and latent behavioural/socio-economic attributes.
+not the unpublished original simulator. It uses compressed person-state groups with parity and latent behavioural/socio-economic attributes.
 """
 from __future__ import annotations
 
@@ -48,6 +47,13 @@ def _replicate_seed(base_seed: int, iso3: str, origin: int, replicate: int) -> i
     return int.from_bytes(digest, byteorder="little", signed=False)
 
 
+def _initial_state_seed(base_seed: int, iso3: str, origin: int) -> int:
+    """Return a stable stream seed for one fixed country-origin latent population."""
+    key = f"{int(base_seed)}|{iso3.strip().upper()}|{int(origin)}|initial-state".encode("utf-8")
+    digest = hashlib.blake2b(key, digest_size=8, person=b"FertilityABM").digest()
+    return int.from_bytes(digest, byteorder="little", signed=False)
+
+
 def _sigmoid(x):
     x = np.asarray(x, dtype=float)
     out = np.empty_like(x)
@@ -83,12 +89,14 @@ def make_initial_agents(
     config: ABMConfig,
     rng: np.random.Generator,
 ) -> pd.DataFrame:
-    """Build weighted representative women from WPP point-in-time population stocks.
+    """Build compressed person-state groups from WPP population stocks.
 
-    `female_population_thousands` is measured in thousands, so each representative
-    row receives a weight in persons. Person-year exposure is calculated separately
-    during each simulated year. Latent attributes are generated from the explicit
-    priors in ABMConfig; they are not observed microdata.
+    Each row stores an integer count of real women with one sampled latent state.
+    `agents_per_age` controls the number of state prototypes per age, not the
+    number of people exposed to birth/death events. Every person has unit weight.
+    Person-year exposure is calculated separately during each simulated year.
+    Latent attributes are generated from the explicit priors in ABMConfig; they
+    are not observed microdata.
     """
     needed = {"age", "female_population_thousands"}
     if needed - set(population_at_origin.columns):
@@ -120,14 +128,19 @@ def make_initial_agents(
     education_probs = np.asarray(config.education_probabilities, dtype=float)
     income_probs = np.asarray(config.income_probabilities, dtype=float)
     behavior_probs = np.asarray(config.behavior_probabilities, dtype=float)
+    if config.agents_per_age < 1:
+        raise ValueError("agents_per_age must be at least one")
     rows = []
     for age_value, stock_thousands in zip(ages, stocks, strict=True):
         age = int(age_value)
-        women = float(stock_thousands) * 1000.0
-        if women <= 0:
+        total_women = int(round(float(stock_thousands) * 1000.0))
+        if total_women <= 0:
             continue
         n = config.agents_per_age
-        weights = np.full(n, women / n, dtype=float)
+        person_counts = np.full(n, total_women // n, dtype=np.int64)
+        remainder = total_women % n
+        if remainder:
+            person_counts[rng.choice(n, size=remainder, replace=False)] += 1
         lam = _cohort_parity(age, origin, fertility_rates)
         parity = np.minimum(rng.poisson(lam, size=n), config.max_parity).astype(int)
         if age < 15:
@@ -141,8 +154,8 @@ def make_initial_agents(
         rows.append(pd.DataFrame({
             "age": age, "parity": parity, "desired": desired, "education": education,
             "income": income, "housing": housing, "urban": urban,
-            "behavior": behavior, "agent_count": np.ones(n, dtype=np.int64),
-            "unit_weight": weights, "weight": weights,
+            "behavior": behavior, "agent_count": person_counts,
+            "unit_weight": np.ones(n, dtype=float), "weight": person_counts.astype(float),
         }))
     if not rows:
         raise ValueError("no positive female population stocks at origin")
@@ -206,7 +219,7 @@ def _calibrate_intercepts(
     target_probabilities: dict[int, float],
     config: ABMConfig,
 ) -> dict[int, float]:
-    """Calibrate agent-level birth probabilities to exposure-adjusted age targets."""
+    """Calibrate person-state birth probabilities to exposure-adjusted age targets."""
     eta_all = _linear_predictor(agents, config)
     weights_all = agents["weight"].to_numpy(dtype=float)
     ages = agents["age"].to_numpy(dtype=int)
@@ -307,18 +320,16 @@ def _trend_by_age(history: pd.DataFrame, origin: int, config: ABMConfig) -> tupl
     return rates, slopes
 
 
-def _representative_births(
-    rng: np.random.Generator, agent_counts: np.ndarray, unit_weights: np.ndarray,
+def _group_birth_events(
+    rng: np.random.Generator,
+    person_counts: np.ndarray,
     probabilities: np.ndarray,
-) -> tuple[np.ndarray, np.ndarray]:
-    """Draw births per representative agent and return event counts and people weights.
-
-    Each representative agent carries an expansion weight. Sampling a Bernoulli
-    event per representative (rather than a binomial draw over the expanded
-    population weight) preserves stochastic variation at the agent level.
-    """
-    counts = rng.binomial(agent_counts.astype(np.int64), np.clip(probabilities, 0.0, 1.0))
-    return counts, counts * unit_weights
+) -> np.ndarray:
+    """Draw births across all real women in each compressed state group."""
+    return rng.binomial(
+        np.asarray(person_counts, dtype=np.int64),
+        np.clip(probabilities, 0.0, 1.0),
+    )
 
 
 def simulate_replicate(
@@ -330,10 +341,15 @@ def simulate_replicate(
     config: ABMConfig,
     seed: int,
     mortality_projection: pd.DataFrame | None = None,
+    initial_agents: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
-    """Simulate one path; future qx is optional and used only in scenario runs."""
+    """Simulate one path conditional on a fixed latent population state."""
     rng = np.random.default_rng(seed)
-    agents = make_initial_agents(population_at_origin, fertility_history, origin, config, rng)
+    agents = (
+        initial_agents.copy()
+        if initial_agents is not None
+        else make_initial_agents(population_at_origin, fertility_history, origin, config, rng)
+    )
     base_rates, slopes = _trend_by_age(fertility_history, origin, config)
 
     mortality = mortality_at_origin.set_index("age")["female_qx"].to_dict()
@@ -395,26 +411,28 @@ def simulate_replicate(
             )
             probability[age_mask] = _sigmoid(alpha + eta[age_mask])
 
-        birth_agent_counts = np.zeros(len(agents), dtype=np.int64)
-        births = np.zeros(len(agents), dtype=float)
+        birth_person_counts = np.zeros(len(agents), dtype=np.int64)
         if at_risk.any():
-            birth_agent_counts[at_risk], births[at_risk] = _representative_births(
-                rng, agent_counts[at_risk], unit_weights[at_risk], probability[at_risk]
+            birth_person_counts[at_risk] = _group_birth_events(
+                rng, agent_counts[at_risk], probability[at_risk]
             )
-        births_by_age = np.bincount(ages[at_risk], weights=births[at_risk], minlength=101)
+        births_by_age = np.bincount(
+            ages[at_risk],
+            weights=birth_person_counts[at_risk],
+            minlength=101,
+        )
         age_asfr = np.divide(births_by_age, exposure, out=np.zeros(101), where=exposure > 0)
         tfr = float(age_asfr[15:50].sum())
 
-        # Split each state group into agents with and without a birth.
-        # The expansion weight of each representative is retained exactly.
-        no_birth_counts = agent_counts - birth_agent_counts
+        # Split each compressed state group into people with and without a birth.
+        no_birth_counts = agent_counts - birth_person_counts
         no_births = agents.loc[no_birth_counts > 0].copy()
         no_births["agent_count"] = no_birth_counts[no_birth_counts > 0]
         no_births["weight"] = no_births["agent_count"] * no_births["unit_weight"]
 
-        birth_mask = birth_agent_counts > 0
+        birth_mask = birth_person_counts > 0
         mothers_who_gave_birth = agents.loc[birth_mask].copy()
-        mothers_who_gave_birth["agent_count"] = birth_agent_counts[birth_mask]
+        mothers_who_gave_birth["agent_count"] = birth_person_counts[birth_mask]
         mothers_who_gave_birth["weight"] = (
             mothers_who_gave_birth["agent_count"] * mothers_who_gave_birth["unit_weight"]
         )
@@ -433,8 +451,8 @@ def simulate_replicate(
         newborns["age"] = 0
         newborns["parity"] = 0
 
-        # Apply mortality as agent-level survival events to existing and newborn
-        # representatives, then age survivors into the next annual census.
+        # Draw survival for all represented people, then age survivors into
+        # the next annual census.
         agents = pd.concat([no_births, mothers_who_gave_birth], ignore_index=True)
         ages_now = agents["age"].to_numpy(dtype=int)
         survival = 1.0 - qx[ages_now]
@@ -470,13 +488,20 @@ def forecast_country(
     loc_id: int | None = None,
     mortality_projection: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
-    """Run an ensemble of weighted agent-based fertility projections."""
+    """Run process replicates conditional on one fixed country-origin latent state."""
     config = config or ABMConfig()
+    initial_rng = np.random.default_rng(_initial_state_seed(config.seed, iso3, origin))
+    initial_agents = make_initial_agents(
+        population_at_origin, fertility_history, origin, config, initial_rng
+    )
     runs = []
     for rep in range(replicates):
         seed = _replicate_seed(config.seed, iso3, origin, rep)
-        one = simulate_replicate(fertility_history, population_at_origin, mortality_at_origin,
-                                 origin, horizon, config, seed, mortality_projection)
+        one = simulate_replicate(
+            fertility_history, population_at_origin, mortality_at_origin,
+            origin, horizon, config, seed, mortality_projection,
+            initial_agents=initial_agents,
+        )
         one["replicate"] = rep
         runs.append(one)
     draws = pd.concat(runs, ignore_index=True)

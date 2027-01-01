@@ -12,8 +12,10 @@ import pandas as pd
 
 from fertility_lab.abm import (
     ABMConfig,
+    _initial_state_seed,
     _replicate_seed,
     calibrate_asfr_to_observed_tfr,
+    make_initial_agents,
     simulate_replicate,
 )
 from fertility_lab.metrics import (
@@ -151,11 +153,18 @@ def build_draws(
                 fertility, country_observed, origin
             )
             calibration_sources[f"{code}:{origin}"] = calibration_source
+            initial_rng = np.random.default_rng(
+                _initial_state_seed(config.seed, code, origin)
+            )
+            initial_agents = make_initial_agents(
+                population, fertility, origin, config, initial_rng
+            )
 
             for replicate in range(max_replicates):
                 seed = _replicate_seed(config.seed, code, origin, replicate)
                 result = simulate_replicate(
-                    fertility, population, mortality, origin, horizon, config, seed
+                    fertility, population, mortality, origin, horizon, config, seed,
+                    initial_agents=initial_agents,
                 )
                 result["iso3"] = code
                 result["origin"] = origin
@@ -272,7 +281,8 @@ def main() -> None:
     draws.to_csv(args.out_dir / "replicate_draws.csv.gz", index=False)
 
     manifest = {
-        "seed_scheme": "blake2b(base_seed, iso3, origin, replicate)",
+        "initial_state_seed_scheme": "blake2b(base_seed, iso3, origin, initial-state)",
+        "event_seed_scheme": "blake2b(base_seed, iso3, origin, replicate)",
         "base_seed": args.seed,
         "agents_per_age": args.agents_per_age,
         "origins": args.origins,
@@ -300,7 +310,7 @@ def main() -> None:
         f"Forecast origins: {', '.join(map(str, args.origins))}; horizon: {args.horizon} years.",
         f"Representative agents per age: {args.agents_per_age}; nested replicate counts: {', '.join(map(str, counts))}.",
         "",
-        "Each country-origin pair uses its own deterministic pseudorandom stream. Replicate prefixes are nested: the 10-replicate ensemble is the first 10 draws of the 50/100/250/500 runs, not a separately randomized run.",
+        "Each country-origin pair uses one fixed, deterministic latent-state population initialization. Independent event streams are derived for each replicate; replicate prefixes are nested: the 10-replicate ensemble is the first 10 draws of the 50/100/250/500 runs, not a separately randomized run.",
         "",
         "## Forecast quality by replicate count",
         "",

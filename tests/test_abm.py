@@ -5,6 +5,8 @@ import pytest
 from fertility_lab.abm import (
     ABMConfig,
     _birth_probability_from_asfr,
+    _group_birth_events,
+    _initial_state_seed,
     _person_year_exposure_fraction,
     _replicate_seed,
     calibrate_asfr_to_observed_tfr,
@@ -40,16 +42,22 @@ def test_replicate_seed_is_stable_and_separate_by_country_origin_and_replicate()
     assert first != _replicate_seed(1234, "RUS", 2000, 0)
     assert first != _replicate_seed(1234, "RUS", 2006, 1)
     assert first != _replicate_seed(4321, "RUS", 2006, 0)
+    initial = _initial_state_seed(1234, "RUS", 2006)
+    assert initial == _initial_state_seed(1234, "rus", 2006)
+    assert initial != first
+    assert initial != _initial_state_seed(1234, "USA", 2006)
 
 
-def test_initial_agent_weights_match_population_stock_not_exposure():
+def test_initial_state_group_person_counts_match_population_stock_not_exposure():
     hist, pop, _ = synthetic_inputs()
     cfg = ABMConfig(agents_per_age=8)
     agents = make_initial_agents(pop, hist, 2023, cfg, np.random.default_rng(42))
     assert np.sum(agents.weight) == pytest_approx(pop.female_population_thousands.sum() * 1000)
     assert abs(np.sum(agents.weight) - pop.female_exposure_thousands.sum() * 1000) > 1.0
-    assert int(agents.agent_count.sum()) == len(pop) * cfg.agents_per_age
-    assert np.allclose(agents.weight, agents.agent_count * agents.unit_weight)
+    expected_people = round(pop.female_population_thousands.sum() * 1000)
+    assert int(agents.agent_count.sum()) == expected_people
+    assert np.all(agents.unit_weight.to_numpy() == 1.0)
+    assert np.allclose(agents.weight, agents.agent_count)
     assert agents.age.min() == 0 and agents.age.max() == 100
 
 
@@ -73,6 +81,57 @@ def test_initial_agent_builder_rejects_duplicate_age_rows():
         make_initial_agents(duplicated, hist, 2023, ABMConfig(), np.random.default_rng(42))
 
 
+def test_initial_agent_count_is_population_not_prototype_count():
+    hist, pop, _ = synthetic_inputs()
+    low_resolution = make_initial_agents(
+        pop, hist, 2023, ABMConfig(agents_per_age=8), np.random.default_rng(42)
+    )
+    high_resolution = make_initial_agents(
+        pop, hist, 2023, ABMConfig(agents_per_age=64), np.random.default_rng(42)
+    )
+
+    expected_people = round(pop.female_population_thousands.sum() * 1000)
+    assert int(low_resolution.agent_count.sum()) == expected_people
+    assert int(high_resolution.agent_count.sum()) == expected_people
+    assert (low_resolution.unit_weight == 1.0).all()
+    assert (high_resolution.unit_weight == 1.0).all()
+
+
+def test_birth_events_are_sampled_over_real_people_in_compressed_groups():
+    rng = np.random.default_rng(20270101)
+    person_counts = np.array([250_000], dtype=np.int64)
+    probabilities = np.array([0.10], dtype=float)
+
+    births = _group_birth_events(rng, person_counts, probabilities)
+
+    assert births.shape == person_counts.shape
+    assert 24_500 <= births[0] <= 25_500
+
+
+def test_person_count_event_moments_do_not_depend_on_group_partition():
+    total_people = 100_000
+    probability = 0.08
+    partitions = [
+        np.full(8, total_people // 8, dtype=np.int64),
+        np.full(64, total_people // 64, dtype=np.int64),
+    ]
+    expected_mean = total_people * probability
+    expected_variance = total_people * probability * (1.0 - probability)
+
+    for index, person_counts in enumerate(partitions):
+        rng = np.random.default_rng(20270101 + index)
+        draws = np.array([
+            _group_birth_events(
+                rng,
+                person_counts,
+                np.full(len(person_counts), probability),
+            ).sum()
+            for _ in range(1200)
+        ])
+        assert abs(draws.mean() - expected_mean) < 4.0 * np.sqrt(expected_variance / len(draws))
+        assert draws.var(ddof=1) == pytest.approx(expected_variance, rel=0.10)
+
+
 def test_asfr_birth_probability_and_person_year_denominator_use_midyear_mortality():
     qx = np.array([0.0, 0.10, 0.20])
     np.testing.assert_allclose(_person_year_exposure_fraction(qx), [1.0, 0.95, 0.90])
@@ -88,6 +147,66 @@ def test_simulation_returns_finite_nonnegative_tfr():
     assert (result.tfr >= 0).all()
     assert (result.female_exposure_15_49 > 0).all()
     assert result.female_exposure_15_49.iloc[0] == pytest_approx(84_000 * 0.9975)
+
+
+def test_simulate_replicate_reuses_supplied_initial_population(monkeypatch):
+    hist, pop, mortality = synthetic_inputs()
+    initial_rng = np.random.default_rng(42)
+    initial_agents = make_initial_agents(pop, hist, 2023, ABMConfig(agents_per_age=8), initial_rng)
+    initial_snapshot = initial_agents.copy()
+
+    def fail_if_reinitialized(*args, **kwargs):
+        raise AssertionError("initial population should be supplied for this replicate")
+
+    monkeypatch.setattr("fertility_lab.abm.make_initial_agents", fail_if_reinitialized)
+    result = simulate_replicate(
+        hist, pop, mortality, 2023, 2, ABMConfig(agents_per_age=8), 99,
+        initial_agents=initial_agents,
+    )
+
+    assert len(result) == 2
+    pd.testing.assert_frame_equal(initial_agents, initial_snapshot)
+
+
+def test_forecast_country_initializes_latent_population_once_for_all_replicates(monkeypatch):
+    import fertility_lab.abm as abm_module
+
+    hist, pop, mortality = synthetic_inputs()
+    initial_agents = pd.DataFrame({
+        "age": [20],
+        "parity": [0],
+        "desired": [2],
+        "education": [1],
+        "income": [1],
+        "housing": [1],
+        "urban": [1],
+        "behavior": [0],
+        "agent_count": [100],
+        "unit_weight": [1.0],
+        "weight": [100.0],
+    })
+    make_calls = []
+    replicate_initial_ids = []
+
+    def make_once(*args, **kwargs):
+        make_calls.append(1)
+        return initial_agents.copy()
+
+    def fake_simulate(*args, initial_agents=None, **kwargs):
+        replicate_initial_ids.append(id(initial_agents))
+        return pd.DataFrame({"year": [2024], "tfr": [1.5 + len(replicate_initial_ids) / 100]})
+
+    monkeypatch.setattr(abm_module, "make_initial_agents", make_once)
+    monkeypatch.setattr(abm_module, "simulate_replicate", fake_simulate)
+
+    result = forecast_country(
+        hist, pop, mortality, 2023, horizon=1, replicates=3,
+        config=ABMConfig(agents_per_age=8), iso3="RUS",
+    )
+
+    assert len(make_calls) == 1
+    assert len(set(replicate_initial_ids)) == 1
+    assert result.loc[0, "replicates"] == 3
 
 
 def test_ensemble_has_quantile_ordering_and_common_schema():
@@ -113,7 +232,7 @@ def test_wpp_age_schedule_is_rescaled_to_empirical_tfr_without_future_leakage():
     assert by_year.loc[2020] == pytest_approx(1.7)
 
 
-def test_agent_level_sampling_produces_between_replicate_uncertainty():
+def test_person_count_event_sampling_produces_between_replicate_uncertainty():
     hist, pop, mortality = synthetic_inputs()
     cfg = ABMConfig(agents_per_age=8)
     result = forecast_country(hist, pop, mortality, 2023, 5, 20, cfg, iso3="RUS", loc_id=643)
