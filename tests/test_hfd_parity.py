@@ -11,6 +11,9 @@ from fertility_lab.hfd_parity import (
     HFD_PARITY_COLUMNS,
     build_hfd_initial_parity_distribution,
     load_hfd_parity_inputs,
+    load_hfd_initial_parity_distribution_file,
+    load_hfd_parity_distribution_for_run,
+    select_hfd_initial_parity_distribution,
 )
 
 
@@ -169,3 +172,50 @@ def test_hfd_parity_rejects_non_hfd_input_filename(tmp_path):
     path.write_text("x,y\n1,2\n", encoding="utf-8")
     with pytest.raises(ValueError, match="not an HFD XXXparity.txt"):
         load_hfd_parity_inputs([path])
+
+
+def test_hfd_area_selection_requires_explicit_choice_when_multiple_areas_exist():
+    rows = parity_rows(area="1") + parity_rows(area="2")
+    frame = pd.DataFrame(rows)
+    for name in ("source_file", "source_file_sha256", "archive_sha256", "downloaded_on"):
+        frame[name] = "x"
+
+    with pytest.raises(ValueError, match="multiple HFD area codes"):
+        select_hfd_initial_parity_distribution(
+            frame, iso3="AUT", origin=2020
+        )
+    selected = select_hfd_initial_parity_distribution(
+        frame, iso3="AUT", area_code="2", origin=2020
+    )
+    assert set(selected.area_code) == {"2"}
+
+
+def test_local_hfd_distribution_loader_checks_iso3_origin_and_max_parity(tmp_path):
+    raw = pd.DataFrame(parity_rows())
+    for name in ("source_file", "source_file_sha256", "archive_sha256", "downloaded_on"):
+        raw[name] = "x"
+    distribution = build_hfd_initial_parity_distribution(
+        raw, iso3="AUT", area_code="1", origin=2020, max_parity=6
+    )
+    path = tmp_path / "AUT_origin-2020_parity.csv"
+    distribution.to_csv(path, index=False)
+
+    loaded = load_hfd_initial_parity_distribution_file(
+        path, iso3="AUT", origin=2020, max_parity=6
+    )
+    assert len(loaded) == len(distribution)
+    assert load_hfd_parity_distribution_for_run(
+        tmp_path, iso3="AUT", origin=2020, max_parity=6
+    ) is not None
+    assert load_hfd_parity_distribution_for_run(
+        tmp_path, iso3="USA", origin=2020, max_parity=6
+    ) is None
+
+    with pytest.raises(ValueError, match="different forecast origin"):
+        load_hfd_initial_parity_distribution_file(
+            path, iso3="AUT", origin=2021, max_parity=6
+        )
+    with pytest.raises(ValueError, match="different max_parity"):
+        load_hfd_initial_parity_distribution_file(
+            path, iso3="AUT", origin=2020, max_parity=5
+        )
