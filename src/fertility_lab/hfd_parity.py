@@ -368,6 +368,7 @@ def build_hfd_initial_parity_distribution(
         snapshot["iso3"] = iso3
         snapshot["area_code"] = area_code
         snapshot["source_year"] = year
+        snapshot["forecast_origin"] = int(origin)
         snapshot["reference_date"] = f"{year:04d}-01-01"
         snapshot["year_gap"] = origin - year
         snapshot["max_parity"] = max_parity
