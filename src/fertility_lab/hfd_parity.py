@@ -250,6 +250,30 @@ def _snapshot_for_year(
     return result
 
 
+def map_hfd_pop_name_to_iso3(
+    inputs: pd.DataFrame,
+    *,
+    source_pop_name: str,
+    target_iso3: str,
+) -> pd.DataFrame:
+    """Explicitly map an HFD PopName to a WPP ISO3; never infer territory identity."""
+    source_pop_name = source_pop_name.strip().upper()
+    target_iso3 = target_iso3.strip().upper()
+    if not source_pop_name or not re.fullmatch(r"[A-Z0-9-]{3,12}", source_pop_name):
+        raise ValueError("source_pop_name must be an explicit HFD country/area code")
+    if not re.fullmatch(r"[A-Z]{3}", target_iso3):
+        raise ValueError("target_iso3 must be an explicit three-letter WPP ISO3 code")
+    if "source_pop_name" not in inputs:
+        raise ValueError("HFD inputs lack source_pop_name provenance")
+    selected = inputs.loc[
+        inputs["source_pop_name"].astype(str).str.upper().eq(source_pop_name)
+    ].copy()
+    if selected.empty:
+        raise ValueError(f"HFD source PopName {source_pop_name} is not present in the supplied inputs")
+    selected["iso3"] = target_iso3
+    return selected
+
+
 def select_hfd_initial_parity_distribution(
     inputs: pd.DataFrame,
     *,
