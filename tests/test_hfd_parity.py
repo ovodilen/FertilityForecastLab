@@ -131,7 +131,7 @@ def test_hfd_parity_requires_age_totals_to_match_known_categories():
         )
 
 
-def test_hfd_parity_rejects_missing_age_coverage_and_unknown_parity_mass():
+def test_hfd_parity_rejects_missing_parity_mass_and_unknown_parity_mass():
     rows = [row for row in parity_rows() if not (row["Age"] == "22" and row["Parity"] == "0")]
     frame = loaded_like_hfd_input(rows)
     with pytest.raises(ValueError, match="does not match parity=TOT"):
@@ -156,14 +156,18 @@ def test_hfd_parity_rejects_missing_age_coverage_and_unknown_parity_mass():
 def test_hfd_parity_filters_area_access_and_lexis_use():
     rows = parity_rows()
     rows.extend(parity_rows(area="2"))
-    for row in rows:
-        if row["Age"] == "20" and row["Parity"] == "0" and row["Area"] == "1":
-            row["LDB"] = "0"
     frame = loaded_like_hfd_input(rows)
-    with pytest.raises(ValueError):
-        build_hfd_initial_parity_distribution(
-            frame, iso3="AUT", area_code="1", origin=2020
-        )
+    for field, rejected_value in (("Access", "R"), ("LDB", "0")):
+        rejected = frame.copy()
+        rejected.loc[
+            rejected["age"].eq("20") & rejected["Parity"].eq("0")
+            & rejected["area_code"].eq("1"),
+            field,
+        ] = rejected_value
+        with pytest.raises(ValueError):
+            build_hfd_initial_parity_distribution(
+                rejected, iso3="AUT", area_code="1", origin=2020
+            )
 
 
 def test_hfd_parity_rejects_non_hfd_input_filename(tmp_path):
@@ -225,6 +229,21 @@ def test_local_hfd_panel_requires_original_popname_provenance(tmp_path):
     distribution.drop(columns=["source_pop_name"]).to_csv(path, index=False)
 
     with pytest.raises(ValueError, match="source_pop_name"):
+        load_hfd_initial_parity_distribution_file(
+            path, iso3="AUT", origin=2020, max_parity=6
+        )
+
+
+def test_local_hfd_loader_rejects_inconsistent_source_year_gap(tmp_path):
+    raw = loaded_like_hfd_input(parity_rows(year=2020))
+    distribution = build_hfd_initial_parity_distribution(
+        raw, iso3="AUT", area_code="1", origin=2020
+    )
+    distribution["year_gap"] = 1
+    path = tmp_path / "AUT_origin-2020_parity.csv"
+    distribution.to_csv(path, index=False)
+
+    with pytest.raises(ValueError, match="gap is inconsistent"):
         load_hfd_initial_parity_distribution_file(
             path, iso3="AUT", origin=2020, max_parity=6
         )
