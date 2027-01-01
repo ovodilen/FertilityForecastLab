@@ -286,7 +286,7 @@ def select_hfd_initial_parity_distribution(
     origin: int,
     area_code: str | None = None,
     max_parity: int = 6,
-    max_year_gap: int = 5,
+    max_year_gap: int = 0,
     population_tolerance: float = 0.005,
 ) -> pd.DataFrame | None:
     """Select the best eligible HFD snapshot for one country and forecast origin.
