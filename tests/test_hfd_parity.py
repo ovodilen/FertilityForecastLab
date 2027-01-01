@@ -14,6 +14,7 @@ from fertility_lab.hfd_parity import (
     load_hfd_initial_parity_distribution_file,
     load_hfd_parity_distribution_for_run,
     select_hfd_initial_parity_distribution,
+    map_hfd_pop_name_to_iso3,
 )
 
 
@@ -55,7 +56,8 @@ def parity_rows(
 
 def loaded_like_hfd_input(rows):
     frame = pd.DataFrame(rows)
-    frame["iso3"] = frame["PopName"].astype(str).str.upper()
+    frame["source_pop_name"] = frame["PopName"].astype(str).str.upper()
+    frame["iso3"] = frame["source_pop_name"]
     frame["area_code"] = frame["Area"].astype(str)
     frame["source_file"] = "AUTparity.txt"
     frame["source_file_sha256"] = "a" * 64
@@ -211,4 +213,23 @@ def test_local_hfd_distribution_loader_checks_iso3_origin_and_max_parity(tmp_pat
     with pytest.raises(ValueError, match="different max_parity"):
         load_hfd_initial_parity_distribution_file(
             path, iso3="AUT", origin=2020, max_parity=5
+        )
+
+
+def test_hfd_pop_name_to_wpp_iso3_mapping_is_explicit():
+    raw = loaded_like_hfd_input(parity_rows(iso3="HFD-AUT"))
+
+    mapped = map_hfd_pop_name_to_iso3(
+        raw, source_pop_name="HFD-AUT", target_iso3="AUT"
+    )
+
+    assert set(mapped.source_pop_name) == {"HFD-AUT"}
+    assert set(mapped.iso3) == {"AUT"}
+    with pytest.raises(ValueError, match="not present"):
+        map_hfd_pop_name_to_iso3(
+            raw, source_pop_name="AUT", target_iso3="AUT"
+        )
+    with pytest.raises(ValueError, match="three-letter WPP ISO3"):
+        map_hfd_pop_name_to_iso3(
+            raw, source_pop_name="HFD-AUT", target_iso3="AU"
         )
