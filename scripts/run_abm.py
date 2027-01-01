@@ -91,6 +91,26 @@ def main():
     )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     forecasts.to_csv(args.out, index=False)
+    manifest_path = args.out.with_suffix(".manifest.json")
+    manifest = {
+        "model": "ABM-reconstruction",
+        "iso3": args.country,
+        "origin": args.origin,
+        "horizon_years": args.horizon,
+        "event_semantics": "person-count",
+        "initial_state_policy": "fixed-country-origin",
+        "prototype_count_per_age": config.agents_per_age,
+        "process_replicates": args.replicates,
+        "seed": config.seed,
+        "mortality_mode": args.mortality_mode,
+        "parity_initialization": parity_metadata,
+        "hfd_input_release_policy": (
+            "HFD inputs remain local-only; only source hashes and derived metadata are written."
+        ),
+    }
+    manifest_path.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     print(
         f"Wrote {len(forecasts)} annual forecasts to {args.out}; "
         f"parity initialization={parity_metadata.get('source', 'poisson_cohort_approximation')}"
