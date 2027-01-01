@@ -8,7 +8,6 @@ import json
 from pathlib import Path
 
 from fertility_lab.hfd_parity import (
-    build_hfd_initial_parity_distribution,
     load_hfd_parity_inputs,
     select_hfd_initial_parity_distribution,
 )
