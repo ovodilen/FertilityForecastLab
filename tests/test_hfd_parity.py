@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import zipfile
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -298,3 +299,10 @@ def test_hfd_pop_name_to_wpp_iso3_mapping_is_explicit():
         map_hfd_pop_name_to_iso3(
             raw, source_pop_name="HFD-AUT", target_iso3="AU"
         )
+
+
+def test_hfd_local_input_directory_is_git_ignored():
+    ignore = (Path(__file__).resolve().parents[1] / ".gitignore").read_text(
+        encoding="utf-8"
+    )
+    assert "data/local/hfd/" in ignore
