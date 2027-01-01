@@ -123,10 +123,34 @@ def _validated_parity_lookup(
     max_parity: int,
     origin: int,
 ) -> tuple[dict[int, tuple[np.ndarray, np.ndarray]], dict[str, object]]:
-    required = {"age", "parity", "share"}
+    required = {
+        "age", "parity", "share", "iso3", "source_pop_name", "area_code",
+        "source_year", "forecast_origin", "year_gap", "reference_date",
+        "max_parity", "source_file", "source_file_sha256", "archive_sha256",
+        "license_policy", "public_release_allowed", "top_code_policy",
+    }
     missing = required - set(initial_parity_distribution.columns)
     if missing:
-        raise ValueError(f"initial_parity_distribution needs columns {sorted(missing)}")
+        raise ValueError(
+            "initial_parity_distribution lacks HFD source provenance: "
+            f"{sorted(missing)}"
+        )
+    for column in ("iso3", "source_pop_name", "area_code", "source_file"):
+        values = set(initial_parity_distribution[column].astype(str).str.strip())
+        if len(values) != 1 or "" in values:
+            raise ValueError(f"initial parity provenance must contain exactly one non-empty {column}")
+    if set(initial_parity_distribution["public_release_allowed"].astype(str).str.lower()) != {"false"}:
+        raise ValueError("HFD input-derived parity data must remain local-only")
+    if set(pd.to_numeric(initial_parity_distribution["max_parity"], errors="coerce").dropna().astype(int)) != {int(max_parity)}:
+        raise ValueError("initial parity file max_parity does not match ABM configuration")
+    if set(initial_parity_distribution["reference_date"].astype(str)) != {f"{int(origin):04d}-01-01"}:
+        raise ValueError("initial parity reference date must be 1 January of the forecast origin")
+    for hash_column in ("source_file_sha256", "archive_sha256"):
+        hashes = initial_parity_distribution[hash_column].astype(str)
+        if not hashes.str.fullmatch(r"[0-9a-f]{64}").all():
+            raise ValueError(f"initial parity source provenance has invalid {hash_column}")
+    if initial_parity_distribution["license_policy"].astype(str).str.strip().eq("").any():
+        raise ValueError("initial parity source must include its provider licensing policy")
     frame = initial_parity_distribution[["age", "parity", "share"]].copy()
     for column in ("age", "parity", "share"):
         frame[column] = pd.to_numeric(frame[column], errors="coerce")
@@ -136,22 +160,19 @@ def _validated_parity_lookup(
         raise ValueError("initial parity ages must be integers")
     if not np.equal(frame["parity"], np.floor(frame["parity"])).all():
         raise ValueError("initial parity categories must be integers")
-    if "forecast_origin" in initial_parity_distribution:
-        recorded_origins = pd.to_numeric(
-            initial_parity_distribution["forecast_origin"], errors="coerce"
-        )
-        if recorded_origins.isna().any() or set(recorded_origins.astype(int)) != {int(origin)}:
-            raise ValueError("initial parity distribution was built for a different forecast origin")
-    if "source_year" in initial_parity_distribution:
-        source_years = pd.to_numeric(
-            initial_parity_distribution["source_year"], errors="coerce"
-        )
-        if source_years.isna().any() or set(source_years.astype(int)) != {int(origin)}:
-            raise ValueError("initial parity source year must equal the forecast origin")
-    if "year_gap" in initial_parity_distribution:
-        gaps = pd.to_numeric(initial_parity_distribution["year_gap"], errors="coerce")
-        if gaps.isna().any() or (gaps != 0).any():
-            raise ValueError("initial parity distribution must be an exact-origin snapshot")
+    recorded_origins = pd.to_numeric(
+        initial_parity_distribution["forecast_origin"], errors="coerce"
+    )
+    if recorded_origins.isna().any() or set(recorded_origins.astype(int)) != {int(origin)}:
+        raise ValueError("initial parity distribution was built for a different forecast origin")
+    source_years = pd.to_numeric(
+        initial_parity_distribution["source_year"], errors="coerce"
+    )
+    if source_years.isna().any() or set(source_years.astype(int)) != {int(origin)}:
+        raise ValueError("initial parity source year must equal the forecast origin")
+    gaps = pd.to_numeric(initial_parity_distribution["year_gap"], errors="coerce")
+    if gaps.isna().any() or (gaps != 0).any():
+        raise ValueError("initial parity distribution must be an exact-origin snapshot")
     frame["age"] = frame["age"].astype(int)
     frame["parity"] = frame["parity"].astype(int)
     if not frame["age"].between(15, 49).all():
