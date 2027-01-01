@@ -322,6 +322,26 @@ def main() -> None:
         "maximum_nested_replicates": max_replicates,
         "countries": args.countries,
         "calibration_sources": calibration_sources,
+        "parity_initialization_by_country_origin": {
+            f"{iso3}:{origin}": {
+                "source": str(group.parity_initialization_source.iloc[0]),
+                "source_year": (
+                    None if pd.isna(group.parity_reference_year.iloc[0])
+                    else int(group.parity_reference_year.iloc[0])
+                ),
+                "area_code": (
+                    None if pd.isna(group.parity_area_code.iloc[0])
+                    else str(group.parity_area_code.iloc[0])
+                ),
+            }
+            for (iso3, origin), group in draws.groupby(["iso3", "origin"], sort=True)
+        },
+        "parity_fallback_country_origins": sorted(
+            key for key, value in {
+                f"{iso3}:{origin}": str(group.parity_initialization_source.iloc[0])
+                for (iso3, origin), group in draws.groupby(["iso3", "origin"], sort=True)
+            }.items() if value != "hfd_input_age_parity"
+        ),
         "panel_sha256": file_sha256(args.panel),
         "observed_sha256": file_sha256(args.observed),
         "config_sha256": file_sha256(args.config),
