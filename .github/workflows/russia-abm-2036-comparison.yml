@@ -148,6 +148,9 @@ jobs:
             --observed-tfr data/processed/empirical_tfr.csv \
             --hse-asfr data/processed/russia_hse_rfd_asfr.csv.xz \
             --hse-matched-asfr data/processed/russia_hse_rfd_asfr_wpp2023_level.csv.xz \
+            --abm-event-semantics person-count \
+            --initial-state-policy fixed-country-origin \
+            --prototype-count 32 \
             --out-dir reports/russia-abm-2036
 
       - name: Write reproducibility manifest
