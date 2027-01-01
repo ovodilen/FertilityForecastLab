@@ -53,6 +53,17 @@ def parity_rows(
     return rows
 
 
+def loaded_like_hfd_input(rows):
+    frame = pd.DataFrame(rows)
+    frame["iso3"] = frame["PopName"].astype(str).str.upper()
+    frame["area_code"] = frame["Area"].astype(str)
+    frame["source_file"] = "AUTparity.txt"
+    frame["source_file_sha256"] = "a" * 64
+    frame["archive_sha256"] = "b" * 64
+    frame["downloaded_on"] = "2027-01-01"
+    return frame
+
+
 def write_hfd_file(path, rows):
     with path.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=HFD_PARITY_COLUMNS)
@@ -101,11 +112,7 @@ def test_load_hfd_parity_zip_and_select_latest_non_future_snapshot(tmp_path):
 
 
 def test_hfd_parity_requires_exact_january_first_point_in_time_counts():
-    exposure_only = pd.DataFrame(parity_rows(day=".", month="."))
-    exposure_only["source_file"] = "AUTparity.txt"
-    exposure_only["source_file_sha256"] = "a" * 64
-    exposure_only["archive_sha256"] = "b" * 64
-    exposure_only["downloaded_on"] = "2027-01-01"
+    exposure_only = loaded_like_hfd_input(parity_rows(day=".", month="."))
     with pytest.raises(ValueError, match="no complete HFD parity snapshot"):
         build_hfd_initial_parity_distribution(
             exposure_only, iso3="AUT", area_code="1", origin=2020
@@ -115,9 +122,7 @@ def test_hfd_parity_requires_exact_january_first_point_in_time_counts():
 def test_hfd_parity_requires_age_totals_to_match_known_categories():
     rows = parity_rows()
     rows[0]["Population"] = "19"
-    frame = pd.DataFrame(rows)
-    for name in ("source_file", "source_file_sha256", "archive_sha256", "downloaded_on"):
-        frame[name] = "x"
+    frame = loaded_like_hfd_input(rows)
     with pytest.raises(ValueError, match="does not match parity=TOT"):
         build_hfd_initial_parity_distribution(
             frame, iso3="AUT", area_code="1", origin=2020
@@ -126,9 +131,7 @@ def test_hfd_parity_requires_age_totals_to_match_known_categories():
 
 def test_hfd_parity_rejects_missing_age_coverage_and_unknown_parity_mass():
     rows = [row for row in parity_rows() if not (row["Age"] == "22" and row["Parity"] == "0")]
-    frame = pd.DataFrame(rows)
-    for name in ("source_file", "source_file_sha256", "archive_sha256", "downloaded_on"):
-        frame[name] = "x"
+    frame = loaded_like_hfd_input(rows)
     with pytest.raises(ValueError, match="missing one-year age rows"):
         build_hfd_initial_parity_distribution(
             frame, iso3="AUT", area_code="1", origin=2020
@@ -141,9 +144,7 @@ def test_hfd_parity_rejects_missing_age_coverage_and_unknown_parity_mass():
         "ParityInt": ".",
         "Population": "50",
     })
-    unknown = pd.DataFrame(rows)
-    for name in ("source_file", "source_file_sha256", "archive_sha256", "downloaded_on"):
-        unknown[name] = "x"
+    unknown = loaded_like_hfd_input(rows)
     with pytest.raises(ValueError, match="does not match parity=TOT"):
         build_hfd_initial_parity_distribution(
             unknown, iso3="AUT", area_code="1", origin=2020
@@ -191,9 +192,7 @@ def test_hfd_area_selection_requires_explicit_choice_when_multiple_areas_exist()
 
 
 def test_local_hfd_distribution_loader_checks_iso3_origin_and_max_parity(tmp_path):
-    raw = pd.DataFrame(parity_rows())
-    for name in ("source_file", "source_file_sha256", "archive_sha256", "downloaded_on"):
-        raw[name] = "x"
+    raw = loaded_like_hfd_input(parity_rows())
     distribution = build_hfd_initial_parity_distribution(
         raw, iso3="AUT", area_code="1", origin=2020, max_parity=6
     )
