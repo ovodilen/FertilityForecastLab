@@ -168,7 +168,8 @@ jobs:
               forecasts/russia/abm_hse_rfd_native_2023_2036.csv \
               forecasts/russia/abm_hse_rfd_wpp_level_2023_2036.csv \
               reports/russia-abm-2036/russia_abm_four_variant_comparison_2024_2036.csv \
-            --out reports/russia-abm-2036/run_manifest.json
+            --out reports/russia-abm-2036/run_manifest.json \
+            --metadata-json '{"model":"ABM-reconstruction","event_semantics":"person-count","initial_state_policy":"fixed-country-origin","prototype_count_per_age":32,"process_replicates":200,"initial_population":"WPP2024 female single-age population stock","person_year_exposure":"stock*(1-qx/2), uniform deaths within annual step; migration omitted"}'
 
       - name: Upload Russian comparison and diagnostics
         uses: actions/upload-artifact@v4
