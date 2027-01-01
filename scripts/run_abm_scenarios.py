@@ -173,6 +173,9 @@ def main() -> None:
         }
         for code, group in result.groupby("iso3", sort=True)
     }
+    full_parity_metadata = result.attrs.get("parity_initialization_by_country", {})
+    for code, metadata in full_parity_metadata.items():
+        parity_manifest.setdefault(str(code), {}).update(metadata)
     manifest_path = args.out.with_suffix(".manifest.json")
     manifest = {
         "model": "ABM-reconstruction",
