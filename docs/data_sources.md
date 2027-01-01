@@ -23,6 +23,18 @@ The UN catalogue describes ASFR as births to women of a particular single age di
 
 License: CC BY 3.0 IGO. Suggested citation: United Nations, Department of Economic and Social Affairs, Population Division (2024). *World Population Prospects 2024, Online Edition*. Include the UN attribution and link to the licence when redistributing derived tables. Do not treat this project's MIT software licence as a licence for UN data.
 
+## Human Fertility Database — local age-parity inputs
+
+The ABM can optionally initialize women by age-specific parity from registered HFD input files `XXXparity.txt`. The importer and accepted-row contract are documented in [HFD parity initialization](hfd_parity_initialization.md).
+
+Official references: [data availability](https://www.humanfertility.org/Data/Availability), [zipped data files](https://www.humanfertility.org/Data/ZippedDataFiles), [user agreement](https://www.humanfertility.org/Data/UserAgreement), [file formats](https://www.humanfertility.org/File/GetDocumentFree/Docs/formats.pdf), and [methodological protocol](https://www.humanfertility.org/File/GetDocument/Docs/methods.pdf).
+
+HFD input records are not treated as CC BY HFD constructed outputs: their distribution terms inherit the original provider restrictions. Do not commit raw input files or derived parity distributions, do not upload them to public Actions artifacts, and verify provider permission for any external/commercial use. The importer writes to git-ignored `data/local/hfd/` and stores source hashes/metadata only in local manifests.
+
+Only 1 January point-in-time counts with one-year age groups 15–49, age-classified (not cohort) observations, `Access=O`, `LDB=1`, known parity categories and an age-specific `Parity=TOT` control are eligible. Exposure rows (date fields "."), unknown/confidential parity mass and mismatched totals fail closed. The production importer defaults to same-calendar-year snapshots for each forecast origin; it does not silently carry forward a stale census distribution. Open-ended top parity is collapsed to the ABM `max_parity` and recorded as an assumption. If no valid local HFD distribution exists for a country/origin, the ABM explicitly records the existing Poisson cohort fallback.
+
+HFD parity is an optional partial-coverage source, not a global replacement for WPP or a complete 237-area parity panel. The HFD January 1 population structure is applied as shares to the WPP same-year mid-period female stock, which is an approximation; age/territorial harmonization and top-code sensitivity remain research tasks.
+
 ## Russian Fertility Database (HSE University)
 
 Source: <https://demogr.hse.ru/RFD/>. The project downloads the openly licensed
