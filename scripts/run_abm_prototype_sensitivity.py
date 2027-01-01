@@ -18,6 +18,7 @@ from fertility_lab.abm import (
     make_initial_agents,
     simulate_replicate,
 )
+from fertility_lab.hfd_parity import load_hfd_parity_distribution_for_run
 from fertility_lab.metrics import (
     interval_coverage,
     interval_score,
@@ -83,6 +84,7 @@ def run_prototype_draws(
     prototype_counts: list[int],
     config_path: Path,
     seed: int,
+    hfd_parity_dir: Path | None = None,
 ) -> tuple[pd.DataFrame, dict[str, str]]:
     country_groups = {code: group for code, group in panel.groupby("iso3", sort=True)}
     observed_groups = {code: group for code, group in observed.groupby("iso3", sort=True)}
@@ -129,8 +131,19 @@ def run_prototype_draws(
                 initial_rng = np.random.default_rng(
                     _initial_state_seed(seed, code, origin)
                 )
+                initial_parity = load_hfd_parity_distribution_for_run(
+                    hfd_parity_dir,
+                    iso3=code,
+                    origin=origin,
+                    max_parity=config.max_parity,
+                )
                 initial_agents = make_initial_agents(
-                    population, fertility, origin, config, initial_rng
+                    population, fertility, origin, config, initial_rng,
+                    initial_parity_distribution=initial_parity,
+                )
+                parity_metadata = initial_agents.attrs.get(
+                    "parity_initialization",
+                    {"source": "poisson_cohort_approximation"},
                 )
 
                 for replicate in range(replicates):
@@ -149,8 +162,22 @@ def run_prototype_draws(
                     result["iso3"] = code
                     result["origin"] = origin
                     result["replicate"] = replicate
+                    result["parity_initialization_source"] = parity_metadata.get(
+                        "source", "poisson_cohort_approximation"
+                    )
+                    result["parity_reference_year"] = (
+                        parity_metadata.get("source_years", [None])[0]
+                        if parity_metadata.get("source_years") else None
+                    )
+                    result["parity_area_code"] = (
+                        parity_metadata.get("area_codes", [None])[0]
+                        if parity_metadata.get("area_codes") else None
+                    )
                     rows.append(result[
-                        ["prototype_count", "iso3", "origin", "replicate", "year", "tfr"]
+                        [
+                            "prototype_count", "iso3", "origin", "replicate", "year", "tfr",
+                            "parity_initialization_source", "parity_reference_year", "parity_area_code",
+                        ]
                     ])
             print(
                 f"prototype_count={prototype_count} {code}: completed {len(origins)} origins"
@@ -292,6 +319,7 @@ def main() -> None:
     parser.add_argument("--panel", type=Path, default=Path("data/processed/wpp2024_fertility_age.csv.gz"))
     parser.add_argument("--observed", type=Path, default=Path("data/processed/empirical_tfr.csv"))
     parser.add_argument("--config", type=Path, default=Path("configs/abm_priors.json"))
+    parser.add_argument("--hfd-parity-dir", type=Path, default=None)
     parser.add_argument("--countries", nargs="+", default=DEFAULT_COUNTRIES)
     parser.add_argument("--origins", nargs="+", type=int, default=DEFAULT_ORIGINS)
     parser.add_argument("--horizon", type=int, default=15)
@@ -323,6 +351,7 @@ def main() -> None:
         counts,
         args.config,
         args.seed,
+        args.hfd_parity_dir,
     )
     predictions = summarize_predictions(draws)
     scores, by_origin, by_country, stability, coverage = evaluate_prototypes(
