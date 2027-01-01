@@ -87,10 +87,27 @@ def run_scenarios(
     outputs = []
     for code, result in forecast_countries(tasks, workers=workers):
         result["tfr_calibration_source"] = calibration_sources[code]
+        parity_meta = result.attrs.get(
+            "parity_initialization",
+            {"source": "poisson_cohort_approximation"},
+        )
+        parity_initialization_manifest[code] = parity_meta
+        result["parity_initialization_source"] = parity_meta.get(
+            "source", "poisson_cohort_approximation"
+        )
+        result["parity_reference_year"] = (
+            parity_meta.get("source_years", [None])[0]
+            if parity_meta.get("source_years") else None
+        )
+        result["parity_area_code"] = (
+            parity_meta.get("area_codes", [None])[0]
+            if parity_meta.get("area_codes") else None
+        )
         outputs.append(result)
         print(
             f"{code}: {len(result)} years, {replicates} replicates, "
-            f"{agents_per_age} agents per age, calibration={calibration_sources[code]}"
+            f"{agents_per_age} prototypes per age, calibration={calibration_sources[code]}, "
+            f"parity={parity_meta.get('source', 'poisson_cohort_approximation')}"
         )
     if not outputs:
         raise ValueError("No country scenarios were run")
@@ -142,10 +159,52 @@ def main() -> None:
         raise RuntimeError(f"ABM scenario omitted selected WPP areas: {missing}")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     result.to_csv(args.out, index=False)
+    parity_manifest = {
+        str(code): {
+            "source": str(group.parity_initialization_source.iloc[0]),
+            "source_year": (
+                None if pd.isna(group.parity_reference_year.iloc[0])
+                else int(group.parity_reference_year.iloc[0])
+            ),
+            "area_code": (
+                None if pd.isna(group.parity_area_code.iloc[0])
+                else str(group.parity_area_code.iloc[0])
+            ),
+        }
+        for code, group in result.groupby("iso3", sort=True)
+    }
+    manifest_path = args.out.with_suffix(".manifest.json")
+    manifest = {
+        "model": "ABM-reconstruction",
+        "event_semantics": "person-count",
+        "initial_state_policy": "fixed-country-origin",
+        "prototype_count_per_age": args.agents_per_age,
+        "process_replicates_per_country_origin": args.replicates,
+        "seed": args.seed,
+        "origin": args.origin,
+        "horizon_years": args.horizon,
+        "countries": countries,
+        "fertility_calibration_sources": {
+            str(code): str(group.tfr_calibration_source.iloc[0])
+            for code, group in result.groupby("iso3", sort=True)
+        },
+        "parity_initialization_by_country": parity_manifest,
+        "parity_fallback_countries": sorted(
+            code for code, metadata in parity_manifest.items()
+            if metadata["source"] != "hfd_input_age_parity"
+        ),
+        "hfd_input_release_policy": (
+            "HFD input data remain local-only; only source-file hashes and derived "
+            "initialization metadata are recorded in the source distribution manifest."
+        ),
+    }
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     fallback = sorted(result.loc[result.tfr_calibration_source == "wpp_asfr_fallback", "iso3"].unique())
+    parity_fallback = manifest["parity_fallback_countries"]
     print(
         f"Wrote {len(result):,} forecast rows for {result.iso3.nunique():,} WPP areas; "
-        f"WPP-ASFR fallback areas: {len(fallback)} ({', '.join(fallback) or 'none'})"
+        f"WPP-ASFR fallback areas: {len(fallback)} ({', '.join(fallback) or 'none'}); "
+        f"Poisson parity fallback areas: {len(parity_fallback)}; manifest: {manifest_path}"
     )
 
 
