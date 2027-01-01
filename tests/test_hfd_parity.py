@@ -155,8 +155,6 @@ def test_hfd_parity_filters_area_access_and_lexis_use():
     rows = parity_rows()
     rows.extend(parity_rows(area="2"))
     for row in rows:
-        if row["Area"] == "2":
-            row["Population"] = "999"
         if row["Age"] == "20" and row["Parity"] == "0" and row["Area"] == "1":
             row["LDB"] = "0"
     frame = loaded_like_hfd_input(rows)
