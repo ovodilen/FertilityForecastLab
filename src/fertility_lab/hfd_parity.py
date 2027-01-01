@@ -217,7 +217,7 @@ def _snapshot_for_year(
             known_population,
             total_population,
             rtol=population_tolerance,
-            atol=1.0,
+            atol=0.0,
         ):
             raise ValueError(
                 f"age {age} known parity sum {known_population:g} does not match "
@@ -287,7 +287,7 @@ def select_hfd_initial_parity_distribution(
     area_code: str | None = None,
     max_parity: int = 6,
     max_year_gap: int = 0,
-    population_tolerance: float = 0.005,
+    population_tolerance: float = 0.0,
 ) -> pd.DataFrame | None:
     """Select the best eligible HFD snapshot for one country and forecast origin.
 
@@ -339,7 +339,7 @@ def load_hfd_initial_parity_distribution_file(
     frame = pd.read_csv(path)
     required = {
         "iso3", "source_pop_name", "area_code", "forecast_origin", "source_year",
-        "reference_date", "forecast_origin", "year_gap", "age", "parity", "share", "max_parity",
+        "reference_date", "year_gap", "age", "parity", "share", "max_parity",
         "public_release_allowed",
     }
     missing = required - set(frame.columns)
@@ -355,8 +355,8 @@ def load_hfd_initial_parity_distribution_file(
     if recorded_origins.isna().any() or set(recorded_origins.astype(int)) != {int(origin)}:
         raise ValueError(f"{path} was built for a different forecast origin")
     source_years = pd.to_numeric(frame["source_year"], errors="coerce")
-    if source_years.isna().any() or (source_years > origin).any():
-        raise ValueError(f"{path} contains a missing or future parity source year")
+    if source_years.isna().any() or set(source_years.astype(int)) != {int(origin)}:
+        raise ValueError(f"{path} parity source year must equal forecast origin")
     year_gaps = pd.to_numeric(frame["year_gap"], errors="coerce")
     actual_gaps = int(origin) - source_years.astype(int)
     if (
@@ -424,7 +424,7 @@ def build_hfd_initial_parity_distribution(
     origin: int,
     max_parity: int = 6,
     max_year_gap: int = 0,
-    population_tolerance: float = 0.005,
+    population_tolerance: float = 0.0,
 ) -> pd.DataFrame:
     """Build age-specific parity shares from the latest eligible HFD 1 January snapshot.
 
@@ -499,7 +499,7 @@ def build_hfd_initial_parity_distribution(
         snapshot["public_release_allowed"] = False
         return snapshot[
             [
-                "iso3", "source_pop_name", "area_code", "source_year", "reference_date", "year_gap",
+                "iso3", "source_pop_name", "area_code", "forecast_origin", "source_year", "reference_date", "year_gap",
                 "age", "parity", "population", "share", "top_coded",
                 "max_parity", "top_code_policy", "source_file",
                 "source_file_sha256", "archive_sha256", "downloaded_on",
