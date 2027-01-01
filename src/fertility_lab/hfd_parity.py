@@ -334,7 +334,7 @@ def load_hfd_initial_parity_distribution_file(
     frame = pd.read_csv(path)
     required = {
         "iso3", "source_pop_name", "area_code", "forecast_origin", "source_year",
-        "reference_date", "year_gap", "age", "parity", "share", "max_parity",
+        "reference_date", "forecast_origin", "year_gap", "age", "parity", "share", "max_parity",
         "public_release_allowed",
     }
     missing = required - set(frame.columns)
@@ -346,13 +346,22 @@ def load_hfd_initial_parity_distribution_file(
         raise ValueError(f"{path} was built for a different forecast origin")
     if set(pd.to_numeric(frame["max_parity"], errors="coerce").dropna().astype(int)) != {int(max_parity)}:
         raise ValueError(f"{path} uses a different max_parity than the ABM configuration")
+    recorded_origins = pd.to_numeric(frame["forecast_origin"], errors="coerce")
+    if recorded_origins.isna().any() or set(recorded_origins.astype(int)) != {int(origin)}:
+        raise ValueError(f"{path} was built for a different forecast origin")
     source_years = pd.to_numeric(frame["source_year"], errors="coerce")
     if source_years.isna().any() or (source_years > origin).any():
         raise ValueError(f"{path} contains a missing or future parity source year")
     year_gaps = pd.to_numeric(frame["year_gap"], errors="coerce")
-    if year_gaps.isna().any() or (year_gaps < 0).any() or (year_gaps > max_year_gap).any():
+    actual_gaps = int(origin) - source_years.astype(int)
+    if (
+        year_gaps.isna().any()
+        or not np.array_equal(year_gaps.to_numpy(dtype=int), actual_gaps.to_numpy(dtype=int))
+        or (year_gaps < 0).any()
+        or (year_gaps > max_year_gap).any()
+    ):
         raise ValueError(
-            f"{path} parity source year gap exceeds the permitted {max_year_gap} years"
+            f"{path} parity source year gap is inconsistent or exceeds the permitted {max_year_gap} years"
         )
     if frame["public_release_allowed"].astype(str).str.lower().isin({"true", "1"}).any():
         raise ValueError("HFD input-derived parity files must remain local-only")
