@@ -10,6 +10,7 @@ import pandas as pd
 
 from fertility_lab.abm import ABMConfig, calibrate_asfr_to_observed_tfr, forecast_countries
 from fertility_lab.rfd import load_russia_rfd_asfr
+from fertility_lab.hfd_parity import load_hfd_parity_distribution_for_run
 
 
 def main() -> None:
@@ -28,6 +29,8 @@ def main() -> None:
     parser.add_argument("--agents-per-age", type=int, default=64)
     parser.add_argument("--seed", type=int, default=1234)
     parser.add_argument("--config", type=Path, default=Path("configs/abm_priors.json"))
+    parser.add_argument("--hfd-parity-dir", type=Path, default=None,
+                        help="optional local-only directory of ISO3_origin-YEAR_parity.csv files built from registered HFD inputs")
     parser.add_argument("--russia-rfd-asfr", type=Path, default=None,
                         help="optional HSE all-birth Russian ASFR compressed CSV schedule; used only for RUS")
     parser.add_argument("--out", type=Path, default=Path("forecasts/abm_backtest.csv"))
@@ -59,6 +62,7 @@ def main() -> None:
         raise SystemExit(f"WPP panel is missing requested ISO3 areas: {', '.join(missing_codes)}")
 
     frames = []
+    parity_initialization_manifest = {}
     for origin in args.origins:
         tasks = []
         calibration_sources = {}
@@ -80,17 +84,40 @@ def main() -> None:
                     fertility, country_observed, origin
                 )
             loc_id = int(country.loc_id.dropna().iloc[0])
+            initial_parity = load_hfd_parity_distribution_for_run(
+                args.hfd_parity_dir,
+                iso3=code,
+                origin=origin,
+                max_parity=config.max_parity,
+            )
             tasks.append((code, (
                 fertility, population, mortality, origin, args.horizon,
-                args.replicates, config, code, loc_id
+                args.replicates, config, code, loc_id, None, initial_parity
             )))
             calibration_sources[code] = calibration_source
 
         for code, forecast in forecast_countries(tasks, workers=args.workers):
             forecast["tfr_calibration_source"] = calibration_sources[code]
+            parity_meta = forecast.attrs.get(
+                "parity_initialization",
+                {"source": "poisson_cohort_approximation"},
+            )
+            forecast["parity_initialization_source"] = parity_meta.get(
+                "source", "poisson_cohort_approximation"
+            )
+            forecast["parity_reference_year"] = (
+                parity_meta.get("source_years", [None])[0]
+                if parity_meta.get("source_years") else None
+            )
+            forecast["parity_area_code"] = (
+                parity_meta.get("area_codes", [None])[0]
+                if parity_meta.get("area_codes") else None
+            )
+            parity_initialization_manifest[f"{code}:{origin}"] = parity_meta
             frames.append(forecast)
             print(f"{code} origin={origin}: {len(forecast)} years; "
-                  f"calibration={calibration_sources[code]}")
+                  f"fertility={calibration_sources[code]}; "
+                  f"parity={parity_meta.get('source', 'poisson_cohort_approximation')}")
 
     result = pd.concat(frames, ignore_index=True)
     for origin in args.origins:
@@ -100,10 +127,35 @@ def main() -> None:
             raise RuntimeError(f"ABM omitted selected areas at origin {origin}: {missing}")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     result.to_csv(args.out, index=False)
+    manifest_path = args.out.with_suffix(".manifest.json")
+    manifest = {
+        "model": "ABM-reconstruction",
+        "event_semantics": "person-count",
+        "initial_state_policy": "fixed-country-origin",
+        "prototype_count_per_age": args.agents_per_age,
+        "process_replicates_per_country_origin": args.replicates,
+        "seed": args.seed,
+        "origins": args.origins,
+        "horizon_years": args.horizon,
+        "countries": codes,
+        "fertility_calibration_sources": calibration_sources,
+        "parity_initialization_by_country_origin": parity_initialization_manifest,
+        "parity_fallback_countries": sorted({
+            key.split(":")[0]
+            for key, metadata in parity_initialization_manifest.items()
+            if metadata.get("source") != "hfd_input_age_parity"
+        }),
+        "hfd_input_release_policy": (
+            "HFD input data remain local-only; only source-file hashes and derived "
+            "initialization metadata are recorded in this manifest."
+        ),
+    }
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     fallback = sorted(result.loc[result.tfr_calibration_source == "wpp_asfr_fallback", "iso3"].unique())
     print(
         f"Wrote {len(result):,} rows for {result.iso3.nunique():,} WPP areas; "
-        f"WPP-ASFR fallback areas: {len(fallback)} ({', '.join(fallback) or 'none'})"
+        f"WPP-ASFR fallback areas: {len(fallback)} ({', '.join(fallback) or 'none'}); "
+        f"parity manifest: {manifest_path}"
     )
 
 

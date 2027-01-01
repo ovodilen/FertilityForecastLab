@@ -86,6 +86,10 @@ The phase-one nested engine is implemented in [`scripts/run_abm_nested_uncertain
 
 Prototype-resolution sensitivity is implemented in [`scripts/run_abm_prototype_sensitivity.py`](scripts/run_abm_prototype_sensitivity.py) and runs automatically in [the ABM prototype-sensitivity workflow](.github/workflows/abm-prototype-sensitivity.yml). It checks 8, 16, 32, 64 and 128 latent-state prototypes on a shared historical cohort; the results are required before R0-03 can be closed.
 
+Age-parity initialization can optionally use registered [HFD input data](docs/hfd_parity_initialization.md). The importer requires an explicit HFD `PopName`→WPP ISO3/Area mapping, validates same-origin 1 January age-parity totals, and writes only to git-ignored `data/local/hfd/`. No licensed HFD files are stored in the repository or public CI. Countries without a same-year local input remain explicitly marked as Poisson-parity fallback; F-03 is not scientifically closed until coverage and forecast sensitivity are evaluated.
+
+The HFD importer requires an exact same-calendar-year 1 January parity snapshot by default; it does not apply an older census distribution to a later WPP stock without a cohort-transition model. The mapping from HFD `PopName` to WPP ISO3 is explicit, never inferred.
+
 The first matched five-country person-count pilot improves point error but produces nearly degenerate process-only intervals; this is not yet a usable probabilistic forecast. See [R0-03 results and uncertainty diagnosis](reports/pilot/r0-03-person-count-events.md).
 
 Agent attributes for education, income, housing and reproductive behaviour still use explicit latent priors, not harmonized microdata estimates. The current ABM does not yet include male/couple matching, detailed kinship networks, migration or endogenous macro-social transitions. Its intervals cover stochastic agent events conditional on fixed priors and model structure, not full demographic forecast uncertainty.

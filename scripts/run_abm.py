@@ -8,10 +8,11 @@ from pathlib import Path
 import pandas as pd
 
 from fertility_lab.abm import ABMConfig, forecast_country, scale_asfr_to_observed_tfr
+from fertility_lab.hfd_parity import load_hfd_parity_distribution_for_run
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Run the reconstructed weighted-agent TFR model.")
+    parser = argparse.ArgumentParser(description="Run the compressed person-state fertility forecasting model.")
     parser.add_argument("--panel", type=Path, required=True)
     parser.add_argument("--country", required=True, help="ISO3 country/area code")
     parser.add_argument("--observed", type=Path, default=Path("data/processed/empirical_tfr.csv"),
@@ -24,6 +25,8 @@ def main():
                         help="hold-origin is leakage-safe; wpp-medium uses future UN mortality scenario")
     parser.add_argument("--seed", type=int, default=1234)
     parser.add_argument("--config", type=Path, default=Path("configs/abm_priors.json"))
+    parser.add_argument("--hfd-parity-dir", type=Path, default=None,
+                        help="optional local-only HFD distributions named ISO3_origin-YEAR_parity.csv")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
 
@@ -52,6 +55,12 @@ def main():
     allowed = ABMConfig.__dataclass_fields__
     config = ABMConfig(**{key: value for key, value in raw_config.items() if key in allowed})
     loc_id = int(country.loc_id.dropna().iloc[0])
+    initial_parity = load_hfd_parity_distribution_for_run(
+        args.hfd_parity_dir,
+        iso3=args.country,
+        origin=args.origin,
+        max_parity=config.max_parity,
+    )
     mortality_projection = None
     if args.mortality_mode == "wpp-medium":
         mortality_projection = country[country.year > args.origin][["year", "age", "female_qx"]].dropna()
@@ -63,10 +72,49 @@ def main():
         origin=args.origin, horizon=args.horizon, replicates=args.replicates,
         config=config, iso3=args.country, loc_id=loc_id,
         mortality_projection=mortality_projection,
+        initial_parity_distribution=initial_parity,
+    )
+    parity_metadata = forecasts.attrs.get(
+        "parity_initialization",
+        {"source": "poisson_cohort_approximation"},
+    )
+    forecasts["parity_initialization_source"] = parity_metadata.get(
+        "source", "poisson_cohort_approximation"
+    )
+    forecasts["parity_reference_year"] = (
+        parity_metadata.get("source_years", [None])[0]
+        if parity_metadata.get("source_years") else None
+    )
+    forecasts["parity_area_code"] = (
+        parity_metadata.get("area_codes", [None])[0]
+        if parity_metadata.get("area_codes") else None
     )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     forecasts.to_csv(args.out, index=False)
-    print(f"Wrote {len(forecasts)} annual forecasts to {args.out}")
+    manifest_path = args.out.with_suffix(".manifest.json")
+    manifest = {
+        "model": "ABM-reconstruction",
+        "iso3": args.country,
+        "origin": args.origin,
+        "horizon_years": args.horizon,
+        "event_semantics": "person-count",
+        "initial_state_policy": "fixed-country-origin",
+        "prototype_count_per_age": config.agents_per_age,
+        "process_replicates": args.replicates,
+        "seed": config.seed,
+        "mortality_mode": args.mortality_mode,
+        "parity_initialization": parity_metadata,
+        "hfd_input_release_policy": (
+            "HFD inputs remain local-only; only source hashes and derived metadata are written."
+        ),
+    }
+    manifest_path.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    print(
+        f"Wrote {len(forecasts)} annual forecasts to {args.out}; "
+        f"parity initialization={parity_metadata.get('source', 'poisson_cohort_approximation')}"
+    )
 
 
 if __name__ == "__main__":

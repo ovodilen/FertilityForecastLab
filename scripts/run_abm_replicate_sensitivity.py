@@ -18,6 +18,7 @@ from fertility_lab.abm import (
     make_initial_agents,
     simulate_replicate,
 )
+from fertility_lab.hfd_parity import load_hfd_parity_distribution_for_run
 from fertility_lab.metrics import (
     interval_coverage,
     interval_score,
@@ -117,6 +118,7 @@ def build_draws(
     horizon: int,
     max_replicates: int,
     config: ABMConfig,
+    hfd_parity_dir: Path | None = None,
 ) -> tuple[pd.DataFrame, dict[str, str]]:
     country_groups = {code: group for code, group in panel.groupby("iso3", sort=True)}
     observed_groups = {code: group for code, group in observed.groupby("iso3", sort=True)}
@@ -156,8 +158,19 @@ def build_draws(
             initial_rng = np.random.default_rng(
                 _initial_state_seed(config.seed, code, origin)
             )
+            initial_parity = load_hfd_parity_distribution_for_run(
+                hfd_parity_dir,
+                iso3=code,
+                origin=origin,
+                max_parity=config.max_parity,
+            )
             initial_agents = make_initial_agents(
-                population, fertility, origin, config, initial_rng
+                population, fertility, origin, config, initial_rng,
+                initial_parity_distribution=initial_parity,
+            )
+            parity_metadata = initial_agents.attrs.get(
+                "parity_initialization",
+                {"source": "poisson_cohort_approximation"},
             )
 
             for replicate in range(max_replicates):
@@ -169,10 +182,27 @@ def build_draws(
                 result["iso3"] = code
                 result["origin"] = origin
                 result["replicate"] = replicate
-                rows.append(result[["iso3", "origin", "replicate", "year", "tfr"]])
+                result["parity_initialization_source"] = parity_metadata.get(
+                    "source", "poisson_cohort_approximation"
+                )
+                result["parity_reference_year"] = (
+                    parity_metadata.get("source_years", [None])[0]
+                    if parity_metadata.get("source_years") else None
+                )
+                result["parity_area_code"] = (
+                    parity_metadata.get("area_codes", [None])[0]
+                    if parity_metadata.get("area_codes") else None
+                )
+                rows.append(result[
+                    [
+                        "iso3", "origin", "replicate", "year", "tfr",
+                        "parity_initialization_source", "parity_reference_year",
+                        "parity_area_code",
+                    ]
+                ])
             print(
                 f"{code} origin={origin}: {max_replicates} independent replicate streams; "
-                f"calibration={calibration_source}"
+                f"calibration={calibration_source}; parity={parity_metadata.get('source', 'poisson_cohort_approximation')}"
             )
     return pd.concat(rows, ignore_index=True), calibration_sources
 
@@ -182,6 +212,7 @@ def main() -> None:
     parser.add_argument("--panel", type=Path, default=Path("data/processed/wpp2024_fertility_age.csv.gz"))
     parser.add_argument("--observed", type=Path, default=Path("data/processed/empirical_tfr.csv"))
     parser.add_argument("--config", type=Path, default=Path("configs/abm_priors.json"))
+    parser.add_argument("--hfd-parity-dir", type=Path, default=None)
     parser.add_argument("--countries", nargs="+", default=DEFAULT_COUNTRIES)
     parser.add_argument("--origins", nargs="+", type=int, default=DEFAULT_ORIGINS)
     parser.add_argument("--horizon", type=int, default=15)
@@ -219,7 +250,7 @@ def main() -> None:
     max_replicates = max(counts)
     draws, calibration_sources = build_draws(
         panel, observed, args.countries, args.origins,
-        args.horizon, max_replicates, config,
+        args.horizon, max_replicates, config, args.hfd_parity_dir,
     )
 
     prediction_frames = [
@@ -291,6 +322,26 @@ def main() -> None:
         "maximum_nested_replicates": max_replicates,
         "countries": args.countries,
         "calibration_sources": calibration_sources,
+        "parity_initialization_by_country_origin": {
+            f"{iso3}:{origin}": {
+                "source": str(group.parity_initialization_source.iloc[0]),
+                "source_year": (
+                    None if pd.isna(group.parity_reference_year.iloc[0])
+                    else int(group.parity_reference_year.iloc[0])
+                ),
+                "area_code": (
+                    None if pd.isna(group.parity_area_code.iloc[0])
+                    else str(group.parity_area_code.iloc[0])
+                ),
+            }
+            for (iso3, origin), group in draws.groupby(["iso3", "origin"], sort=True)
+        },
+        "parity_fallback_country_origins": sorted(
+            key for key, value in {
+                f"{iso3}:{origin}": str(group.parity_initialization_source.iloc[0])
+                for (iso3, origin), group in draws.groupby(["iso3", "origin"], sort=True)
+            }.items() if value != "hfd_input_age_parity"
+        ),
         "panel_sha256": file_sha256(args.panel),
         "observed_sha256": file_sha256(args.observed),
         "config_sha256": file_sha256(args.config),
