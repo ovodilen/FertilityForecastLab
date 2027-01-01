@@ -67,6 +67,36 @@ def country_score_table(frame: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows).sort_values(["model", "iso3"]).reset_index(drop=True)
 
 
+def abm_semantics_description(
+    event_semantics: str,
+    initial_state_policy: str,
+) -> tuple[str, str]:
+    """Describe exactly which ABM implementation and uncertainty are being reported."""
+    if event_semantics == "person-count":
+        event_text = (
+            "ABM birth and survival events are sampled over real person counts in "
+            "compressed latent-state groups."
+        )
+    else:
+        event_text = (
+            "This run uses the archived weighted-representative event mechanism, "
+            "where representative events are expanded by person weights."
+        )
+
+    if initial_state_policy == "fixed-country-origin":
+        state_text = (
+            "The initial latent-state population is sampled once per country/origin "
+            "and held fixed across event replicates; intervals condition on that "
+            "sampled state and do not include uncertainty in its latent composition."
+        )
+    else:
+        state_text = (
+            "The latent-state population is re-sampled within each event replicate; "
+            "intervals mix event-process variation with initialization variation."
+        )
+    return event_text, state_text
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scores", type=Path, required=True,
@@ -136,10 +166,13 @@ def main() -> None:
     models = sorted(common.model.unique().tolist())
     abm_countries = sorted(common.loc[common.model == "ABM-reconstruction", "iso3"].unique())
     common_countries = sorted(common.iso3.unique())
+    event_description, state_description = abm_semantics_description(
+        args.abm_event_semantics, args.initial_state_policy
+    )
     lines = [
         "# FertilityForecastLab: historical pilot",
         "",
-        "This is a **five-country diagnostic pilot**, not a global model ranking. " + ("ABM birth and survival events are sampled over person counts in compressed latent-state groups." if args.abm_event_semantics == "person-count" else "This run uses the archived weighted-representative ABM event mechanism.") + " NeuralTFR and BayesTFR are imported as recorded upstream forecasts. Every direct model comparison below uses the identical observed country-origin-year intersection.",
+        "This is a **five-country diagnostic pilot**, not a global model ranking. " + event_description + " " + state_description + " NeuralTFR and BayesTFR are imported as recorded upstream forecasts. Every direct model comparison below uses the identical observed country-origin-year intersection.",
         "",
         "## Input coverage",
         "",
@@ -181,7 +214,7 @@ def main() -> None:
         "- The agent model uses latent-prior attributes for education, income, housing and reproductive behaviour. These are not yet estimated from harmonized individual survey microdata.",
         "- The ABM age-specific WPP fertility profile is scaled to the same empirical aggregate TFR panel used for the comparator models; this is a harmonization step, not a causal calibration of behavioural coefficients.",
         "- WPP2024 historical observations are a current revised data vintage. The origin cut excludes future-year observations but does not recreate the exact data revisions available to forecasters in 1995, 2000 or 2006; this is not yet a strict real-time vintage backtest.",
-        "- ABM intervals quantify the stochastic variation implied by the configured event and initial-state policies. When the initial-state policy is fixed-country-origin, intervals condition on one sampled latent population and do not include uncertainty in its latent composition. Neither policy currently includes uncertainty in behavioural parameters, data vintage, migration or model structure.",
+        "- " + state_description + " Neither policy currently includes uncertainty in behavioural parameters, data vintage, migration or model structure.",
         "- Historical ABM mortality is held at the forecast-origin WPP schedule. Future mortality scenarios are excluded from backtests.",
         "- NeuralTFR and BayesTFR are not re-trained in this job. Their recorded forecasts are imported from the pinned upstream repository; BayesTFR's MCMC output is the upstream historical re-estimation.",
         "- No conclusion that ABM is equal to or better than NeuralTFR follows from a small pilot. The next step is full-country replication and behavioural calibration.",
