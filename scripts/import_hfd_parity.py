@@ -8,6 +8,7 @@ from pathlib import Path
 
 from fertility_lab.hfd_parity import (
     load_hfd_parity_inputs,
+    map_hfd_pop_name_to_iso3,
     select_hfd_initial_parity_distribution,
 )
 
@@ -21,7 +22,9 @@ def main() -> None:
         required=True,
         help="Registered HFD input file or ZIP containing XXXparity.txt; repeat as needed.",
     )
-    parser.add_argument("--iso3", required=True)
+    parser.add_argument("--iso3", required=True, help="target WPP ISO3 code")
+    parser.add_argument("--source-pop-name", required=True,
+                        help="exact PopName value in the HFD input file; the mapping to --iso3 is explicit")
     parser.add_argument(
         "--area-code",
         default=None,
@@ -35,8 +38,16 @@ def main() -> None:
     args = parser.parse_args()
 
     raw = load_hfd_parity_inputs(args.input)
+    try:
+        mapped = map_hfd_pop_name_to_iso3(
+            raw,
+            source_pop_name=args.source_pop_name,
+            target_iso3=args.iso3,
+        )
+    except ValueError as error:
+        parser.error(str(error))
     distribution = select_hfd_initial_parity_distribution(
-        raw,
+        mapped,
         iso3=args.iso3,
         area_code=args.area_code,
         origin=args.origin,
@@ -58,6 +69,7 @@ def main() -> None:
         "source": "Human Fertility Database Input Data, XXXparity.txt",
         "source_id": "human_fertility_database_input",
         "iso3": args.iso3.upper(),
+        "source_pop_name": args.source_pop_name.upper(),
         "area_code": area_code,
         "forecast_origin": args.origin,
         "source_year": int(distribution.source_year.iloc[0]),
@@ -66,10 +78,10 @@ def main() -> None:
         "max_year_gap": args.max_year_gap,
         "max_parity": args.max_parity,
         "top_code_policy": str(distribution.top_code_policy.iloc[0]),
-        "input_archive_sha256": sorted(raw.archive_sha256.unique().tolist()),
-        "input_file_sha256": sorted(raw.source_file_sha256.unique().tolist()),
-        "input_file_names": sorted(raw.source_file.unique().tolist()),
-        "downloaded_on": sorted(raw.downloaded_on.unique().tolist()),
+        "input_archive_sha256": sorted(mapped.archive_sha256.unique().tolist()),
+        "input_file_sha256": sorted(mapped.source_file_sha256.unique().tolist()),
+        "input_file_names": sorted(mapped.source_file.unique().tolist()),
+        "downloaded_on": sorted(mapped.downloaded_on.unique().tolist()),
         "distribution_sha256": sha256(output),
         "distribution_rows": len(distribution),
         "age_coverage": [15, 49],
