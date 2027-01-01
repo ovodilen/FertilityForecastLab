@@ -57,7 +57,7 @@ def main() -> None:
         parser.error(f"no HFD parity input data were supplied for {args.iso3.upper()}")
 
     area_code = str(distribution.area_code.iloc[0])
-    stem = f"{args.iso3.upper()}_area-{area_code}_origin-{args.origin}_parity"
+    stem = f"{args.iso3.upper()}_origin-{args.origin}_parity"
     output = args.out or Path("data/local/hfd") / f"{stem}.csv"
     manifest_path = args.manifest or output.with_suffix(".manifest.json")
     output.parent.mkdir(parents=True, exist_ok=True)
