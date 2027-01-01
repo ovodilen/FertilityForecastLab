@@ -124,7 +124,7 @@ def test_hfd_parity_requires_exact_january_first_point_in_time_counts():
 
 def test_hfd_parity_requires_age_totals_to_match_known_categories():
     rows = parity_rows()
-    rows[0]["Population"] = "19"
+    rows[0]["Population"] = "18"
     frame = loaded_like_hfd_input(rows)
     with pytest.raises(ValueError, match="does not match parity=TOT"):
         build_hfd_initial_parity_distribution(
