@@ -27,8 +27,6 @@ def main():
     parser.add_argument("--config", type=Path, default=Path("configs/abm_priors.json"))
     parser.add_argument("--hfd-parity-dir", type=Path, default=None,
                         help="optional local-only HFD distributions named ISO3_origin-YEAR_parity.csv")
-    parser.add_argument("--hfd-parity-dir", type=Path, default=None,
-                        help="optional local-only directory of ISO3_origin-YEAR_parity.csv files built from registered HFD inputs")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
 
@@ -68,12 +66,6 @@ def main():
         mortality_projection = country[country.year > args.origin][["year", "age", "female_qx"]].dropna()
         if mortality_projection.empty:
             raise SystemExit("WPP medium future mortality was requested but no future qx rows are available")
-    initial_parity = load_hfd_parity_distribution_for_run(
-        args.hfd_parity_dir,
-        iso3=args.country,
-        origin=args.origin,
-        max_parity=config.max_parity,
-    )
     forecasts = forecast_country(
         fertility_history=fertility,
         population_at_origin=population, mortality_at_origin=mortality,
