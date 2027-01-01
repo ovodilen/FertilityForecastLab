@@ -10,6 +10,7 @@ import pandas as pd
 
 from fertility_lab.abm import ABMConfig, calibrate_asfr_to_observed_tfr, forecast_countries
 from fertility_lab.rfd import load_russia_rfd_asfr
+from fertility_lab.hfd_parity import load_hfd_parity_distribution_for_run
 
 
 def load_config(path: Path, agents_per_age: int, seed: int) -> ABMConfig:
@@ -38,6 +39,7 @@ def run_scenarios(
     config_path: Path,
     russia_rfd_asfr: Path | None = None,
     workers: int = 1,
+    hfd_parity_dir: Path | None = None,
 ) -> pd.DataFrame:
     config = load_config(config_path, agents_per_age, seed)
     country_groups = {code: group for code, group in panel.groupby("iso3", sort=True)}
@@ -49,6 +51,7 @@ def run_scenarios(
 
     tasks = []
     calibration_sources = {}
+    parity_initialization_manifest = {}
     for code in codes:
         country = country_groups[code]
         historical = country[country.year <= origin]
@@ -69,9 +72,15 @@ def run_scenarios(
                 fertility, observed_country, origin
             )
         loc_id = int(country.loc_id.dropna().iloc[0])
+        initial_parity = load_hfd_parity_distribution_for_run(
+            hfd_parity_dir,
+            iso3=code,
+            origin=origin,
+            max_parity=config.max_parity,
+        )
         tasks.append((code, (
             fertility, population, mortality, origin, horizon, replicates,
-            config, code, loc_id, future_mortality
+            config, code, loc_id, future_mortality, initial_parity
         )))
         calibration_sources[code] = calibration_source
 
@@ -85,7 +94,9 @@ def run_scenarios(
         )
     if not outputs:
         raise ValueError("No country scenarios were run")
-    return pd.concat(outputs, ignore_index=True)
+    result = pd.concat(outputs, ignore_index=True)
+    result.attrs["parity_initialization_by_country"] = parity_initialization_manifest
+    return result
 
 
 def main() -> None:
@@ -106,6 +117,8 @@ def main() -> None:
     parser.add_argument("--mortality-mode", choices=["wpp-medium"], default="wpp-medium",
                         help="long-run scenario mortality schedule from WPP2024 Medium")
     parser.add_argument("--config", type=Path, default=Path("configs/abm_priors.json"))
+    parser.add_argument("--hfd-parity-dir", type=Path, default=None,
+                        help="optional local-only HFD parity distributions named ISO3_origin-YEAR_parity.csv")
     parser.add_argument("--russia-rfd-asfr", type=Path, default=None,
                         help="optional HSE all-birth Russian ASFR compressed CSV schedule; used only for RUS")
     parser.add_argument("--out", type=Path, default=Path("forecasts/longrun/abm_2023.csv"))
@@ -122,7 +135,7 @@ def main() -> None:
     result = run_scenarios(
         panel, observed, countries, args.origin, args.horizon,
         args.replicates, args.agents_per_age, args.seed, args.config, args.russia_rfd_asfr,
-        args.workers,
+        args.workers, args.hfd_parity_dir,
     )
     if set(result.iso3.unique()) != set(countries):
         missing = sorted(set(countries) - set(result.iso3.unique()))
