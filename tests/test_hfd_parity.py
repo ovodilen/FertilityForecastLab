@@ -216,6 +216,20 @@ def test_local_hfd_distribution_loader_checks_iso3_origin_and_max_parity(tmp_pat
         )
 
 
+def test_local_hfd_panel_requires_original_popname_provenance(tmp_path):
+    raw = loaded_like_hfd_input(parity_rows())
+    distribution = build_hfd_initial_parity_distribution(
+        raw, iso3="AUT", area_code="1", origin=2020
+    )
+    path = tmp_path / "AUT_origin-2020_parity.csv"
+    distribution.drop(columns=["source_pop_name"]).to_csv(path, index=False)
+
+    with pytest.raises(ValueError, match="source_pop_name"):
+        load_hfd_initial_parity_distribution_file(
+            path, iso3="AUT", origin=2020, max_parity=6
+        )
+
+
 def test_hfd_pop_name_to_wpp_iso3_mapping_is_explicit():
     raw = loaded_like_hfd_input(parity_rows(iso3="HFD-AUT"))
 
