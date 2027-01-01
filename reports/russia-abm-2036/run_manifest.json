@@ -24,7 +24,7 @@
     "data/processed/russia_hse_rfd_period.csv.xz": "26645168aea047ba67857b26069267333efeca6bc168e93933e30774eff856b3",
     "forecasts/russia/abm_wpp_legacy_empirical_2023_2036.csv": "152362708cd0ba7c3e9be9fbaf18c100ed40ade4987464211319f1865e69d723",
     "forecasts/russia/abm_wpp_native_2023_2036.csv": "bbb2b5cd2757ecd8c0690be9e0c5df06d4e01791fb4bd35855bca5b02dcbb19c",
-    "forecasts/russia/abm_hse_rfd_native_2023_2036.csv": "481ec03a3002dd97a2c2fca046f7be7f4b9e8cf5ab26b5fe7b21bd893dce53",
+    "forecasts/russia/abm_hse_rfd_native_2023_2036.csv": "481ec03a3002dd97a2c2fca046f7be7f4b5f9e8cf5ab26b5fe7b21bd893dce53",
     "forecasts/russia/abm_hse_rfd_wpp_level_2023_2036.csv": "f4e86cac4b4c82e0c5bf9940f15e2ec362b71b27e84b3ec6e6a611d7eac09ad9",
     "reports/russia-abm-2036/russia_abm_four_variant_comparison_2024_2036.csv": "ee5d1ae80e08bf99b0b79b9db1d66ce037a47f7264f8e3c505301be27fe96aec"
   },
