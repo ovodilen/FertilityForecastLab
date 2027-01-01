@@ -43,13 +43,13 @@ NeuralTFR leads the point metrics. ABM's MAE is effectively equal to BayesTFR bu
 
 The v0.1 aggregate-population ABM results are superseded and retained only as an audit baseline in reports/pilot/first-five-country-results.md.
 
-## Russia fertility-source sensitivity, 2024–2036 — current independent-seed run complete
+## Russia fertility-source sensitivity, 2024–2036 — archived pre-R0-02/R0-03 baseline
 
 Current run: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52614015439  
 Artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52614015439/artifacts/18184307041  
 Prior shared-seed run retained for comparison: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52598199418
 
-Four ABM v0.2 runs share origin 2023, WPP2024 exposure and Medium mortality, base seed `20261229`, 32 agents per age and 200 replicates. Each stream is derived from base seed, ISO3, origin and replicate index, so the four variants for Russia share corresponding random streams.
+The four historical ABM v0.2 runs below used WPP2024 exposure as the initial weighted stock and weighted-representative event draws. They predate the R0-02 population-stock correction and R0-03 person-count event candidate. Their results are retained as audit baselines only. The new PR #50 Russia source-sensitivity artifact uses WPP female population stocks at origin, estimates person-years from stock and age-specific `qx`, uses 32 latent-state prototypes and 200 person-count process replicates with one fixed Russia/origin latent state.
 
 | Variant | 2023 input TFR | 2036 median TFR |
 |---|---:|---:|
@@ -57,6 +57,8 @@ Four ABM v0.2 runs share origin 2023, WPP2024 exposure and Medium mortality, bas
 | Native WPP2024 | 1.448463 | 1.4306 |
 | Native HSE RFD | 1.394056 | 1.3836 |
 | HSE level-matched to WPP | 1.448463 | 1.4385 |
+
+**Current R0-03 candidate run:** [PR validation run 53061414860](https://github.com/ovodilen/FertilityForecastLab/actions/runs/53061414860), artifact [18370301832](https://github.com/ovodilen/FertilityForecastLab/actions/runs/53061414860/artifacts/18370301832). It produced 2036 medians 1.4575 (legacy WPP+empirical), 1.4037 (native WPP), 1.3586 (native HSE), and 1.4119 (HSE level-matched). Mean 80% interval widths across 2024–2036 were only 0.003404, 0.003321, 0.003240 and 0.003220 TFR respectively. These intervals are conditional process-only intervals and are not total predictive uncertainty. The PR artifact README currently contains stale pre-R0-03 method prose; F-18 records the issue, and the next PR makes the generator require explicit event/initialization semantics and report interval widths. Do not rely on the artifact's old README until a corrected rerun is inspected.
 
 The HSE level-match multiplier is 1.039027844. Over 2024–2036 the mean absolute annual median difference is 0.0494 for native HSE versus WPP, but 0.0182 for level-matched HSE versus WPP. Thus much of the raw-source gap still reflects the starting TFR level; the remaining age-pattern/trend difference is smaller but non-zero. The new random-stream allocation changes scenario medians relative to the prior 200-replicate run by a mean absolute 0.011–0.016 TFR points across variants. This is a scenario sensitivity analysis, not a validation against future observed births. HSE and WPP territory and youngest-age definitions are not fully harmonized. Full interpretation and attribution: [Russia source-sensitivity report](docs/russia-abm-source-sensitivity.md).
 
