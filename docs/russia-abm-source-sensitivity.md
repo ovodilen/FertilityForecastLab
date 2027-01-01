@@ -1,6 +1,6 @@
 # Russia ABM fertility-source sensitivity, 2024–2036
 
-> **Archived baseline:** this experiment predates the R0-02 correction separating WPP population stocks from person-year exposure. Its numerical trajectories must be rerun before being used as evidence for the corrected ABM.
+> **Archived baseline:** this experiment predates both the R0-02 population-stock/person-year-exposure correction and the R0-03 person-count event correction. Its numerical trajectories must not be used as evidence for the current ABM candidate. The current R0-03 four-source experiment is in [reports/russia-abm-2036/README.md](../reports/russia-abm-2036/README.md), with artifact provenance recorded in [run_manifest.json](../reports/russia-abm-2036/run_manifest.json).
 
 **Status:** completed controlled scenario experiment under the independent country-origin-replicate seed scheme; not a validation or accuracy ranking.
 
