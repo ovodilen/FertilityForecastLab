@@ -246,6 +246,66 @@ def _snapshot_for_year(
     return result
 
 
+def select_hfd_initial_parity_distribution(
+    inputs: pd.DataFrame,
+    *,
+    iso3: str,
+    origin: int,
+    area_code: str | None = None,
+    max_parity: int = 6,
+    max_year_gap: int = 5,
+    population_tolerance: float = 0.005,
+) -> pd.DataFrame | None:
+    """Select the best eligible HFD snapshot for one country and forecast origin.
+
+    Returns None only when the country is absent from the supplied HFD inputs.
+    Ambiguous area coverage or an unusable/stale snapshot fails closed.
+    """
+    iso3 = iso3.strip().upper()
+    country = inputs.loc[inputs["iso3"].eq(iso3)]
+    if country.empty:
+        return None
+    available_areas = sorted(country["area_code"].astype(str).str.strip().unique().tolist())
+    if area_code is None:
+        if len(available_areas) != 1:
+            raise ValueError(
+                f"{iso3} has multiple HFD area codes {available_areas}; "
+                "supply an explicit iso3,area_code mapping"
+            )
+        area_code = available_areas[0]
+    else:
+        area_code = str(area_code).strip()
+        if area_code not in available_areas:
+            raise ValueError(
+                f"HFD area {area_code!r} is not available for {iso3}; "
+                f"available areas: {available_areas}"
+            )
+    return build_hfd_initial_parity_distribution(
+        inputs,
+        iso3=iso3,
+        area_code=area_code,
+        origin=origin,
+        max_parity=max_parity,
+        max_year_gap=max_year_gap,
+        population_tolerance=population_tolerance,
+    )
+
+
+def load_hfd_area_map(path: Path) -> dict[str, str]:
+    """Read an explicit CSV with iso3,area_code columns for HFD territories."""
+    mapping = pd.read_csv(path, dtype=str, keep_default_na=False)
+    required = {"iso3", "area_code"}
+    if not required.issubset(mapping.columns):
+        raise ValueError("HFD area map requires iso3 and area_code columns")
+    mapping["iso3"] = mapping["iso3"].str.strip().str.upper()
+    mapping["area_code"] = mapping["area_code"].str.strip()
+    if (mapping["iso3"] == "").any() or (mapping["area_code"] == "").any():
+        raise ValueError("HFD area map contains blank iso3 or area_code values")
+    if mapping["iso3"].duplicated().any():
+        raise ValueError("HFD area map must contain at most one row per iso3")
+    return dict(zip(mapping["iso3"], mapping["area_code"], strict=True))
+
+
 def build_hfd_initial_parity_distribution(
     inputs: pd.DataFrame,
     *,
