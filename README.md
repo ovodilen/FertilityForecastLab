@@ -104,7 +104,7 @@ NeuralTFR has the lowest point errors in this diagnostic sample. ABM's pooled MA
 
 Archived pre-R0-02/R0-03 independent-seed WPP pilot and artifact (29 December 2026): https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346421 (artifact: https://github.com/ovodilen/FertilityForecastLab/actions/runs/52615346421/artifacts/18185735741). The former shared-seed pilot at run 52599369485 is retained as a sensitivity baseline.
 
-Detailed results, scores by origin, country MAE and paired tests: [v0.2 representative-agent report](reports/pilot/v0.2-representative-agent-results.md). The earlier ABM v0.1 report is retained as a superseded audit baseline. See [the Russian HSE/WPP fertility-source sensitivity report](docs/russia-abm-source-sensitivity.md) for a controlled four-variant ABM comparison through 2036. It is a source-sensitivity experiment, not an accuracy ranking.
+Detailed results, scores by origin, country MAE and paired tests: [v0.2 representative-agent report](reports/pilot/v0.2-representative-agent-results.md). The earlier ABM v0.1 report is retained as a superseded audit baseline. See the [current R0-03 Russian HSE/WPP four-variant source-sensitivity report](reports/russia-abm-2036/README.md) and its [run manifest](reports/russia-abm-2036/run_manifest.json). The older [pre-R0-02/R0-03 Russian comparison](docs/russia-abm-source-sensitivity.md) is retained only as an audit baseline. Neither source-sensitivity experiment is an accuracy ranking.
 
 ## Modern-vintage WPP2024 benchmark — five external methods plus the stack
 
