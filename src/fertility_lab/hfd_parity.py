@@ -1,0 +1,338 @@
+"""Local-only import and validation of HFD age-parity input data.
+
+HFD XXXparity.txt files are provider input data, not HFD constructed outputs.
+They remain subject to the original provider distribution terms and must never
+be committed or placed in public workflow artifacts.
+"""
+from __future__ import annotations
+
+import hashlib
+import io
+import re
+import zipfile
+from datetime import date
+from pathlib import Path
+from typing import Iterable
+
+import numpy as np
+import pandas as pd
+
+
+HFD_PARITY_COLUMNS = [
+    "PopName", "Area", "Day", "Month", "Year", "Age", "AgeInt",
+    "Cohort", "CohInt", "Parity", "ParityInt", "Population", "Access",
+    "Note1", "Note2", "Note3", "RefCode", "LDB",
+]
+HFD_INPUT_LICENSE = (
+    "HFD Input Data: original provider distribution licence; do not republish "
+    "or use commercially without explicit permission from the data owner"
+)
+HFD_SOURCE_ID = "human_fertility_database_input"
+
+
+def _sha256_bytes(value: bytes) -> str:
+    return hashlib.sha256(value).hexdigest()
+
+
+def _is_parity_filename(filename: str) -> bool:
+    return re.fullmatch(r"[A-Za-z0-9-]+parity\.txt", Path(filename).name, flags=re.IGNORECASE) is not None
+
+
+def _read_one_parity_file(
+    raw: bytes,
+    filename: str,
+    archive_sha256: str,
+    downloaded_on: str,
+) -> pd.DataFrame:
+    if not _is_parity_filename(filename):
+        raise ValueError(f"not an HFD XXXparity.txt file: {filename}")
+    frame = pd.read_csv(
+        io.BytesIO(raw),
+        sep=",",
+        skipinitialspace=True,
+        dtype=str,
+        keep_default_na=False,
+        encoding="utf-8-sig",
+    )
+    frame.columns = [str(column).strip() for column in frame.columns]
+    missing = set(HFD_PARITY_COLUMNS) - set(frame.columns)
+    if missing:
+        raise ValueError(f"{filename} lacks HFD parity columns: {sorted(missing)}")
+    frame = frame[HFD_PARITY_COLUMNS].copy()
+    frame["iso3"] = frame["PopName"].astype(str).str.strip().str.upper()
+    frame["area_code"] = frame["Area"].astype(str).str.strip()
+    frame["source_file"] = Path(filename).name
+    frame["source_file_sha256"] = _sha256_bytes(raw)
+    frame["archive_sha256"] = archive_sha256
+    frame["downloaded_on"] = downloaded_on
+    frame["source_id"] = HFD_SOURCE_ID
+    frame["source_name"] = "Human Fertility Database Input Data"
+    frame["license_policy"] = HFD_INPUT_LICENSE
+    frame["public_release_allowed"] = False
+    return frame
+
+
+def load_hfd_parity_inputs(
+    paths: Iterable[Path],
+    *,
+    downloaded_on: str | None = None,
+) -> pd.DataFrame:
+    """Load HFD XXXparity.txt files from individual files or ZIP archives.
+
+    No archive is extracted to disk. The returned data frame is local-only;
+    it contains source hashes and provider-licensing metadata.
+    """
+    downloaded_on = downloaded_on or date.today().isoformat()
+    frames: list[pd.DataFrame] = []
+    for supplied_path in paths:
+        path = Path(supplied_path)
+        if not path.is_file():
+            raise FileNotFoundError(path)
+        path_bytes = path.read_bytes()
+        archive_sha = _sha256_bytes(path_bytes)
+        if zipfile.is_zipfile(io.BytesIO(path_bytes)):
+            with zipfile.ZipFile(io.BytesIO(path_bytes)) as archive:
+                members = sorted(
+                    name for name in archive.namelist()
+                    if not name.endswith("/") and _is_parity_filename(name)
+                )
+                if not members:
+                    raise ValueError(f"{path} contains no HFD XXXparity.txt files")
+                for member in members:
+                    frames.append(
+                        _read_one_parity_file(
+                            archive.read(member),
+                            Path(member).name,
+                            archive_sha,
+                            downloaded_on,
+                        )
+                    )
+        else:
+            frames.append(
+                _read_one_parity_file(
+                    path_bytes,
+                    path.name,
+                    archive_sha,
+                    downloaded_on,
+                )
+            )
+    if not frames:
+        raise ValueError("provide at least one HFD XXXparity.txt file or ZIP archive")
+    result = pd.concat(frames, ignore_index=True)
+    return result
+
+
+def _numeric(series: pd.Series) -> pd.Series:
+    return pd.to_numeric(series.replace({".": np.nan, "": np.nan}), errors="coerce")
+
+
+def _snapshot_for_year(
+    rows: pd.DataFrame,
+    *,
+    iso3: str,
+    area_code: str,
+    year: int,
+    max_parity: int,
+    population_tolerance: float,
+) -> pd.DataFrame:
+    data = rows.loc[
+        rows["iso3"].eq(iso3)
+        & rows["area_code"].eq(area_code)
+        & _numeric(rows["Year"]).eq(year)
+        & _numeric(rows["Day"]).eq(1)
+        & _numeric(rows["Month"]).eq(1)
+        & _numeric(rows["AgeInt"]).eq(1)
+        & rows["Cohort"].eq(".")
+        & rows["CohInt"].eq(".")
+        & rows["Access"].str.upper().eq("O")
+        & _numeric(rows["LDB"]).eq(1)
+    ].copy()
+    if data.empty:
+        raise ValueError("no open, HFD-Lexis, single-age 1 January population rows")
+
+    data["age"] = _numeric(data["Age"])
+    data["population"] = _numeric(data["Population"])
+    data["parity_text"] = data["Parity"].astype(str).str.strip().str.upper()
+    data["parity_interval"] = data["ParityInt"].astype(str).str.strip()
+    data = data.loc[
+        data["age"].between(15, 49)
+        & data["population"].notna()
+        & data["population"].ge(0)
+    ].copy()
+    data["age"] = data["age"].astype(int)
+    if data.empty:
+        raise ValueError("no valid age 15–49 population counts at the selected date")
+
+    output: list[dict] = []
+    required_ages = set(range(15, 50))
+    available_ages = set(data["age"].unique())
+    missing_ages = sorted(required_ages - available_ages)
+    if missing_ages:
+        raise ValueError(f"missing one-year age rows: {missing_ages}")
+
+    for age, age_rows in data.groupby("age", sort=True):
+        total_rows = age_rows.loc[age_rows["parity_text"].eq("TOT")]
+        if len(total_rows) != 1:
+            raise ValueError(f"age {age} requires exactly one parity=TOT control row")
+        total_population = float(total_rows["population"].iloc[0])
+        if total_population <= 0:
+            raise ValueError(f"age {age} has non-positive total population")
+
+        categories = age_rows.loc[
+            ~age_rows["parity_text"].isin({"TOT", "UNK", "CHL", ".", ""})
+        ].copy()
+        if categories.empty:
+            raise ValueError(f"age {age} has no known parity categories")
+        categories["parity_lower"] = _numeric(categories["parity_text"])
+        if categories["parity_lower"].isna().any():
+            raise ValueError(f"age {age} has non-numeric parity categories")
+        categories["parity_lower"] = categories["parity_lower"].astype(int)
+        if (categories["parity_lower"] < 0).any():
+            raise ValueError(f"age {age} has negative parity values")
+        if not categories["parity_interval"].isin({"1", "+"}).all():
+            raise ValueError(
+                f"age {age} contains grouped/ambiguous parity intervals; "
+                "only exact single-parity categories and an open top category are accepted"
+            )
+        categories["top_coded"] = categories["parity_interval"].eq("+")
+        if categories["top_coded"].sum() > 1:
+            raise ValueError(f"age {age} has multiple open-ended parity categories")
+        if categories["top_coded"].any():
+            lower_bound = int(categories.loc[categories["top_coded"], "parity_lower"].iloc[0])
+            if (categories.loc[~categories["top_coded"], "parity_lower"] >= lower_bound).any():
+                raise ValueError(f"age {age} has overlapping exact and open-ended parity categories")
+        if categories["parity_lower"].duplicated().any():
+            raise ValueError(f"age {age} has duplicate parity categories")
+        known_population = float(categories["population"].sum())
+        if not np.isclose(
+            known_population,
+            total_population,
+            rtol=population_tolerance,
+            atol=1.0,
+        ):
+            raise ValueError(
+                f"age {age} known parity sum {known_population:g} does not match "
+                f"parity=TOT control {total_population:g}; unknown/confidential cells may be present"
+            )
+
+        # A published open-ended category (e.g. 5+) is collapsed to the ABM
+        # maximum parity to make the top-code assumption explicit and reproducible.
+        categories["model_parity"] = np.where(
+            categories["top_coded"],
+            max_parity,
+            np.minimum(categories["parity_lower"], max_parity),
+        ).astype(int)
+        grouped = categories.groupby("model_parity", as_index=False).agg(
+            population=("population", "sum"),
+            top_coded=("top_coded", "any"),
+        )
+        for item in grouped.itertuples(index=False):
+            output.append({
+                "age": int(age),
+                "parity": int(item.model_parity),
+                "population": float(item.population),
+                "share": float(item.population) / known_population,
+                "top_coded": bool(item.top_coded),
+            })
+
+    result = pd.DataFrame(output)
+    if set(result["age"]) != required_ages:
+        raise ValueError("normalized HFD parity distribution is incomplete for ages 15–49")
+    if result.duplicated(["age", "parity"]).any():
+        raise ValueError("normalized HFD parity distribution contains duplicate age/parity cells")
+    totals = result.groupby("age")["share"].sum()
+    if not np.allclose(totals.to_numpy(), 1.0, atol=1e-10, rtol=0.0):
+        raise ValueError("normalized HFD parity shares do not sum to one by age")
+    return result
+
+
+def build_hfd_initial_parity_distribution(
+    inputs: pd.DataFrame,
+    *,
+    iso3: str,
+    area_code: str,
+    origin: int,
+    max_parity: int = 6,
+    max_year_gap: int = 5,
+    population_tolerance: float = 0.005,
+) -> pd.DataFrame:
+    """Build age-specific parity shares from the latest eligible HFD 1 January snapshot.
+
+    The source is accepted only when it is a point-in-time population count,
+    one-year ages 15–49, age-classified rather than cohort-classified, publicly
+    accessible, included in HFD's Lexis database and has complete parity totals.
+    """
+    iso3 = iso3.strip().upper()
+    area_code = str(area_code).strip()
+    if not iso3 or not area_code:
+        raise ValueError("iso3 and area_code must be explicit")
+    if max_parity < 1 or max_year_gap < 0:
+        raise ValueError("max_parity must be positive and max_year_gap non-negative")
+    eligible_years = sorted(
+        {
+            int(value)
+            for value in _numeric(inputs.loc[
+                inputs["iso3"].eq(iso3) & inputs["area_code"].eq(area_code),
+                "Year",
+            ]).dropna().unique()
+            if int(value) <= origin and origin - int(value) <= max_year_gap
+        },
+        reverse=True,
+    )
+    errors = []
+    for year in eligible_years:
+        try:
+            snapshot = _snapshot_for_year(
+                inputs,
+                iso3=iso3,
+                area_code=area_code,
+                year=year,
+                max_parity=max_parity,
+                population_tolerance=population_tolerance,
+            )
+        except ValueError as error:
+            errors.append(f"{year}: {error}")
+            continue
+        file_names = sorted(inputs.loc[
+            inputs["iso3"].eq(iso3) & inputs["area_code"].eq(area_code)
+            & _numeric(inputs["Year"]).eq(year), "source_file"
+        ].dropna().unique())
+        hashes = sorted(inputs.loc[
+            inputs["iso3"].eq(iso3) & inputs["area_code"].eq(area_code)
+            & _numeric(inputs["Year"]).eq(year), "source_file_sha256"
+        ].dropna().unique())
+        archive_hashes = sorted(inputs.loc[
+            inputs["iso3"].eq(iso3) & inputs["area_code"].eq(area_code)
+            & _numeric(inputs["Year"]).eq(year), "archive_sha256"
+        ].dropna().unique())
+        snapshot["iso3"] = iso3
+        snapshot["area_code"] = area_code
+        snapshot["source_year"] = year
+        snapshot["reference_date"] = f"{year:04d}-01-01"
+        snapshot["year_gap"] = origin - year
+        snapshot["max_parity"] = max_parity
+        snapshot["top_code_policy"] = "open-ended parity bucket collapsed to max_parity"
+        snapshot["source_file"] = ";".join(file_names)
+        snapshot["source_file_sha256"] = ";".join(hashes)
+        snapshot["archive_sha256"] = ";".join(archive_hashes)
+        snapshot["downloaded_on"] = ";".join(sorted(inputs.loc[
+            inputs["iso3"].eq(iso3) & inputs["area_code"].eq(area_code)
+            & _numeric(inputs["Year"]).eq(year), "downloaded_on"
+        ].dropna().unique()))
+        snapshot["source_id"] = HFD_SOURCE_ID
+        snapshot["license_policy"] = HFD_INPUT_LICENSE
+        snapshot["public_release_allowed"] = False
+        return snapshot[
+            [
+                "iso3", "area_code", "source_year", "reference_date", "year_gap",
+                "age", "parity", "population", "share", "top_coded",
+                "max_parity", "top_code_policy", "source_file",
+                "source_file_sha256", "archive_sha256", "downloaded_on",
+                "source_id", "license_policy", "public_release_allowed",
+            ]
+        ].sort_values(["age", "parity"]).reset_index(drop=True)
+    detail = "; ".join(errors[-3:]) if errors else "no eligible 1 January snapshots"
+    raise ValueError(
+        f"no complete HFD parity snapshot for {iso3}/{area_code} at origin {origin} "
+        f"within {max_year_gap} years: {detail}"
+    )
