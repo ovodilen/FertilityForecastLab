@@ -50,3 +50,17 @@ def test_run_manifest_rejects_non_object_metadata(tmp_path, monkeypatch):
         assert error.code == 2
     else:
         raise AssertionError("non-object model metadata should be rejected")
+
+
+def test_data_pilot_workflow_records_exact_abm_model_semantics():
+    workflow = (Path(__file__).parents[1] / ".github" / "workflows" / "data-pilot.yml").read_text(
+        encoding="utf-8"
+    )
+
+    assert "--metadata-json" in workflow
+    assert '"event_semantics":"person-count"' in workflow
+    assert '"initial_state_policy":"fixed-country-origin"' in workflow
+    assert '"prototype_count_per_age":32' in workflow
+    assert '"process_replicates_per_country_origin":10' in workflow
+    assert '"seed":1234' in workflow
+    assert '"interval_interpretation":"process-only conditional on one sampled country-origin latent population"' in workflow
