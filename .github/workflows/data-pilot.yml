@@ -131,7 +131,8 @@ jobs:
               external/NeuralTFR/results/bayestfr/summary_1995.csv \
               external/NeuralTFR/results/bayestfr/summary_2000.csv \
               external/NeuralTFR/results/bayestfr/summary_2006.csv \
-            --out reports/pilot/run_manifest.json
+            --out reports/pilot/run_manifest.json \
+            --metadata-json '{"model":"ABM-reconstruction","event_semantics":"person-count","initial_state_policy":"fixed-country-origin","prototype_count_per_age":32,"process_replicates_per_country_origin":10,"seed":1234,"origins":[1995,2000,2006],"countries":["RUS","CHN","USA","IND","NGA"],"horizon_years":15,"initial_population":"WPP2024 female single-age population stock","person_year_exposure":"stock*(1-qx/2), uniform deaths within annual step; migration omitted","interval_interpretation":"process-only conditional on one sampled country-origin latent population","fertility_calibration":"WPP ASFR rescaled to observed empirical TFR through forecast origin"}'
           python scripts/summarize_pilot.py \
             --scores reports/pilot/scores_by_model_origin.csv \
             --available-scores reports/pilot/scores_all_available_by_model_origin.csv \
