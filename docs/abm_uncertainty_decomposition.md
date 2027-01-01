@@ -40,7 +40,7 @@ mathbb{E}_{S}left[operatorname{Var}(Ymid S)ight]
 operatorname{Var}_{S}left(mathbb{E}[Ymid S]ight).
 ]
 
-The first term is within-initial-state process variation. The second term is between-initial-state variation. Both should be published separately, along with their sum. Do not pool all draws and present one interval without reporting this decomposition.
+The first term is within-initial-state process variation. The second term is between-initial-state variation under the assumed state distribution. In the current implementation, this is prior-induced sensitivity under generic latent priors and an approximate parity initializer, not an empirically calibrated posterior for a country's true initial composition. Both components should be published separately, along with their sum. Do not pool all draws and present one interval without reporting this decomposition.
 
 The decomposition should then be extended hierarchically to parameter/prior draws, data-vintage/measurement draws, migration paths and structural variants. A nested Monte Carlo design or an explicitly designed variance-components experiment should avoid treating repeated draws from the same outer state as independent countries or independent forecast origins.
 
@@ -58,7 +58,7 @@ The first nested engine is implemented in `scripts/run_abm_nested_uncertainty.py
 
 The implementation estimates the within-process component as the average sample variance across outer states. It estimates the between-state component as the sample variance of outer-state means minus the estimated within-process variance divided by the number of inner process replicates. The raw and Monte Carlo-corrected values are both retained. Negative corrected estimates are not hidden; they are flagged as a sign that the nested Monte Carlo design is underpowered for that cell. The sum of non-negative components is reported alongside the empirical variance of all pooled draws.
 
-Automated workflow: `.github/workflows/abm-nested-uncertainty.yml`. It uses the same five-country diagnostic sample and historical origins as the R0-03 pilot. This is a phase-one decomposition of initial-state and process variation under fixed current priors and parameters; it is not the full R0-04 acceptance test.
+Automated workflow: `.github/workflows/abm-nested-uncertainty.yml`. It uses the same five-country diagnostic sample and historical origins as the R0-03 pilot. This is a phase-one decomposition of initial-state and process variation under fixed current priors and parameters; it is not the full R0-04 acceptance test. **Important interpretation limit:** the outer state draws are generated from the current generic synthetic priors in `configs/abm_priors.json` and the approximate parity initializer. Those priors are not calibrated from country-specific microdata or a posterior distribution of real initial parity/behavioural composition. Therefore the between-state component currently measures model sensitivity to the assumed prior and initializer; it must not be described as empirically identified uncertainty in a country's actual starting population. Country-specific parity/latent-state calibration remains necessary under F-03/F-04.
 
 ## 3. Seed and reproducibility contract
 
