@@ -7,6 +7,7 @@ from fertility_lab.abm import (
     _birth_probability_from_asfr,
     _group_birth_events,
     _initial_state_seed,
+    _nested_process_seed,
     _person_year_exposure_fraction,
     _replicate_seed,
     calibrate_asfr_to_observed_tfr,
@@ -46,6 +47,23 @@ def test_replicate_seed_is_stable_and_separate_by_country_origin_and_replicate()
     assert initial == _initial_state_seed(1234, "rus", 2006)
     assert initial != first
     assert initial != _initial_state_seed(1234, "USA", 2006)
+
+
+def test_nested_state_and_process_seeds_are_stable_and_separate():
+    state_zero = _initial_state_seed(1234, "RUS", 2006)
+    assert state_zero == _initial_state_seed(1234, "rus", 2006, 0)
+    state_one = _initial_state_seed(1234, "RUS", 2006, 1)
+    state_two = _initial_state_seed(1234, "RUS", 2006, 2)
+    assert state_one == _initial_state_seed(1234, "RUS", 2006, 1)
+    assert len({state_zero, state_one, state_two}) == 3
+
+    process_zero = _nested_process_seed(1234, "RUS", 2006, 0, 3)
+    assert process_zero == _replicate_seed(1234, "RUS", 2006, 3)
+    process_other_state = _nested_process_seed(1234, "RUS", 2006, 1, 3)
+    process_other_index = _nested_process_seed(1234, "RUS", 2006, 1, 4)
+    assert process_other_state == _nested_process_seed(1234, "RUS", 2006, 1, 3)
+    assert process_other_state != process_zero
+    assert process_other_index != process_other_state
 
 
 def test_initial_state_group_person_counts_match_population_stock_not_exposure():
