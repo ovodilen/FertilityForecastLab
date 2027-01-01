@@ -304,16 +304,22 @@ def synthetic_hfd_parity_distribution():
             rows.append({
                 "iso3": "AUT",
                 "area_code": "1",
+                "source_pop_name": "AUT",
+                "forecast_origin": 2023,
                 "source_year": 2023,
                 "reference_date": "2023-01-01",
+                "year_gap": 0,
                 "age": age,
                 "parity": parity,
                 "share": share,
                 "population": population,
                 "top_coded": top_coded,
+                "max_parity": 6,
                 "source_file": "AUTparity.txt",
                 "source_file_sha256": "a" * 64,
                 "archive_sha256": "b" * 64,
+                "license_policy": "Provider input; do not republish.",
+                "public_release_allowed": False,
                 "top_code_policy": "open-ended parity bucket collapsed to max_parity",
             })
     return pd.DataFrame(rows)
@@ -342,6 +348,28 @@ def test_hfd_parity_initialization_preserves_exact_age_parity_population_counts(
     assert agents.attrs["parity_initialization"]["source"] == "hfd_input_age_parity"
     assert agents.attrs["parity_initialization"]["source_years"] == [2023]
     assert agents.attrs["parity_initialization"]["area_codes"] == ["1"]
+
+
+def test_hfd_parity_initializer_rejects_old_source_year_and_public_release_flag():
+    hist, pop, _ = synthetic_inputs()
+    parity = synthetic_hfd_parity_distribution()
+    stale = parity.copy()
+    stale["source_year"] = 2020
+    stale["reference_date"] = "2020-01-01"
+    stale["year_gap"] = 3
+    with pytest.raises(ValueError, match="source year must equal"):
+        make_initial_agents(
+            pop, hist, 2023, ABMConfig(agents_per_age=16), np.random.default_rng(42),
+            initial_parity_distribution=stale,
+        )
+
+    public = parity.copy()
+    public["public_release_allowed"] = True
+    with pytest.raises(ValueError, match="remain local-only"):
+        make_initial_agents(
+            pop, hist, 2023, ABMConfig(agents_per_age=16), np.random.default_rng(42),
+            initial_parity_distribution=public,
+        )
 
 
 def test_hfd_parity_distribution_rejects_missing_ages_and_invalid_shares():
