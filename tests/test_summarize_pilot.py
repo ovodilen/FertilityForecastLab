@@ -66,3 +66,24 @@ def test_data_pilot_artifact_allowlist_excludes_stale_report_snapshots():
     assert "reports/pilot/common-cohort-scores.csv" in workflow
     assert "reports/pilot/country-scores.csv" in workflow
     assert "reports/pilot/paired_comparisons.csv" in workflow
+
+
+def test_pilot_report_semantics_describe_person_count_fixed_state_run():
+    module = load_module()
+    event, state = module.abm_semantics_description(
+        "person-count", "fixed-country-origin"
+    )
+
+    assert "real person counts" in event
+    assert "sampled once per country/origin" in state
+    assert "do not include uncertainty in its latent composition" in state
+
+
+def test_pilot_report_semantics_identify_legacy_weighted_representation():
+    module = load_module()
+    event, state = module.abm_semantics_description(
+        "weighted-representative", "resampled-per-replicate"
+    )
+
+    assert "weighted-representative event mechanism" in event
+    assert "re-sampled within each event replicate" in state
