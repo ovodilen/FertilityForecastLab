@@ -59,7 +59,11 @@ def _read_one_parity_file(
     if missing:
         raise ValueError(f"{filename} lacks HFD parity columns: {sorted(missing)}")
     frame = frame[HFD_PARITY_COLUMNS].copy()
-    frame["iso3"] = frame["PopName"].astype(str).str.strip().str.upper()
+    frame["source_pop_name"] = frame["PopName"].astype(str).str.strip().str.upper()
+    # Identity mapping is only a parser default for in-memory checks. The local
+    # import CLI requires an explicit HFD PopName -> WPP ISO3 mapping and rewrites
+    # iso3 before building the production parity file.
+    frame["iso3"] = frame["source_pop_name"]
     frame["area_code"] = frame["Area"].astype(str).str.strip()
     frame["source_file"] = Path(filename).name
     frame["source_file_sha256"] = _sha256_bytes(raw)
@@ -426,6 +430,10 @@ def build_hfd_initial_parity_distribution(
             & _numeric(inputs["Year"]).eq(year), "archive_sha256"
         ].dropna().unique())
         snapshot["iso3"] = iso3
+        snapshot["source_pop_name"] = ";".join(sorted(inputs.loc[
+            inputs["iso3"].eq(iso3) & inputs["area_code"].eq(area_code)
+            & _numeric(inputs["Year"]).eq(year), "source_pop_name"
+        ].dropna().astype(str).unique()))
         snapshot["area_code"] = area_code
         snapshot["source_year"] = year
         snapshot["forecast_origin"] = int(origin)
@@ -445,7 +453,7 @@ def build_hfd_initial_parity_distribution(
         snapshot["public_release_allowed"] = False
         return snapshot[
             [
-                "iso3", "area_code", "source_year", "reference_date", "year_gap",
+                "iso3", "source_pop_name", "area_code", "source_year", "reference_date", "year_gap",
                 "age", "parity", "population", "share", "top_coded",
                 "max_parity", "top_code_policy", "source_file",
                 "source_file_sha256", "archive_sha256", "downloaded_on",
